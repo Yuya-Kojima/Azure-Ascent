@@ -215,6 +215,14 @@ void DebugScene::Initialize(EngineBase *engine) {
   motionTestBoxModel_->SetColor(kMotionTestBoxColor_);
   motionTestBoxModel_->SetSpecularScale(0.0f);
 
+  // ライトの格子を確かめる平らな床（エンジン組み込みの一辺 1 の箱を薄く広げる）
+  lightGridFloor_ = std::make_unique<Object3d>();
+  lightGridFloor_->Initialize(engine_->GetObject3dRenderer());
+  lightGridFloor_->SetModel("__builtin_box");
+  lightGridFloor_->SetScale(kLightGridFloorSize_);
+  lightGridFloor_->SetColor(kLightGridFloorColor_);
+  lightGridFloor_->SetSpecularScale(0.0f);
+
   animatedCube_ = std::make_unique<Object3d>();
   animatedCube_->Initialize(engine_->GetObject3dRenderer());
   animatedCube_->SetModel("AnimatedCube.gltf");
@@ -612,6 +620,12 @@ void DebugScene::Update() {
 
   object3d_->Update();
 
+  // 平らな床は、ライトの格子の真下（上の面が高さ 0）に置く
+  lightGridFloor_->SetTranslation({lightGridCenter_.x,
+                                   -kLightGridFloorSize_.y * 0.5f,
+                                   lightGridCenter_.z});
+  lightGridFloor_->Update();
+
   for (auto &target : testTargets_) {
     target->Update();
   }
@@ -976,6 +990,7 @@ void DebugScene::Update() {
                      0.0f, 50.0f);
     ImGui::SliderAngle("Spot Angle##LightGrid", &lightGridSpotAngle_, 1.0f,
                        89.0f);
+    ImGui::Checkbox("Floor Only##LightGrid", &lightGridFloorOnly_);
   }
   ImGui::End();
 
@@ -1239,12 +1254,24 @@ void DebugScene::Draw3D() {
 
   // ここから下で3DオブジェクトのDrawを呼ぶ
 
-  if (skybox_) {
+  // 床だけを描く間は空も描かない
+  if (skybox_ && !lightGridFloorOnly_) {
     engine_->GetSkyboxRenderer()->Begin();
     skybox_->Draw();
+  }
+  // 通常3Dの描き方にする
+  engine_->GetObject3dRenderer()->Begin();
 
-    // Skybox描画後に通常3Dへ戻す
-    engine_->GetObject3dRenderer()->Begin();
+  // 床だけを描く間は、起伏のある地面の代わりに平らな床を描き、
+  // ほかの物・パーティクル・この関数で足す線を描かない
+  // （ほかの所で足された線は、溜まらないようにここで描いて空にする）
+  if (lightGridFloorOnly_) {
+    lightGridFloor_->Draw();
+    if (const ICamera *camera =
+            engine_->GetObject3dRenderer()->GetDefaultCamera()) {
+      engine_->GetLineRenderer()->Render(camera->GetViewProjectionMatrix());
+    }
+    return;
   }
 
   object3d_->Draw();
@@ -1336,6 +1363,11 @@ void DebugScene::Draw3D() {
 
 void DebugScene::Draw2D() {
   // ここから下で2DオブジェクトのDrawを呼ぶ
+
+  // 床だけを描く間は 2D も描かない
+  if (lightGridFloorOnly_) {
+    return;
+  }
 
   // まず通常描画で下地となる文字（上半分が見える部分）を描画
   engine_->GetSpriteRenderer()->Begin();

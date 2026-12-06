@@ -1534,6 +1534,46 @@ void GamePlayScene::DrawEditorUI() {
   ImGui::SameLine();
   ImGui::Text("  Cloud Sea GPU %.2f ms",
               engine_->GetCloudSeaRenderer()->GetGpuMilliseconds());
+  // 直近の区切り（GpuTimer::GetWindowSampleCount() フレーム分）の平均・最小・最大
+  const GpuTimer::WindowStats cloudSeaStats =
+      engine_->GetCloudSeaRenderer()->GetGpuWindowStats();
+  ImGui::SameLine();
+  if (cloudSeaStats.isValid) {
+    ImGui::Text("(%u frames: avg %.2f / min %.2f / max %.2f)",
+                GpuTimer::GetWindowSampleCount(), cloudSeaStats.average,
+                cloudSeaStats.min, cloudSeaStats.max);
+  } else {
+    ImGui::Text("(%u frames: measuring...)", GpuTimer::GetWindowSampleCount());
+  }
+  // パーティクルの発生・更新・描画に GPU でかかった時間と、1 フレームに積まれた出す頼みの数（今のフレーム / Reset からの最大）
+  ParticleManager *particleManager = ParticleManager::GetInstance();
+  const GpuTimer::WindowStats particleStats = particleManager->GetGpuWindowStats();
+  if (particleStats.isValid) {
+    ImGui::Text("Particle GPU (%u frames: avg %.2f / min %.2f / max %.2f ms)",
+                GpuTimer::GetWindowSampleCount(), particleStats.average,
+                particleStats.min, particleStats.max);
+  } else {
+    ImGui::Text("Particle GPU (%u frames: measuring...)", GpuTimer::GetWindowSampleCount());
+  }
+  const ParticleManager::EmitStats &lastEmit = particleManager->GetLastEmitStats();
+  const ParticleManager::EmitStats &peakEmit = particleManager->GetPeakEmitStats();
+  ImGui::SameLine();
+  ImGui::Text("  Emit requests %u (peak %u) / per emitter %u (peak %u) / particles %u (peak %u)",
+              lastEmit.requestCount, peakEmit.requestCount,
+              lastEmit.maxRequestsPerEmitter, peakEmit.maxRequestsPerEmitter,
+              lastEmit.particleCount, peakEmit.particleCount);
+  ImGui::SameLine();
+  if (ImGui::Button("Reset Peak##Emit")) {
+    particleManager->ResetPeakEmitStats();
+  }
+  // 定数バッファの置き場の 256 バイトの枠の数（貸し出し中 / 起動してからの最大 / 上限）
+  const ConstantBufferManager *constantBufferManager =
+      engine_->GetConstantBufferManager();
+  ImGui::SameLine();
+  ImGui::Text("  CB Blocks %u / Peak %u / %u",
+              constantBufferManager->GetUsedBlockCount(),
+              constantBufferManager->GetPeakBlockCount(),
+              constantBufferManager->GetCapacityBlockCount());
   ImGui::End();
 
   //=========================
@@ -1898,6 +1938,8 @@ void GamePlayScene::Draw3D() {
 #endif
 
   // パーティクルの更新と発生（ルートシグネチャが変わるため、3Dモデル描画後に）
+  // 発生・更新・描画にかかる GPU の時間を測る
+  ParticleManager::GetInstance()->BeginGpuTiming();
   ParticleManager::GetInstance()->Update();
   if (activeCamera) {
     stageIntro_->UpdateParticles(activeCamera->GetViewMatrix(),
@@ -1909,6 +1951,7 @@ void GamePlayScene::Draw3D() {
     EffectManager::GetInstance()->Draw();
     stageIntro_->DrawParticles();
   }
+  ParticleManager::GetInstance()->EndGpuTiming();
 
   // リボントレイル（弾やミサイルの光の軌跡）の一括描画
   if (activeCamera && drawToggles_.trails) {

@@ -9,7 +9,7 @@ class Object3d;
 class Object3dRenderer;
 
 /// <summary>
-/// 敵の体に付いて動く光る部品（目・推進器など）
+/// 敵の体に付いて動く光る部品（目・推進器など）と、光らない模様の部品（黒い帯など）
 /// 部品のモデルは体と同じ座標で作ってあるので、体の Object3d を親にして、体と同じ行列で描く
 /// ライティングなしで、色をそのまま出す
 /// </summary>
@@ -22,6 +22,7 @@ public: // 型
     Vector3 color = {1.0f, 1.0f, 1.0f};  // 光の色
     float intensity = 1.0f;              // 色に掛ける強さ（1 を超えるとブルームでにじむ）
     std::vector<Vector3> burstPoints;    // 撃破の光を出す場所（モデルの座標）
+    bool isAccent = false;               // 光らない模様の部品（SetColor で色を変えず、撃破の光の色にも使わない）
   };
 
 public: // メンバ関数
@@ -49,7 +50,7 @@ public: // メンバ関数
   void Draw();
 
   /// <summary>
-  /// すべての部品の光の色と強さを変える
+  /// 模様の部品をのぞく、すべての部品の光の色と強さを変える
   /// </summary>
   void SetColor(const Vector3 &color, float intensity);
 
@@ -59,7 +60,7 @@ public: // メンバ関数
   std::vector<Vector3> GetBurstPositions() const;
 
   /// <summary>
-  /// 撃破の光の色（最初の部品の光の色。強さは掛けない）
+  /// 撃破の光の色（模様でない最初の部品の光の色。強さは掛けない）
   /// </summary>
   Vector4 GetBurstColor() const;
 

@@ -214,6 +214,10 @@ private: // メンバ変数(ゲーム用)
   float lightGridIntensity_ = 2.0f;           // 輝度
   float lightGridSpotHeight_ = 4.0f;          // スポットライトを格子の中心から上げる高さ
   float lightGridSpotAngle_ = 0.5f;           // スポットライトの円錐の半分の角度（ラジアン）
+  bool lightGridFloorOnly_ = false;           // 平らな床だけを描き、空・ほかの物・パーティクル・線・2D を描かない
+  std::unique_ptr<Object3d> lightGridFloor_;  // ライトの格子の真下に置く平らな床
+  static constexpr Vector3 kLightGridFloorSize_ = {200.0f, 0.2f, 200.0f};    // 平らな床の大きさ（m。見下ろしたときに画面の端まで床が続く広さ）
+  static constexpr Vector4 kLightGridFloorColor_ = {0.6f, 0.6f, 0.6f, 1.0f}; // 平らな床の色（明るい灰色）
 
   /// <summary>
   /// 格子のライトを名簿に書く（毎フレーム呼ぶ）

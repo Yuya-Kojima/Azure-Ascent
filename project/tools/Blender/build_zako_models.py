@@ -8,12 +8,15 @@
     zako_eye_light   A 単眼の目（正面の平らな所に乗る 12 角の板）
     zako_arrow_body  B くさびの体（断面が三角の矢じり）
     zako_arrow_light B くさびの光（後ろの推進器と、鼻先の下のセンサーの目を 1 つのメッシュにまとめたもの）
+    zako_eye_dark    A 単眼の黒い帯（殻を上下の真ん中で輪切りにした厚みの帯。正面では目の下を横切る）
+    zako_arrow_dark  B くさびの黒い後ろ（体の後ろの部分。後ろの面で推進器を囲む）
 
 形の決まり:
     - 体は凸包で作るので、へこみがなく閉じている（メッシュ破砕の条件）
     - 座標はエンジン（glTF）の向きで組み立てる: 前 +Z・上 +Y。Blender へは (x, -z, y) で入れる
     - 体を囲む箱の中心を原点にし、いちばん長い辺を 1 にそろえる（プレハブの scale 6 で 6m 角になる）
     - 光の部品は体と同じ座標で作り、体と同じ移動と拡大をかける（体と同じ行列で描けば重なる）
+    - 黒い部品は体の凸包を平面で切った凸の塊を、体より少し外へふくらませたもの（体の外側にかぶさって見える）
 """
 import bpy
 import bmesh
@@ -37,6 +40,10 @@ kEyeLightRadius = 0.17
 kEyeLightSides = 12
 kEyeLightDepth = 0.035
 kEyeLightProtrude = 0.02
+# 黒い帯の高さの半分（殻の半径 0.5 が 3m なので、0.125 で帯の高さ 1.5m）
+kEyeBandHalfHeight = 0.125
+# 黒い帯を殻より外へふくらませる倍率（殻の中心から X・Z 方向に掛ける）
+kEyeBandInflate = 1.015
 
 # ---- B くさび ----
 # 後ろの断面（X, Y）。底の左右の角と、上のとがりを少し面取りした 6 角形（上がとがった三角）
@@ -45,8 +52,8 @@ kArrowBackSection = [
     (-0.46, -0.10),
     (0.46, -0.10),
     (0.50, -0.06),
-    (0.06, 0.20),
-    (-0.06, 0.20),
+    (0.06, 0.45),
+    (-0.06, 0.45),
 ]
 # 後ろの面の Z と、鼻先の Z
 kArrowBackZ = -0.5
@@ -66,6 +73,11 @@ kArrowThrusterInset = 0.005
 kArrowSensorAt = 0.7
 kArrowSensorRadius = 0.06
 kArrowSensorDrop = 0.01
+# 黒い後ろ: 後ろから黒くする長さ（後ろ 0〜鼻先 1 の割合）
+kArrowDarkLength = 0.3
+# 黒い後ろを体より外へふくらませる倍率（後ろの断面の中心から X・Y 方向に掛ける）と、後ろの面を後ろへずらす量
+kArrowDarkInflate = 1.015
+kArrowDarkBackOffset = 0.004
 
 # 書き出したモデルのいちばん長い辺
 kTargetExtent = 1.0
@@ -93,6 +105,23 @@ def build_hull_mesh(name, points):
     bm.to_mesh(mesh)
     bm.free()
     return mesh
+
+
+def clip_hull_points(points, planes):
+    """点の集まりの凸包を平面で切り、残った凸の塊の頂点を返す（エンジンの座標）
+    planes は (平面上の点, 外向き) の列。外向きの側を切り落とす"""
+    bm = bmesh.new()
+    for p in points:
+        bm.verts.new(to_blender(p))
+    bmesh.ops.convex_hull(bm, input=bm.verts, use_existing_faces=False)
+    for plane_point, plane_normal in planes:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                               plane_co=to_blender(plane_point), plane_no=to_blender(plane_normal),
+                               clear_outer=True)
+    # Blender の座標 (x, y, z) をエンジンの (x, z, -y) に戻す
+    result = [(v.co.x, v.co.z, -v.co.y) for v in bm.verts if v.link_faces]
+    bm.free()
+    return result
 
 
 def join_meshes(name, meshes):
@@ -133,7 +162,7 @@ def octahedron_points(center, radius):
 
 
 def build_eye():
-    """A 単眼の体と目の点を作る"""
+    """A 単眼の体・目・黒い帯の点を作る"""
     r = kEyeShellRadius
     body = []
     # 上下の極と、緯線の輪（極を Y に向けた経緯度の球）
@@ -158,7 +187,13 @@ def build_eye():
     light = [prism_points(eye_outline,
                           kEyeFrontCutZ + kEyeLightProtrude,
                           kEyeFrontCutZ + kEyeLightProtrude - kEyeLightDepth)]
-    return body, light
+
+    # 黒い帯: 殻を上下 ±kEyeBandHalfHeight で切った塊を、殻の中心から横へふくらませる
+    h = kEyeBandHalfHeight
+    band = clip_hull_points(body, [((0.0, h, 0.0), (0.0, 1.0, 0.0)),
+                                   ((0.0, -h, 0.0), (0.0, -1.0, 0.0))])
+    band = [(x * kEyeBandInflate, y, z * kEyeBandInflate) for (x, y, z) in band]
+    return body, light, [band]
 
 
 def arrow_section(s):
@@ -171,7 +206,7 @@ def arrow_section(s):
 
 
 def build_arrow():
-    """B くさびの体と光（推進器・センサーの目）の点を作る"""
+    """B くさびの体・光（推進器・センサーの目）・黒い後ろの点を作る"""
     body = []
     for i in range(kArrowSectionCount):
         body.extend(arrow_section(i / kArrowSectionCount))
@@ -191,7 +226,17 @@ def build_arrow():
     bottom_y = min(p[1] for p in section)
     sensor_center = (0.0, bottom_y - kArrowSensorDrop, section[0][2])
     sensor = octahedron_points(sensor_center, kArrowSensorRadius)
-    return body, [thruster, sensor]
+
+    # 黒い後ろ: 体を後ろから kArrowDarkLength の所で切った塊を、後ろの断面の中心から外へふくらませ、
+    # 後ろの面を少し後ろへずらす（推進器の板は後ろの面より後ろへ出ているので、黒の外に見える）
+    cut_z = kArrowBackZ + (kArrowNoseZ - kArrowBackZ) * kArrowDarkLength
+    back = clip_hull_points(body, [((0.0, 0.0, cut_z), (0.0, 0.0, 1.0))])
+    dark = []
+    for (x, y, z) in back:
+        if z <= kArrowBackZ + 1e-6:
+            z -= kArrowDarkBackOffset
+        dark.append((cx + (x - cx) * kArrowDarkInflate, cy + (y - cy) * kArrowDarkInflate, z))
+    return body, [thruster, sensor], [dark]
 
 
 def normalize_transform(points):
@@ -269,15 +314,21 @@ def export_mesh(mesh, output_dir, name):
     bpy.data.objects.remove(obj)
 
 
-def build_and_export(output_dir, name, body_points, light_parts):
+def build_parts_mesh(name, parts, center, scale):
+    """部品ごとの凸包を作り、1 つのメッシュにまとめる（体と同じ移動と拡大をかける）"""
+    meshes = [build_hull_mesh(name + "_part", apply_transform(part, center, scale)) for part in parts]
+    return join_meshes(name, meshes)
+
+
+def build_and_export(output_dir, name, body_points, light_parts, dark_parts):
     center, scale = normalize_transform(body_points)
     body = build_hull_mesh(name + "_body", apply_transform(body_points, center, scale))
-    lights = [build_hull_mesh(name + "_light_part", apply_transform(part, center, scale))
-              for part in light_parts]
-    light = join_meshes(name + "_light", lights)
-    # 光の部品はいくつかの形をまとめたもので割らないので、凸かどうかは調べない
+    light = build_parts_mesh(name + "_light", light_parts, center, scale)
+    dark = build_parts_mesh(name + "_dark", dark_parts, center, scale)
+    # 光と黒の部品はいくつかの形をまとめたもので割らないので、凸かどうかは調べない
     report(name + "_body", body, True)
     report(name + "_light", light, False)
+    report(name + "_dark", dark, False)
     # 光の部品ごとの中心（プレハブの burstPoints に書く、撃破の光を出す場所）
     for part in light_parts:
         moved = apply_transform(part, center, scale)
@@ -285,6 +336,7 @@ def build_and_export(output_dir, name, body_points, light_parts):
         print("[zako] %-17s 光の部品の中心 [%.3f, %.3f, %.3f]" % (name + "_light", c[0], c[1], c[2]))
     export_mesh(body, output_dir, name + "_body")
     export_mesh(light, output_dir, name + "_light")
+    export_mesh(dark, output_dir, name + "_dark")
 
 
 def main():
@@ -299,11 +351,11 @@ def main():
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
 
-    eye_body, eye_light = build_eye()
-    build_and_export(output_dir, "zako_eye", eye_body, eye_light)
+    eye_body, eye_light, eye_dark = build_eye()
+    build_and_export(output_dir, "zako_eye", eye_body, eye_light, eye_dark)
 
-    arrow_body, arrow_light = build_arrow()
-    build_and_export(output_dir, "zako_arrow", arrow_body, arrow_light)
+    arrow_body, arrow_light, arrow_dark = build_arrow()
+    build_and_export(output_dir, "zako_arrow", arrow_body, arrow_light, arrow_dark)
 
 
 main()

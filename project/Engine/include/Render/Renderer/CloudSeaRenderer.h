@@ -44,6 +44,11 @@ public:
   /// </summary>
   float GetGpuMilliseconds() { return gpuTimer_.GetMilliseconds(); }
 
+  /// <summary>
+  /// 雲海の描画に GPU でかかった時間の、直近の区切り（GpuTimer::GetWindowSampleCount() フレーム分）の平均・最小・最大
+  /// </summary>
+  GpuTimer::WindowStats GetGpuWindowStats() { return gpuTimer_.GetWindowStats(); }
+
 private:
   void CreateRootSignature();
   void CreatePSO();

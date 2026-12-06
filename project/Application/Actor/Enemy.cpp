@@ -19,6 +19,7 @@
 #include "Render/Particle/IParticleEmitter.h"
 #include "Render/Particle/ParticleEmitter.h"
 #include "Render/Particle/ParticleManager.h"
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <vector>
@@ -91,6 +92,9 @@ void Enemy::Update() {
   if (behavior_) {
     behavior_->Update(this);
   }
+  if (facePlayer_) {
+    FacePlayer();
+  }
 
   // 被弾中は被弾の色（hitFlashColor_）で塗り、終わったら基本色に戻す
   if (TickHitFlash()) {
@@ -111,6 +115,25 @@ void Enemy::Update() {
   if (collider_) {
     collider_->SetVelocity(frameMovement_);
   }
+}
+
+void Enemy::FacePlayer() {
+  if (!player_) {
+    return;
+  }
+  // 自機への向き
+  const Vector3 &playerPos = player_->GetTransform().translate;
+  Vector3 toPlayer = {playerPos.x - transform_.translate.x,
+                      playerPos.y - transform_.translate.y,
+                      playerPos.z - transform_.translate.z};
+  float distance = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y +
+                             toPlayer.z * toPlayer.z);
+  if (distance < 0.001f) {
+    return;
+  }
+  // 左右は Y 軸の回転、上下は X 軸の回転（X 軸の回転は正で前が下を向くので、上へ向けるときは負）
+  transform_.rotate.y = std::atan2(toPlayer.x, toPlayer.z);
+  transform_.rotate.x = -std::asin(std::clamp(toPlayer.y / distance, -1.0f, 1.0f));
 }
 
 void Enemy::UpdateTransform() {
@@ -155,6 +178,13 @@ void Enemy::SetRimLight(const Vector3 &color, float intensity, float power) {
   rimPower_ = power;
   if (model_) {
     model_->SetRimLight(color, intensity, power);
+  }
+}
+
+void Enemy::SetSpecularScale(float scale) {
+  specularScale_ = scale;
+  if (model_) {
+    model_->SetSpecularScale(scale);
   }
 }
 
@@ -213,6 +243,7 @@ void Enemy::TakeDamage(int damage, bool isSelfDestruct) {
           look.rimColor = rimColor_;
           look.rimIntensity = rimIntensity_;
           look.rimPower = rimPower_;
+          look.specularScale = specularScale_;
           auto debris = std::make_unique<FractureDebris>(
               renderer, *pieceSet, transform_.translate, transform_.rotate,
               transform_.scale, look,

@@ -6,6 +6,7 @@
 #include "Render/Primitive/Cylinder.h"
 #include "Render/Primitive/Ring.h"
 #include "Texture/TextureManager.h"
+#include <algorithm>
 #include <cassert>
 #include <numbers>
 
@@ -29,6 +30,9 @@ void ParticleManager::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
 
   // パイプライン生成
   CreatePSO();
+
+  gpuTimer_ = std::make_unique<GpuTimer>();
+  gpuTimer_->Initialize(dx12Core_);
 }
 
 // Group methods removed
@@ -58,6 +62,8 @@ void ParticleManager::Finalize() {
       perFrameResource_->Unmap(0, nullptr);
       perFrameResource_.Reset();
   }
+
+  gpuTimer_.reset();
 
   dx12Core_ = nullptr;
   srvManager_ = nullptr;
@@ -633,12 +639,17 @@ void ParticleManager::Emit() {
   commandList->SetComputeRootSignature(emitComputeRootSignature_.Get());
   commandList->SetPipelineState(emitComputePipelineState_.Get());
 
+  EmitStats frameStats{};
   for (auto emitter : emitters_) {
     if (!emitter) continue;
 
     // このフレームに積まれた頼みを GPU へ渡し、列を空にする
     uint32_t maxCount = 0;
-    const uint32_t requestCount = emitter->FlushEmitRequests(maxCount);
+    uint32_t totalCount = 0;
+    const uint32_t requestCount = emitter->FlushEmitRequests(maxCount, totalCount);
+    frameStats.requestCount += requestCount;
+    frameStats.maxRequestsPerEmitter = (std::max)(frameStats.maxRequestsPerEmitter, requestCount);
+    frameStats.particleCount += totalCount;
     if (requestCount == 0 || maxCount == 0) continue;
 
     commandList->SetComputeRootDescriptorTable(
@@ -655,6 +666,12 @@ void ParticleManager::Emit() {
     // X: 頼みの中の何粒目か（一番多い頼みに合わせる）、Y: 何番目の頼みか
     commandList->Dispatch((maxCount + kEmitGroupSize_ - 1) / kEmitGroupSize_, requestCount, 1);
   }
+
+  // このフレームの数を残し、これまでの最大を更新する
+  lastEmitStats_ = frameStats;
+  peakEmitStats_.requestCount = (std::max)(peakEmitStats_.requestCount, frameStats.requestCount);
+  peakEmitStats_.maxRequestsPerEmitter = (std::max)(peakEmitStats_.maxRequestsPerEmitter, frameStats.maxRequestsPerEmitter);
+  peakEmitStats_.particleCount = (std::max)(peakEmitStats_.particleCount, frameStats.particleCount);
 
   // リソースバリア: 描画読み取り用（SRV）に状態遷移
   for (auto emitter : emitters_) {

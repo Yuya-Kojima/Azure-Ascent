@@ -1,9 +1,11 @@
 #pragma once
 #include "Core/Dx12Core.h"
+#include "Debug/GpuTimer.h"
 #include "Math/Matrix4x4.h"
 #include "Math/VertexData.h"
 #include "Particle/Particle.h"
 #include <list>
+#include <memory>
 #include <random>
 #include <string>
 #include <unordered_map>
@@ -123,6 +125,45 @@ public:
 	/// </summary>
 	void Emit();
 
+	/// <summary>
+	/// パーティクルの GPU の時間を測り始める（Update・Emit・描画の前に呼ぶ）
+	/// </summary>
+	void BeginGpuTiming() { gpuTimer_->Begin(); }
+
+	/// <summary>
+	/// パーティクルの GPU の時間を測り終える（描画の後に呼ぶ）
+	/// </summary>
+	void EndGpuTiming() { gpuTimer_->End(); }
+
+	/// <summary>
+	/// パーティクルの発生・更新・描画に GPU でかかった時間の、直近の区切り（GpuTimer::GetWindowSampleCount() フレーム分）の平均・最小・最大
+	/// </summary>
+	GpuTimer::WindowStats GetGpuWindowStats() { return gpuTimer_->GetWindowStats(); }
+
+	/// <summary>
+	/// 1 フレームに積まれた出す頼みの数と、出すように頼まれた粒の数
+	/// </summary>
+	struct EmitStats {
+		uint32_t requestCount = 0;           // 全部の入れ物の頼みの合計
+		uint32_t maxRequestsPerEmitter = 0;  // 1 つの入れ物に積まれた頼みの最大
+		uint32_t particleCount = 0;          // 頼まれた粒の合計
+	};
+
+	/// <summary>
+	/// 直前の Emit で GPU へ渡した頼みの数
+	/// </summary>
+	const EmitStats& GetLastEmitStats() const { return lastEmitStats_; }
+
+	/// <summary>
+	/// ResetPeakEmitStats からこれまでで、項目ごとに一番大きかった値
+	/// </summary>
+	const EmitStats& GetPeakEmitStats() const { return peakEmitStats_; }
+
+	/// <summary>
+	/// 一番大きかった値を 0 に戻す
+	/// </summary>
+	void ResetPeakEmitStats() { peakEmitStats_ = {}; }
+
 private:
 	/// <summary>
 	/// 共有リソースの生成と初期化
@@ -151,4 +192,9 @@ private:
 	void CreatePSO();
 
 	std::list<IParticleEmitter*> emitters_;
+
+	// パーティクルの発生・更新・描画にかかる GPU の時間を測る
+	std::unique_ptr<GpuTimer> gpuTimer_;
+	EmitStats lastEmitStats_;
+	EmitStats peakEmitStats_;
 };
