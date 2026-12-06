@@ -129,12 +129,14 @@ void IParticleEmitter::Emit(const ParticleEmitDesc& desc) {
     emitRequests_.push_back(request);
 }
 
-uint32_t IParticleEmitter::FlushEmitRequests(uint32_t& maxCount) {
+uint32_t IParticleEmitter::FlushEmitRequests(uint32_t& maxCount, uint32_t& totalCount) {
     maxCount = 0;
+    totalCount = 0;
     const uint32_t requestCount = static_cast<uint32_t>(emitRequests_.size());
     for (uint32_t i = 0; i < requestCount; ++i) {
         emitRequestData_[i] = emitRequests_[i];
         maxCount = (std::max)(maxCount, emitRequests_[i].count);
+        totalCount += emitRequests_[i].count;
     }
     emitRequests_.clear();
     return requestCount;

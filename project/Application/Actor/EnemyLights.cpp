@@ -41,6 +41,9 @@ void EnemyLights::Initialize(Object3dRenderer *renderer, const Object3d *body,
 
 void EnemyLights::SetColor(const Vector3 &color, float intensity) {
   for (Instance &instance : instances_) {
+    if (instance.part.isAccent) {
+      continue;
+    }
     instance.part.color = color;
     instance.part.intensity = intensity;
     instance.object->SetColor(ToDrawColor(instance.part));
@@ -74,9 +77,11 @@ std::vector<Vector3> EnemyLights::GetBurstPositions() const {
 }
 
 Vector4 EnemyLights::GetBurstColor() const {
-  if (instances_.empty()) {
-    return {1.0f, 1.0f, 1.0f, 1.0f};
+  for (const Instance &instance : instances_) {
+    if (!instance.part.isAccent) {
+      const Vector3 &color = instance.part.color;
+      return {color.x, color.y, color.z, 1.0f};
+    }
   }
-  const Vector3 &color = instances_.front().part.color;
-  return {color.x, color.y, color.z, 1.0f};
+  return {1.0f, 1.0f, 1.0f, 1.0f};
 }

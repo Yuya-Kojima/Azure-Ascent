@@ -108,6 +108,7 @@ void FractureDebris::CreatePieces(Object3dRenderer *renderer, const Vector3 &sca
     piece.object->SetScale(scale);
     piece.object->SetColor(look.color);
     piece.object->SetRimLight(look.rimColor, look.rimIntensity, look.rimPower);
+    piece.object->SetSpecularScale(look.specularScale);
 
     // 割れ口の面は、光らせる色があればライティングなしでその色のまま、なければ外側と同じ見た目
     if (shape.capModel) {
@@ -122,6 +123,7 @@ void FractureDebris::CreatePieces(Object3dRenderer *renderer, const Vector3 &sca
       } else {
         piece.capObject->SetColor(look.color);
         piece.capObject->SetRimLight(look.rimColor, look.rimIntensity, look.rimPower);
+        piece.capObject->SetSpecularScale(look.specularScale);
       }
     }
 

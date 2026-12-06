@@ -40,6 +40,7 @@ public: // 型
     Vector3 rimColor = {0.0f, 0.0f, 0.0f};    // ふちの光の色
     float rimIntensity = 0.0f;                // ふちの光の強さ（0 でなし）
     float rimPower = 3.0f;                    // ふちの光の鋭さ
+    float specularScale = 1.0f;               // 鏡面反射の倍率（0 でなし）
     // 割れ口の面を光らせる色（明るさ込み。1 を超えた分が光の漏れになる）
     // なければ割れ口も外側と同じ見た目で描く
     std::optional<Vector4> capGlowColor;

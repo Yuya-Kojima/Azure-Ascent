@@ -85,9 +85,16 @@ public:
   // モデルを渡した後（SetModel の後）に呼ぶこと
   void SetRimLight(const Vector3 &color, float intensity, float power);
 
+  // 鏡面反射（ライトの白いハイライト）の倍率（体と、撃破時の破片にかける）。0 でなし
+  // モデルを渡した後（SetModel の後）に呼ぶこと
+  void SetSpecularScale(float scale);
+
   // 光る部品（目・推進器など）。体のモデルを親にするので、SetModel の後に渡すこと
   void SetLights(std::unique_ptr<EnemyLights> lights);
   EnemyLights *GetLights() const { return lights_.get(); }
+
+  // true なら、動き方（Behavior）が決めた向きの後で、体の前（+Z）を自機へ向け直す
+  void SetFacePlayer(bool facePlayer) { facePlayer_ = facePlayer; }
 
   SphereCollider *GetCollider() const { return collider_.get(); }
 
@@ -154,6 +161,9 @@ protected:
   void NotifyDestroyed(bool isSelfDestruct);
 
 private:
+  // 体の前（+Z）を自機の位置へ向ける（左右の向きと上下の傾き）
+  void FacePlayer();
+
   static constexpr int kHitFlashFrames_ = 5; // 被弾したときに点滅するフレーム数
 
   std::unique_ptr<Object3d> model_;
@@ -170,6 +180,7 @@ private:
   std::unique_ptr<IEnemyBehavior> behavior_;
   const RailCamera *camera_ = nullptr;
   const Player *player_ = nullptr;
+  bool facePlayer_ = false; // 動き方の向きの後で、自機へ向け直すか
   static constexpr float kLeaveScreenMargin_ = 50.0f; // 画面の外とみなす余白（ピクセル）
   static constexpr float kLeaveScreenTime_ = 1.0f;    // 画面から去ったとみなす、画面の外に続けている時間（秒）
   float offScreenTime_ = 0.0f;                        // 画面の外に続けている時間（秒）
@@ -195,6 +206,8 @@ private:
   Vector3 rimColor_ = {0.0f, 0.0f, 0.0f};
   float rimIntensity_ = 0.0f;
   float rimPower_ = 3.0f;
+  // 鏡面反射の倍率（撃破時の破片に引き継ぐために持っておく）
+  float specularScale_ = 1.0f;
 
   std::function<void(bool)> onDestroyedCallback_ = nullptr;
 

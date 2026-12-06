@@ -1,8 +1,19 @@
 {
+    "accents": [
+        {
+            "color": [
+                0.02,
+                0.02,
+                0.025
+            ],
+            "intensity": 1.0,
+            "modelPath": "resources/models/zako/zako_arrow_dark.gltf"
+        }
+    ],
     "color": [
+        0.75,
         0.12,
-        0.14,
-        0.18
+        0.1
     ],
     "hp": 3,
     "lights": [
@@ -10,12 +21,12 @@
             "burstPoints": [
                 [
                     0.0,
-                    -0.037,
+                    -0.078,
                     -0.513
                 ],
                 [
                     0.0,
-                    -0.131,
+                    -0.256,
                     0.2
                 ]
             ],
@@ -37,9 +48,9 @@
     "moveType": 5,
     "rimLight": {
         "color": [
-            0.485,
-            0.565,
-            0.672
+            1.0,
+            0.3,
+            0.15
         ],
         "intensity": 1.0,
         "power": 2.5
@@ -49,6 +60,7 @@
         6.0,
         6.0
     ],
+    "specularScale": 0.0,
     "speed": 0.5,
     "tag": "Enemy"
 }

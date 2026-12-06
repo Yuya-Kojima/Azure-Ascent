@@ -55,13 +55,12 @@ Vector4 ReadColor(const nlohmann::json& value) {
     return {value[0].get<float>(), value[1].get<float>(), value[2].get<float>(), a};
 }
 
-// 光る部品の設定を読む（"lights" の配列）
-std::vector<EnemyLights::Part> ReadLightParts(const nlohmann::json& root) {
-    std::vector<EnemyLights::Part> parts;
-    if (!root.contains("lights") || !root["lights"].is_array()) {
-        return parts;
+// root[key] の部品の設定の配列を読み、parts の後ろに足す（isAccent なら模様の部品にする）
+void AppendParts(const nlohmann::json& root, const char* key, bool isAccent, std::vector<EnemyLights::Part>& parts) {
+    if (!root.contains(key) || !root[key].is_array()) {
+        return;
     }
-    for (const nlohmann::json& entry : root["lights"]) {
+    for (const nlohmann::json& entry : root[key]) {
         if (!entry.contains("modelPath")) {
             continue;
         }
@@ -78,8 +77,16 @@ std::vector<EnemyLights::Part> ReadLightParts(const nlohmann::json& root) {
                 part.burstPoints.push_back(ReadVector3(point));
             }
         }
+        part.isAccent = isAccent;
         parts.push_back(part);
     }
+}
+
+// 体に付ける部品の設定を読む（光る部品 "lights" の後に、光らない模様の部品 "accents"）
+std::vector<EnemyLights::Part> ReadLightParts(const nlohmann::json& root) {
+    std::vector<EnemyLights::Part> parts;
+    AppendParts(root, "lights", false, parts);
+    AppendParts(root, "accents", true, parts);
     return parts;
 }
 } // namespace
@@ -227,6 +234,14 @@ void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName,
         // 被弾したときの色
         if (root.contains("hitFlashColor")) {
             enemy.SetHitFlashColor(ReadColor(root["hitFlashColor"]));
+        }
+
+        // 体の前を自機へ向け続けるか
+        enemy.SetFacePlayer(root.value("facePlayer", false));
+
+        // 鏡面反射（ライトの白いハイライト）の倍率
+        if (root.contains("specularScale")) {
+            enemy.SetSpecularScale(root["specularScale"].get<float>());
         }
 
         // ふちの光

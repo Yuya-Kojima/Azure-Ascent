@@ -195,8 +195,9 @@ public:
     /// このフレームに積まれた出す頼みを GPU が読むバッファへ写し、列を空にする
     /// </summary>
     /// <param name="maxCount">頼みの中で一番多い出す数</param>
+    /// <param name="totalCount">頼みの出す数の合計</param>
     /// <returns>写した頼みの数</returns>
-    uint32_t FlushEmitRequests(uint32_t& maxCount);
+    uint32_t FlushEmitRequests(uint32_t& maxCount, uint32_t& totalCount);
     ID3D12Resource* GetEmitRequestResource() const { return emitRequestResource_.Get(); }
     ID3D12Resource* GetGPUParticleResource() const { return gpuParticleResource_.Get(); }
     ID3D12Resource* GetFreeListIndexResource() const { return freeListIndexResource_.Get(); }
