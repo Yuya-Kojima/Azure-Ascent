@@ -2,8 +2,24 @@
 #include "Camera/ICamera.h"
 #include "Render/Renderer/SkyBoxRenderer.h"
 #include "Texture/TextureManager.h"
+#include <array>
 #include <cassert>
 #include <cstring>
+#include <iterator>
+
+namespace {
+// 立方体の面ごとの 4 つの角（kCornerOrder の番号で三角形 2 枚に組む順）
+const std::array<std::array<Vector3, 4>, 6> kFaceCorners = {{
+    {{{1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, -1.0f}, {1.0f, -1.0f, 1.0f}, {1.0f, -1.0f, -1.0f}}},     // 右
+    {{{-1.0f, 1.0f, -1.0f}, {-1.0f, 1.0f, 1.0f}, {-1.0f, -1.0f, -1.0f}, {-1.0f, -1.0f, 1.0f}}}, // 左
+    {{{-1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f}, {-1.0f, -1.0f, 1.0f}, {1.0f, -1.0f, 1.0f}}},     // 前
+    {{{1.0f, 1.0f, -1.0f}, {-1.0f, 1.0f, -1.0f}, {1.0f, -1.0f, -1.0f}, {-1.0f, -1.0f, -1.0f}}}, // 後
+    {{{-1.0f, 1.0f, -1.0f}, {1.0f, 1.0f, -1.0f}, {-1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f}}},     // 上
+    {{{-1.0f, -1.0f, 1.0f}, {1.0f, -1.0f, 1.0f}, {-1.0f, -1.0f, -1.0f}, {1.0f, -1.0f, -1.0f}}}, // 下
+}};
+// 1 つの面を作る三角形 2 枚の角の番号（0-1-2 と 2-1-3）
+constexpr size_t kCornerOrder[] = {0, 1, 2, 2, 1, 3};
+} // namespace
 
 void Skybox::Initialize(SkyboxRenderer *skyboxRenderer) {
   skyboxRenderer_ = skyboxRenderer;
@@ -71,58 +87,18 @@ void Skybox::Draw() {
 
 void Skybox::CreateVertices() {
   vertices_.clear();
-  vertices_.reserve(36);
+  vertices_.reserve(kFaceCorners.size() * std::size(kCornerOrder));
 
   const Vector2 uv = {0.0f, 0.0f};
   const Vector3 normal = {0.0f, 0.0f, 0.0f};
 
-  // 右
-  vertices_.push_back({{1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-
-  // 左
-  vertices_.push_back({{-1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-
-  // 前
-  vertices_.push_back({{-1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-
-  // 後
-  vertices_.push_back({{1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-
-  // 上
-  vertices_.push_back({{-1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, 1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, 1.0f, 1.0f, 1.0f}, uv, normal});
-
-  // 下
-  vertices_.push_back({{-1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{-1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, 1.0f, 1.0f}, uv, normal});
-  vertices_.push_back({{1.0f, -1.0f, -1.0f, 1.0f}, uv, normal});
+  // 面ごとに、4 つの角を三角形 2 枚の順に並べる
+  for (const std::array<Vector3, 4> &corners : kFaceCorners) {
+    for (size_t cornerIndex : kCornerOrder) {
+      const Vector3 &p = corners[cornerIndex];
+      vertices_.push_back({{p.x, p.y, p.z, 1.0f}, uv, normal});
+    }
+  }
 }
 
 void Skybox::CreateVertexResource() {

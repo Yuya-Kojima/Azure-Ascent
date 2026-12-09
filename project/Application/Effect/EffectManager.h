@@ -8,6 +8,7 @@
 #include "Render/Particle/ParticleEmitter.h"
 #include "Render/Particle/BillboardParticleEmitter.h"
 #include "Effect/BigEnemyDeath.h"
+#include "Actor/BossAttackPattern.h"
 
 class RailCamera;
 class ICamera;
@@ -116,7 +117,7 @@ public:
   /// <summary>
   /// ボスの予兆エフェクト（収束するエネルギー）を発生させる
   /// </summary>
-  void PlayBossTelegraphEffect(const Vector3& center, const Vector3& targetPos, float chargeRatio, int attackPattern);
+  void PlayBossTelegraphEffect(const Vector3& center, const Vector3& targetPos, float chargeRatio, BossAttackPattern attackPattern);
 
   /// <summary>
   /// ボスの発射時エフェクト（発散するエネルギーと衝撃波）を発生させる

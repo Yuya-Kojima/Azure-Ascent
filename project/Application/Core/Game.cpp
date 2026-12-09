@@ -1,6 +1,8 @@
 #include "Core/Game.h"
 #include "Debug/Logger.h"
 #include <filesystem>
+#include <algorithm>
+#include <array>
 #include <iterator>
 #include "Math/Vector2.h"
 #include "Collision/CollisionManager.h"
@@ -26,6 +28,8 @@
 #include "Texture/TextureManager.h"
 #include <cassert>
 #include <fstream>
+#include <string>
+#include <vector>
 #ifdef USE_IMGUI
 #include "ImGuizmo.h"
 #endif
@@ -97,6 +101,32 @@ void Game::Initialize() {
 }
 
 #ifdef USE_IMGUI
+namespace {
+// ファイルの種類 1 つぶんの見た目
+struct AssetKind {
+  std::vector<std::string> extensions; // この種類に入る拡張子
+  ImVec4 color;                        // 名前の文字の色
+  const char *icon;                    // 名前の前につける印
+};
+// ファイルの種類の表（表にない拡張子は白・印なし）
+const std::array<AssetKind, 4> kAssetKinds = {{
+    {{".obj", ".gltf"}, ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "[M] "},          // モデル（緑）
+    {{".png", ".dds"}, ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "[T] "},           // テクスチャ（水色）
+    {{".mtl", ".json", ".bin"}, ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "[D] "},  // データ（灰色）
+    {{".wav", ".mp3"}, ImVec4(1.0f, 0.6f, 0.8f, 1.0f), "[A] "},           // 音（ピンク）
+}};
+// 拡張子が入る種類を探す。見つからなければ nullptr
+const AssetKind *FindAssetKind(const std::string &ext) {
+  for (const AssetKind &kind : kAssetKinds) {
+    if (std::find(kind.extensions.begin(), kind.extensions.end(), ext) !=
+        kind.extensions.end()) {
+      return &kind;
+    }
+  }
+  return nullptr;
+}
+} // namespace
+
 static void DrawProjectDirectoryTree(const std::filesystem::path& dirPath) {
   for (const auto& entry : std::filesystem::directory_iterator(dirPath)) {
     if (entry.is_directory()) {
@@ -113,21 +143,12 @@ static void DrawProjectDirectoryTree(const std::filesystem::path& dirPath) {
       std::string relativePath = entry.path().string();
       std::replace(relativePath.begin(), relativePath.end(), '\\', '/');
 
+      // 表にない拡張子は白・印なし
       ImVec4 color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
       std::string icon = "  ";
-      
-      if (ext == ".obj" || ext == ".gltf") {
-        color = ImVec4(0.4f, 1.0f, 0.4f, 1.0f); // Green
-        icon = "[M] ";
-      } else if (ext == ".png" || ext == ".dds") {
-        color = ImVec4(0.4f, 0.8f, 1.0f, 1.0f); // Cyan
-        icon = "[T] ";
-      } else if (ext == ".mtl" || ext == ".json" || ext == ".bin") {
-        color = ImVec4(0.7f, 0.7f, 0.7f, 1.0f); // Gray
-        icon = "[D] ";
-      } else if (ext == ".wav" || ext == ".mp3") {
-        color = ImVec4(1.0f, 0.6f, 0.8f, 1.0f); // Pink
-        icon = "[A] ";
+      if (const AssetKind *kind = FindAssetKind(ext)) {
+        color = kind->color;
+        icon = kind->icon;
       }
 
       std::string displayStr = icon + filename;

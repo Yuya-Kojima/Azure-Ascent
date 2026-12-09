@@ -354,6 +354,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Actor\Behavior\BehaviorTurret.h" />
     <ClInclude Include="Actor\Behavior\IEnemyBehavior.h" />
     <ClInclude Include="Actor\Boss.h" />
+    <ClInclude Include="Actor\BossAttackPattern.h" />
     <ClInclude Include="Actor\BossBit.h" />
     <ClInclude Include="Actor\BossWeakPoint.h" />
     <ClInclude Include="Actor\EnemyPart.h" />

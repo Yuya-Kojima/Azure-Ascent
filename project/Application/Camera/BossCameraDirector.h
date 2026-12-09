@@ -40,18 +40,6 @@ private:
   Flow flow_ = Flow::None;
   float flowTimer_ = 0.0f; // 今の流れが始まってからの秒数
 
-  // 出来事ごとの揺れ（強さ・秒）
-  static constexpr float kCounterShakeIntensity_ = 1.5f;    // カウンター成功
-  static constexpr float kCounterShakeSeconds_ = 0.5f;
-  static constexpr float kBarrageShakeIntensity_ = 0.3f;    // 弾をばらまいた
-  static constexpr float kBarrageShakeSeconds_ = 0.1f;
-  static constexpr float kMissileShakeIntensity_ = 0.5f;    // ミサイルを出した
-  static constexpr float kMissileShakeSeconds_ = 0.15f;
-  static constexpr float kDashShakeIntensity_ = 0.8f;       // 突進を始めた
-  static constexpr float kDashShakeSeconds_ = 0.3f;
-  static constexpr float kTransitionEndShakeIntensity_ = 3.0f; // 形態変化が終わった
-  static constexpr float kTransitionEndShakeSeconds_ = 0.5f;
-
   // 寄る間の揺れ。強さは形態変化の進み（0〜1）に掛ける
   static constexpr float kZoomInShakeMaxIntensity_ = 0.5f;
   static constexpr float kZoomInShakeSeconds_ = 0.1f;

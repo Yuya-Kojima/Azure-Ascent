@@ -99,23 +99,6 @@ float Progress(float time, float start, float sec) {
 }
 
 /// <summary>
-/// ランクの文字の画像
-/// </summary>
-std::string RankTexture(Rank rank) {
-  switch (rank) {
-  case Rank::S:
-    return kDir + "rank_s.png";
-  case Rank::A:
-    return kDir + "rank_a.png";
-  case Rank::B:
-    return kDir + "rank_b.png";
-  case Rank::C:
-  default:
-    return kDir + "rank_c.png";
-  }
-}
-
-/// <summary>
 /// 文字の画像を、縁の余白を除いた文字の左端 inkLeft・縦の中心 centerY に置く
 /// </summary>
 void PlaceText(Sprite &sprite, float inkLeft, float centerY, float pad,
@@ -176,13 +159,13 @@ void ResultSequence::Initialize(SpriteRenderer *spriteRenderer) {
   divider_ = create("resources/white1x1.png", kLeftCenter);
   scoreLabel_ = create(kDir + "label_score.png", kLeftCenter);
   scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
-  scoreRank_ = create(kDir + "rank_c.png", kCenter);
+  scoreRank_ = create(GetRankTexturePath(Rank::C), kCenter);
   killRateLabel_ = create(kDir + "label_kill_rate.png", kLeftCenter);
   killCountDigits_.Initialize(spriteRenderer, DigitText::Style::Pale, 12);
   killRateDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, 6);
-  killRateRank_ = create(kDir + "rank_c.png", kCenter);
+  killRateRank_ = create(GetRankTexturePath(Rank::C), kCenter);
   totalLabel_ = create(kDir + "label_total.png", kLeftCenter);
-  totalRank_ = create(kDir + "rank_c.png", kCenter);
+  totalRank_ = create(GetRankTexturePath(Rank::C), kCenter);
   bestUpdate_ = create(kDir + "best_update.png", kLeftCenter);
   bestLabel_ = create(kDir + "label_best.png", kLeftCenter);
   prevLabel_ = create(kDir + "label_prev.png", kLeftCenter);
@@ -217,9 +200,9 @@ void ResultSequence::Start(const Result &result) {
   rows_[3].countValue = -1;
   rows_[3].pointsValue = b.bossPoints;
 
-  scoreRank_->ChangeTexture(RankTexture(result_.scoreRank));
-  killRateRank_->ChangeTexture(RankTexture(result_.killRateRank));
-  totalRank_->ChangeTexture(RankTexture(result_.overallRank));
+  scoreRank_->ChangeTexture(GetRankTexturePath(result_.scoreRank));
+  killRateRank_->ChangeTexture(GetRankTexturePath(result_.killRateRank));
+  totalRank_->ChangeTexture(GetRankTexturePath(result_.overallRank));
   UpdateSprites();
 }
 

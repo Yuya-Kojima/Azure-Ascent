@@ -500,6 +500,9 @@
     <ClInclude Include="Actor\Boss.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Actor\BossAttackPattern.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Actor\Behavior\BehaviorStationary.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>

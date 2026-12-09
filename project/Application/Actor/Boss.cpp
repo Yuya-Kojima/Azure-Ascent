@@ -20,10 +20,88 @@
 #include "Math/MathUtil.h"
 #include "Render/Object3d/Object3d.h"
 #include "Render/Texture/TextureManager.h"
+#include "Math/Vector2.h"
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <optional>
 #include <cmath>
 #include <numbers>
+
+namespace {
+// 攻撃の前に移る先の基準
+enum class MoveBase {
+  Camera, // カメラの位置
+  Spawn,  // ボスが出てくる位置（カメラの位置から GetSpawnOffset だけずらした所）
+};
+
+// 攻撃 1 つぶんの、攻撃の前の動き
+struct AttackMove {
+  BossAttackPattern pattern; // 攻撃の種類
+  MoveBase base;             // 移る先の基準
+  Vector3 offset;            // 基準からのずれ（カメラの右・上・前の向きで）
+  Vector2 jitter;            // 移る先をワールドの X・Y にばらつかせる幅
+  float telegraphSeconds;    // 予兆の秒数（突進の予兆は UpdateDashTelegraph が決めるので使わない）
+};
+
+// 第 1 形態の攻撃の前の動き（突進は移らずに突進の予兆へ進む）
+constexpr std::array<AttackMove, 2> kPhase1Moves = {{
+    {BossAttackPattern::Barrage, MoveBase::Camera, {0.0f, 5.0f, 110.0f}, {40.0f, 0.0f}, 1.0f},  // 通常弾：手前へ
+    {BossAttackPattern::Missile, MoveBase::Camera, {0.0f, 15.0f, 250.0f}, {40.0f, 0.0f}, 2.0f}, // ミサイル：奥へ
+}};
+
+// 第 2 形態の攻撃の前の動き
+constexpr std::array<AttackMove, 2> kPhase2Moves = {{
+    {BossAttackPattern::Missile, MoveBase::Camera, {0.0f, 0.0f, 200.0f}, {40.0f, 0.0f}, 1.0f}, // ミサイル：奥へ
+    {BossAttackPattern::Dash, MoveBase::Spawn, {0.0f, 0.0f, 0.0f}, {24.0f, 12.0f}, 0.0f},      // 突進：出てくる位置へ
+}};
+
+// 各形態でいつも選ぶ攻撃（突進は待ちが明けたときだけ足す）
+constexpr std::array<BossAttackPattern, 2> kPhase1Candidates = {BossAttackPattern::Barrage, BossAttackPattern::Missile};
+constexpr std::array<BossAttackPattern, 1> kPhase2Candidates = {BossAttackPattern::Missile};
+
+// 移るときの曲線の引っ張り点 2 つ（カメラの位置から、カメラの右・上・前の向きで）
+struct FlightCurve {
+  Vector3 startPull; // 動き出す側の引っ張り点
+  Vector3 endPull;   // 着く側の引っ張り点
+};
+
+// 移るときの曲線の表（ここから 1 つをランダムに選ぶ）
+constexpr std::array<FlightCurve, 3> kFlightCurves = {{
+    {{-600.0f, 50.0f, 0.0f}, {600.0f, -50.0f, 0.0f}},  // 左から大きく回り込む
+    {{0.0f, 600.0f, 100.0f}, {0.0f, -600.0f, 100.0f}}, // 上空へ大きく膨らむ
+    {{600.0f, 50.0f, 0.0f}, {-600.0f, -50.0f, 0.0f}},  // 右から大きく回り込む
+}};
+
+// 第 1 形態のミサイル 4 発の横への広がり（-1 で左いっぱい、1 で右いっぱい）
+constexpr std::array<float, 4> kMissileSpreads = {-1.0f, -0.4f, 0.4f, 1.0f};
+
+// 表から攻撃の種類の行を探す。表になければ nullptr
+template <size_t N>
+const AttackMove *FindAttackMove(const std::array<AttackMove, N> &moves, BossAttackPattern pattern) {
+  auto it = std::find_if(moves.begin(), moves.end(),
+                         [pattern](const AttackMove &move) { return move.pattern == pattern; });
+  return it != moves.end() ? &*it : nullptr;
+}
+
+// カメラの右・上・前の向きで書いたずれを、origin からのワールドの位置に直す
+Vector3 ToCameraWorld(const RailCamera &camera, const Vector3 &origin, const Vector3 &local) {
+  return origin + camera.GetRailRight() * local.x + camera.GetRailUp() * local.y +
+         camera.GetRailForward() * local.z;
+}
+
+// 攻撃の前に移る先を、表の行から決める
+Vector3 CalcMoveTarget(const AttackMove &move, const RailCamera &camera, const Vector3 &spawnOffset) {
+  Vector3 base = camera.GetRailPosition();
+  if (move.base == MoveBase::Spawn) {
+    base = ToCameraWorld(camera, base, spawnOffset);
+  }
+  Vector3 target = ToCameraWorld(camera, base, move.offset);
+  target.x += ((rand() % 100) / 100.0f - 0.5f) * move.jitter.x;
+  target.y += ((rand() % 100) / 100.0f - 0.5f) * move.jitter.y;
+  return target;
+}
+} // namespace
 
 //=======================
 // 動き
@@ -429,7 +507,7 @@ std::unique_ptr<Boss::ActionState> Boss::Phase1TelegraphAction::Update() {
 }
 
 bool Boss::Phase1TelegraphAction::ShowsMissileReticle() const {
-  return GetBoss().attackPattern_ == kPatternMissile_;
+  return GetBoss().attackPattern_ == BossAttackPattern::Missile;
 }
 
 std::unique_ptr<Boss::ActionState> Boss::Phase1AttackAction::Update() {
@@ -442,7 +520,7 @@ std::unique_ptr<Boss::ActionState> Boss::Phase1CooldownAction::Update() {
   if (!boss.UpdatePhase1Cooldown()) {
     return nullptr;
   }
-  if (boss.attackPattern_ == kPatternDash_) {
+  if (boss.attackPattern_ == BossAttackPattern::Dash) {
     return std::make_unique<DashTelegraphAction>(boss);
   }
   return std::make_unique<Phase1HoverAction>(boss);
@@ -453,10 +531,10 @@ std::unique_ptr<Boss::ActionState> Boss::Phase2HoverAction::Update() {
   if (!boss.UpdatePhase2Hover()) {
     return nullptr;
   }
-  if (boss.attackPattern_ == kPatternMissile_) {
+  if (boss.attackPattern_ == BossAttackPattern::Missile) {
     return std::make_unique<Phase2TelegraphAction>(boss);
   }
-  if (boss.attackPattern_ == kPatternDash_) {
+  if (boss.attackPattern_ == BossAttackPattern::Dash) {
     return std::make_unique<DashTelegraphAction>(boss);
   }
   return std::make_unique<Phase2HoverAction>(boss);
@@ -1121,9 +1199,10 @@ bool Boss::UpdatePhase1Telegraph() {
   }
   EffectManager::GetInstance()->PlayBossTelegraphEffect(transform_.translate, effectPos, chargeRatio, attackPattern_);
 
-  // 1秒経過でロックオン完了。ミサイルの場合はアニメーション後さらに1秒間（計2.0秒まで）待ってから発射する
-  float telegraphDuration = (attackPattern_ == 1) ? 2.0f : 1.0f;
-  if (stateTimer_ >= telegraphDuration) {
+  // 表の秒数だけ予兆を続けてから発射する
+  const AttackMove *move = FindAttackMove(kPhase1Moves, attackPattern_);
+  assert(move);
+  if (stateTimer_ >= move->telegraphSeconds) {
     // 震えを元に戻す
     transform_.translate = targetPos_;
     return true;
@@ -1150,9 +1229,9 @@ void Boss::FirePhase1Barrage() {
         EnemyBullet::Spawn(myPos, vel, GetPlayer(), type, waitFrames);
       };
 
-      if (attackPattern_ == 1) {
+      if (attackPattern_ == BossAttackPattern::Missile) {
         // ミサイル
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < static_cast<int>(kMissileSpreads.size()); ++i) {
           Vector3 rightDir = {dir.z, 0.0f, -dir.x};
           Vector3 backwardDir = {-dir.x, 0.0f, -dir.z};
           float bLen = std::sqrt(backwardDir.x * backwardDir.x +
@@ -1162,10 +1241,7 @@ void Boss::FirePhase1Barrage() {
             backwardDir.z /= bLen;
           }
 
-          float spread = (i == 0)   ? -1.0f
-                         : (i == 1) ? -0.4f
-                         : (i == 2) ? 0.4f
-                                    : 1.0f;
+          float spread = kMissileSpreads[i];
           float upwardForce = ((rand() % 100) / 100.0f) * 0.5f;
           float launchSpeed =
               15.0f; // 横への展開速度を少しだけ落とす（18.0 -> 15.0）
@@ -1206,64 +1282,38 @@ bool Boss::UpdatePhase1Cooldown() {
   if (stateTimer_ >= 2.0f) {
     startPos_ = transform_.translate;
 
-    // 次の攻撃パターンを切り替える（ランダム抽選）
-    // 0:通常弾, 1:ミサイル, 2:突進
-    std::vector<int> availablePatterns = {0, 1};
-    
+    // 次の攻撃をランダムに選ぶ（突進は待ちが明けていれば候補に足す）
+    std::vector<BossAttackPattern> availablePatterns(kPhase1Candidates.begin(), kPhase1Candidates.end());
     if (dashCooldown_ > 0) {
-        dashCooldown_--;
+      dashCooldown_--;
     } else {
-        // クールダウンが明けていれば突進(2)を抽選候補に加える
-        availablePatterns.push_back(2);
+      availablePatterns.push_back(BossAttackPattern::Dash);
     }
-    
     int randomIndex = rand() % availablePatterns.size();
     attackPattern_ = availablePatterns[randomIndex];
-    
-    if (attackPattern_ == 2) {
-        dashCooldown_ = 3; // 突進を選んだら3ターンのクールダウンを設定
-        return true; // Hoverへは行かずに突進予兆へ遷移
+
+    if (attackPattern_ == BossAttackPattern::Dash) {
+      dashCooldown_ = kDashCooldownTurns_;
+      return true; // Hoverへは行かずに突進予兆へ遷移
     }
 
     if (GetCamera()) {
-      Vector3 cPos = GetCamera()->GetRailPosition();
-      Vector3 cRight = GetCamera()->GetRailRight();
-      Vector3 cUp = GetCamera()->GetRailUp();
-      Vector3 cForward = GetCamera()->GetRailForward();
+      const RailCamera &camera = *GetCamera();
 
-      // 1. 攻撃パターンに基づく目標座標（着地地点）の決定 = 予兆（Telegraph）
-      if (attackPattern_ == 1) {
-        // ミサイル：画面の奥深く（遠距離）へ
-        targetPos_ = cPos + cUp * 15.0f + cForward * 250.0f;
-      } else {
-        // 通常弾：プレイヤーの近く（近距離）へ
-        targetPos_ = cPos + cUp * 5.0f + cForward * 110.0f;
-      }
-
-      // 少しランダムにズラす
-      float offsetX =
-          ((rand() % 100) / 100.0f - 0.5f) * 40.0f; // ズレ幅も少し抑える
-      targetPos_.x += offsetX;
+      // 1. 攻撃の種類の行から、移る先を決める
+      const AttackMove *move = FindAttackMove(kPhase1Moves, attackPattern_);
+      assert(move);
+      targetPos_ = CalcMoveTarget(*move, camera, GetSpawnOffset());
 
       // 2. スプライン曲線の制御点を生成（行き方はランダム）
       hoverWaypoints_[1] = startPos_;
       hoverWaypoints_[2] = targetPos_;
 
-      // 引っ張り点（P0, P3）をランダムに配置して有機的なカーブを作る
-      int flightPattern = rand() % 3;
-      if (flightPattern == 0) {
-        // 左から大きく回り込む
-        hoverWaypoints_[0] = cPos - cRight * 600.0f + cUp * 50.0f;
-        hoverWaypoints_[3] = cPos + cRight * 600.0f - cUp * 50.0f;
-      } else if (flightPattern == 1) {
-        // 上空へ大きく膨らむ
-        hoverWaypoints_[0] = cPos + cUp * 600.0f + cForward * 100.0f;
-        hoverWaypoints_[3] = cPos - cUp * 600.0f + cForward * 100.0f;
-      } else {
-        // 右から大きく回り込む
-        hoverWaypoints_[0] = cPos + cRight * 600.0f + cUp * 50.0f;
-        hoverWaypoints_[3] = cPos - cRight * 600.0f - cUp * 50.0f;
-      }
+      // 引っ張り点（P0, P3）を曲線の表からランダムに選ぶ
+      const FlightCurve &curve = kFlightCurves[rand() % kFlightCurves.size()];
+      const Vector3 cPos = camera.GetRailPosition();
+      hoverWaypoints_[0] = ToCameraWorld(camera, cPos, curve.startPull);
+      hoverWaypoints_[3] = ToCameraWorld(camera, cPos, curve.endPull);
     } else {
       targetPos_ = startPos_;
       hoverWaypoints_ = {startPos_, startPos_, startPos_, startPos_};
@@ -1310,9 +1360,12 @@ bool Boss::UpdatePhase2Telegraph() {
   if (GetPlayer()) {
       effectPos = GetPlayer()->GetTransform().translate;
   }
-  EffectManager::GetInstance()->PlayBossTelegraphEffect(transform_.translate, effectPos, chargeRatio, 1); // Phase 2のTelegraphはミサイル固定なので1
+  EffectManager::GetInstance()->PlayBossTelegraphEffect(transform_.translate, effectPos, chargeRatio, attackPattern_);
 
-  if (stateTimer_ >= 1.0f) {
+  // 表の秒数だけ予兆を続けてから発射する
+  const AttackMove *move = FindAttackMove(kPhase2Moves, attackPattern_);
+  assert(move);
+  if (stateTimer_ >= move->telegraphSeconds) {
     transform_.translate = targetPos_;
     return true;
   }
@@ -1386,42 +1439,26 @@ bool Boss::UpdatePhase2Cooldown() {
   if (stateTimer_ >= waitTime) {
     attackStep_++;
     
-    // ランダム抽選ロジック
-    std::vector<int> availablePatterns = {1}; // 1: ミサイル
+    // 次の攻撃をランダムに選ぶ（突進は待ちが明けていれば候補に足す）
+    std::vector<BossAttackPattern> availablePatterns(kPhase2Candidates.begin(), kPhase2Candidates.end());
     if (dashCooldown_ > 0) {
-        dashCooldown_--;
+      dashCooldown_--;
     } else {
-        availablePatterns.push_back(2); // 2: 突進
+      availablePatterns.push_back(BossAttackPattern::Dash);
     }
     int randomIndex = rand() % availablePatterns.size();
     attackPattern_ = availablePatterns[randomIndex];
 
-    if (attackPattern_ == 2) {
-        dashCooldown_ = 3;
+    if (attackPattern_ == BossAttackPattern::Dash) {
+      dashCooldown_ = kDashCooldownTurns_;
     }
-    
+
     startPos_ = targetPos_;
     if (GetCamera()) {
-      Vector3 cPos = GetCamera()->GetRailPosition();
-      Vector3 cRight = GetCamera()->GetRailRight();
-      Vector3 cUp = GetCamera()->GetRailUp();
-      Vector3 cForward = GetCamera()->GetRailForward();
-      // 次の攻撃パターンに応じて目標位置を変える
-      if (attackPattern_ == 1) {
-        // 次はミサイル攻撃：画面奥深く（突進と同じ距離200）へ移動
-        targetPos_ = cPos + cForward * 200.0f;
-        float offsetX = ((rand() % 100) / 100.0f - 0.5f) * 40.0f;
-        targetPos_.x += offsetX;
-      } else if (attackPattern_ == 2) {
-        // 次は突進攻撃：一旦手前（基準位置付近）へ移動し、その後大きく下がる演出に繋げる
-        Vector3 center = cPos + cRight * GetSpawnOffset().x + cUp * GetSpawnOffset().y +
-                         cForward * GetSpawnOffset().z;
-        float offsetX = ((rand() % 100) / 100.0f - 0.5f) * 24.0f;
-        float offsetY = ((rand() % 100) / 100.0f - 0.5f) * 12.0f;
-        targetPos_.x = center.x + offsetX;
-        targetPos_.y = center.y + offsetY;
-        targetPos_.z = center.z;
-      }
+      // 攻撃の種類の行から、移る先を決める
+      const AttackMove *move = FindAttackMove(kPhase2Moves, attackPattern_);
+      assert(move);
+      targetPos_ = CalcMoveTarget(*move, *GetCamera(), GetSpawnOffset());
     }
     return true;
   }

@@ -1,35 +1,49 @@
 #include "Camera/BossCameraDirector.h"
 #include "Camera/RailCamera.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace {
 constexpr float kFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
+
+// 出来事 1 つぶんの揺れ
+struct EventShake {
+  Boss::CameraEvent event; // 揺らす出来事
+  float intensity;         // 揺れの強さ
+  float seconds;           // 揺れる秒数
+};
+
+// 出来事ごとの揺れの表（表にない出来事では揺らさない）
+constexpr std::array<EventShake, 5> kEventShakes = {{
+    {Boss::CameraEvent::CounterSucceeded, 1.5f, 0.5f}, // カウンター成功
+    {Boss::CameraEvent::BarrageFired, 0.3f, 0.1f},     // 弾をばらまいた
+    {Boss::CameraEvent::MissilesDeployed, 0.5f, 0.15f}, // ミサイルを出した
+    {Boss::CameraEvent::DashStarted, 0.8f, 0.3f},      // 突進を始めた
+    {Boss::CameraEvent::TransitionEnded, 3.0f, 0.5f},  // 形態変化が終わった
+}};
 } // namespace
 
 void BossCameraDirector::OnEvent(Boss::CameraEvent event, RailCamera &railCamera) {
+  // 表にある出来事なら、その強さと秒数で揺らす
+  const auto shake = std::find_if(kEventShakes.begin(), kEventShakes.end(),
+                                  [event](const EventShake &s) { return s.event == event; });
+  if (shake != kEventShakes.end()) {
+    railCamera.Shake(shake->intensity, shake->seconds);
+  }
+
+  // 形態変化の出来事では、寄る・戻す流れを始める
   switch (event) {
-  case Boss::CameraEvent::CounterSucceeded:
-    railCamera.Shake(kCounterShakeIntensity_, kCounterShakeSeconds_);
-    break;
-  case Boss::CameraEvent::BarrageFired:
-    railCamera.Shake(kBarrageShakeIntensity_, kBarrageShakeSeconds_);
-    break;
-  case Boss::CameraEvent::MissilesDeployed:
-    railCamera.Shake(kMissileShakeIntensity_, kMissileShakeSeconds_);
-    break;
-  case Boss::CameraEvent::DashStarted:
-    railCamera.Shake(kDashShakeIntensity_, kDashShakeSeconds_);
-    break;
   case Boss::CameraEvent::TransitionStarted:
     flow_ = Flow::ZoomIn;
     flowTimer_ = 0.0f;
     break;
   case Boss::CameraEvent::TransitionEnded:
     // 画角と注視は寄ったまま、戻す流れへ移る
-    railCamera.Shake(kTransitionEndShakeIntensity_, kTransitionEndShakeSeconds_);
     flow_ = Flow::PullBack;
     flowTimer_ = 0.0f;
+    break;
+  default:
     break;
   }
 }

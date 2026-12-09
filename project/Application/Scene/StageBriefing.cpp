@@ -76,20 +76,6 @@ float Progress(float time, float start, float sec) {
   return std::clamp((time - start) / sec, 0.0f, 1.0f);
 }
 
-std::string RankTexture(Rank rank) {
-  switch (rank) {
-  case Rank::S:
-    return kDir + "rank_s.png";
-  case Rank::A:
-    return kDir + "rank_a.png";
-  case Rank::B:
-    return kDir + "rank_b.png";
-  case Rank::C:
-  default:
-    return kDir + "rank_c.png";
-  }
-}
-
 /// <summary>
 /// 文字の画像を、縁の余白を除いた文字の左端 inkLeft・縦の中心 centerY に置く
 /// </summary>
@@ -142,7 +128,7 @@ void StageBriefing::Initialize(SpriteRenderer *spriteRenderer) {
   }
   bestLabel_ = create(kDir + "label_best.png", kLeftCenter);
   noRecord_ = create(kDir + "brief_no_record.png", kLeftCenter);
-  bestRank_ = create(kDir + "rank_c.png", kCenter);
+  bestRank_ = create(GetRankTexturePath(Rank::C), kCenter);
   bestScore_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
   bestKillRateLabel_ = create(kDir + "brief_kill_rate.png", kLeftCenter);
   bestKillRate_.Initialize(spriteRenderer, DigitText::Style::Pale, 6);
@@ -151,7 +137,7 @@ void StageBriefing::Initialize(SpriteRenderer *spriteRenderer) {
   needRateLabel_ = create(kDir + "brief_need_rate.png", kLeftCenter);
   for (NeedRow &row : needRows_) {
     row.digits.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
-    row.rank = create(kDir + "rank_c.png", kCenter);
+    row.rank = create(GetRankTexturePath(Rank::C), kCenter);
     row.until = create(kDir + "brief_until.png", kLeftCenter);
   }
   sortie_ = create(kDir + "brief_sortie.png", kLeftCenter);
@@ -170,7 +156,7 @@ void StageBriefing::Start(const std::string &stageName,
   focusPos_ = 0.0f;
 
   record_ = StageRecord::Load(stageName);
-  bestRank_->ChangeTexture(RankTexture(record_.bestRank));
+  bestRank_->ChangeTexture(GetRankTexturePath(record_.bestRank));
 
   // 次のランク（ベストの総合ランクの 1 つ上）まで、スコアと撃墜率があとどれだけ要るか
   for (NeedRow &row : needRows_) {
@@ -198,7 +184,7 @@ void StageBriefing::Start(const std::string &stageName,
       row.text = std::to_string(rateNeed) + "%";
     }
     for (NeedRow &row : needRows_) {
-      row.rank->ChangeTexture(RankTexture(next));
+      row.rank->ChangeTexture(GetRankTexturePath(next));
     }
   }
   UpdateSprites();

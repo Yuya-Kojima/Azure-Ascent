@@ -1,88 +1,36 @@
 #include "Input/Input.h"
+#include <iterator>
 #include <cassert>
 
 #pragma comment(lib, "xinput.lib")
 
 namespace {
+// KeyCode ごとの DirectInput のキー番号（KeyCode の番号で引く。KeyCode と同じ順）
+constexpr BYTE kDikTable[] = {
+    DIK_A, DIK_B, DIK_C, DIK_D, DIK_E, DIK_F, DIK_G, DIK_H, DIK_I,
+    DIK_J, DIK_K, DIK_L, DIK_M, DIK_N, DIK_O, DIK_P, DIK_Q, DIK_R,
+    DIK_S, DIK_T, DIK_U, DIK_V, DIK_W, DIK_X, DIK_Y, DIK_Z,
+
+    DIK_UP, DIK_DOWN, DIK_LEFT, DIK_RIGHT,
+
+    DIK_RETURN,   // Enter
+    DIK_SPACE,    // Space
+    DIK_ESCAPE,   // Escape
+    DIK_TAB,      // Tab
+    DIK_LSHIFT,   // Shift
+    DIK_LCONTROL, // Control
+};
+// 表の数が KeyCode の数と違えばビルドを止める
+static_assert(std::size(kDikTable) == static_cast<size_t>(KeyCode::Count),
+              "kDikTable の数が KeyCode と合っていない");
+
 BYTE ToDIK(KeyCode k) {
-  switch (k) {
-  case KeyCode::A:
-    return DIK_A;
-  case KeyCode::B:
-    return DIK_B;
-  case KeyCode::C:
-    return DIK_C;
-  case KeyCode::D:
-    return DIK_D;
-  case KeyCode::E:
-    return DIK_E;
-  case KeyCode::F:
-    return DIK_F;
-  case KeyCode::G:
-    return DIK_G;
-  case KeyCode::H:
-    return DIK_H;
-  case KeyCode::I:
-    return DIK_I;
-  case KeyCode::J:
-    return DIK_J;
-  case KeyCode::K:
-    return DIK_K;
-  case KeyCode::L:
-    return DIK_L;
-  case KeyCode::M:
-    return DIK_M;
-  case KeyCode::N:
-    return DIK_N;
-  case KeyCode::O:
-    return DIK_O;
-  case KeyCode::P:
-    return DIK_P;
-  case KeyCode::Q:
-    return DIK_Q;
-  case KeyCode::R:
-    return DIK_R;
-  case KeyCode::S:
-    return DIK_S;
-  case KeyCode::T:
-    return DIK_T;
-  case KeyCode::U:
-    return DIK_U;
-  case KeyCode::V:
-    return DIK_V;
-  case KeyCode::W:
-    return DIK_W;
-  case KeyCode::X:
-    return DIK_X;
-  case KeyCode::Y:
-    return DIK_Y;
-  case KeyCode::Z:
-    return DIK_Z;
-
-  case KeyCode::Up:
-    return DIK_UP;
-  case KeyCode::Down:
-    return DIK_DOWN;
-  case KeyCode::Left:
-    return DIK_LEFT;
-  case KeyCode::Right:
-    return DIK_RIGHT;
-
-  case KeyCode::Enter:
-    return DIK_RETURN;
-  case KeyCode::Space:
-    return DIK_SPACE;
-  case KeyCode::Escape:
-    return DIK_ESCAPE;
-  case KeyCode::Tab:
-    return DIK_TAB;
-  case KeyCode::Shift:
-    return DIK_LSHIFT;
-  case KeyCode::Control:
-    return DIK_LCONTROL;
-  default:
+  const size_t index = static_cast<size_t>(k);
+  // 表にない番号（Count など）は、どのキーにも当たらない 0 を返す
+  if (index >= std::size(kDikTable)) {
     return 0;
   }
+  return kDikTable[index];
 }
 } // namespace
 

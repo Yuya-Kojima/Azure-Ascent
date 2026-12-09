@@ -1,4 +1,5 @@
 #pragma once
+#include "Actor/BossAttackPattern.h"
 #include "Actor/Enemy.h"
 #include "Framework/ActorRef.h"
 #include "Framework/BaseActor.h"
@@ -177,12 +178,11 @@ private:
   float stateTimer_ = 0.0f;              // 今の動き（形態変化の間は形態変化）に入ってからの秒数
   static constexpr float kFrameSeconds_ = 1.0f / 60.0f;      // 1 フレームの秒数
   static constexpr float kDashCooldownSeconds_ = 1.5f;       // 突進のあとに隙を晒す秒数
-  static constexpr int kPatternMissile_ = 1;                 // attackPattern_ のミサイル
-  static constexpr int kPatternDash_ = 2;                    // attackPattern_ の突進
+  static constexpr int kDashCooldownTurns_ = 3;              // 突進のあと、突進を候補に戻すまでの攻撃の回数
   static constexpr Vector4 kTelegraphColor_ = {1.0f, 0.5f, 0.0f, 1.0f};     // 予兆の体の色（オレンジ）
   static constexpr Vector4 kDashTelegraphColor_ = {1.0f, 0.0f, 0.0f, 1.0f}; // 突進の予兆の体の色（赤）
   int attackStep_ = 0;
-  int attackPattern_ = 0; // 0: 通常弾, 1: ミサイル, 2: 突進
+  BossAttackPattern attackPattern_ = BossAttackPattern::Barrage; // 次に出す攻撃
   int dashCooldown_ = 0;  // 突進のクールダウン管理用
   Vector3 startPos_ = {0.0f, 0.0f, 0.0f};
   Vector3 targetPos_ = {0.0f, 0.0f, 0.0f};

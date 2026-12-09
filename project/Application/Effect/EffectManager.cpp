@@ -336,10 +336,10 @@ void EffectManager::Draw() {
 void EffectManager::PlayBossTelegraphEffect(const Vector3 &center,
                                             const Vector3 &targetPos,
                                             float chargeRatio,
-                                            int attackPattern) {
+                                            BossAttackPattern attackPattern) {
   auto postProcess = SceneManager::GetInstance()->GetCurrentScenePostProcess();
 
-  if (attackPattern == 0) {
+  if (attackPattern == BossAttackPattern::Barrage) {
     // 通常弾予兆
     if (bossTelegraphNormalEmitter_) {
       bossTelegraphNormalEmitter_->SetCenter(center);
