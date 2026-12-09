@@ -323,7 +323,7 @@ private:
     ActorRef<BaseActor> target;
     int index = 0;
     int totalCount = 0;
-    VolleyTicket ticket; // この弾の射撃の券（列から捨てると返る）
+    VolleyTicket ticket; // この弾の射撃のチケット（弾を出さずに列ごと壊れたときも返る）
   };
   std::vector<HomingQueueItem> homingQueue_;
   int homingFireTimer_ = 0;
