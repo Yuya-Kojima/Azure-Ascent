@@ -55,6 +55,12 @@ public:
     std::map<std::string, JointWeightData> skinClusterData;
   };
 
+  // 頂点を囲む、軸にそろった箱（モデルの頂点の座標系）
+  struct Bounds {
+    Vector3 min;
+    Vector3 max;
+  };
+
 public:
   struct Material {
     Vector4 color;
@@ -126,6 +132,9 @@ private:
   // Objファイルのデータ
   ModelData modelData_;
 
+  // 全頂点を囲む箱（CreateVertexData で求める）
+  Bounds localBounds_{};
+
   /// <summary>
   /// mtlファイルを読む
   /// </summary>
@@ -185,6 +194,7 @@ public:
 
   const Node &GetRootNode() const { return modelData_.rootNode; }
   const ModelData &GetModelData() const { return modelData_; }
+  const Bounds &GetLocalBounds() const { return localBounds_; }
 };
 
 Animation LoadAnimationFile(const std::string &directoryPath,

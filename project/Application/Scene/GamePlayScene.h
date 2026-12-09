@@ -193,8 +193,7 @@ private: // メンバ変数(ゲーム用)
   std::vector<std::unique_ptr<Object3d>> sceneObjects_;
   // 配置オブジェクトのうち、敵を隠す箱（ワールド → 箱の中の座標の行列。毎フレーム作り直す）
   std::vector<Matrix4x4> lockOnOccluders_;
-  static inline const std::string kOccluderModelPath_ = "__builtin_box"; // 敵を隠す箱のモデル（エンジン組み込みの一辺 1 の箱）
-  static inline const std::string kTowerPanelModelPath_ = "resources/models/tower/tower_panel.obj"; // 敵を隠す区間 3 の塔の面（一辺 1 の箱に格子を貼ったモデル）
+  static constexpr float kMinOccluderSize_ = 1.0e-4f; // 敵を隠す箱にする、モデルの各辺の長さの下限（モデルの座標の単位）
 
   // ドラッグ中のプレビュー用オブジェクト
   std::unique_ptr<Object3d> previewObject_ = nullptr;

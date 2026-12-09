@@ -4,6 +4,7 @@
 #include "Renderer/ModelRenderer.h"
 #include "Texture/TextureManager.h"
 #include "Render/Model/SkinCluster.h"
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 
@@ -335,6 +336,22 @@ void Model::CreateVertexData() {
 
 	std::memcpy(vertexData, modelData_.vertices.data(),
 		sizeof(VertexData) * modelData_.vertices.size());
+
+	// 全頂点の座標の最小と最大を、軸ごとに求める
+	localBounds_ = {};
+	if (!modelData_.vertices.empty()) {
+		const Vector4& first = modelData_.vertices.front().position;
+		localBounds_.min = { first.x, first.y, first.z };
+		localBounds_.max = localBounds_.min;
+		for (const VertexData& vertex : modelData_.vertices) {
+			localBounds_.min.x = (std::min)(localBounds_.min.x, vertex.position.x);
+			localBounds_.min.y = (std::min)(localBounds_.min.y, vertex.position.y);
+			localBounds_.min.z = (std::min)(localBounds_.min.z, vertex.position.z);
+			localBounds_.max.x = (std::max)(localBounds_.max.x, vertex.position.x);
+			localBounds_.max.y = (std::max)(localBounds_.max.y, vertex.position.y);
+			localBounds_.max.z = (std::max)(localBounds_.max.z, vertex.position.z);
+		}
+	}
 
 	// インデックスデータがある場合はインデックスバッファも作成
 	if (!modelData_.indices.empty()) {
