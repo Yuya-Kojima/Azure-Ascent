@@ -25,6 +25,7 @@ constexpr Vector3 kTurretMountHalf = {4.0f, 3.0f, 12.0f};
 
 const std::string kBoxModelPath = "__builtin_box";           // エンジン組み込みの一辺 1 の箱
 constexpr Vector4 kBodyColor = {0.12f, 0.125f, 0.14f, 1.0f}; // 本体の色（区間 2 の塔と同じ濃い灰）
+constexpr Vector4 kPartColor = {1.0f, 0.2f, 0.2f, 1.0f};     // 部品の色（ふだんの敵と同じ赤）
 constexpr Vector4 kFlameColor = {1.0f, 0.5f, 0.15f, 1.0f};    // 推進器の火の色
 } // namespace
 
@@ -234,6 +235,11 @@ void FloatingFortress::Initialize(Object3dRenderer *renderer,
     position_ = path_.front();
   }
   UpdateFly();
+}
+
+EnemyPart::Spec FloatingFortress::GetPartSpec(int index) const {
+  const PartSpec &spec = GetPartSpecs()[index];
+  return {spec.role, spec.localPosition, spec.halfSize, kPartColor};
 }
 
 void FloatingFortress::SetPart(int index, EnemyPart *part) {

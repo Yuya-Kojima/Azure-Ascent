@@ -83,11 +83,6 @@ public:
   const std::vector<PartSpec> &GetPartSpecs() const { return partSpecs_; }
 
   /// <summary>
-  /// 部品を渡す（番号は GetPartSpecs の順）
-  /// </summary>
-  void SetPart(int index, EnemyPart *part);
-
-  /// <summary>
   /// 動かす（世界の時間が進むフレームだけ呼ぶ）
   /// </summary>
   void Update();
@@ -120,6 +115,9 @@ public:
   bool IsFinished() const;
 
   // IEnemyPartOwner
+  int GetPartCount() const override { return static_cast<int>(partSpecs_.size()); }
+  EnemyPart::Spec GetPartSpec(int index) const override;
+  void SetPart(int index, EnemyPart *part) override;
   const Matrix4x4 &GetPartFrame(int index) const override;
   Vector3 GetPartRotation(int index) const override;
   bool CanPartFire() const override { return false; }
