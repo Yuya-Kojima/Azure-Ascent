@@ -1,4 +1,5 @@
 #pragma once
+#include "Matrix3x3.h"
 #include "Matrix4x4.h"
 #include "Transform.h"
 #include "Vector2.h"
@@ -223,6 +224,16 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right,
 /// <param name="matrix">4x4正則行列</param>
 /// <returns>逆行列</returns>
 Matrix4x4 Inverse(Matrix4x4 matrix);
+
+/// <summary>
+/// 3x3逆行列（余因子 ÷ 行列式）。行列式が成分の大きさに比べてほぼ 0 なら 0 の行列を返す
+/// </summary>
+Matrix3x3 Inverse(const Matrix3x3 &matrix);
+
+/// <summary>
+/// 3x3行列 × 列ベクトル（行 i と v の内積を i 番目の成分にする）
+/// </summary>
+Vector3 Multiply(const Matrix3x3 &matrix, const Vector3 &v);
 
 /// <summary>
 /// 行列の回転の部分を回転（クォータニオン）に直す。行ごとに長さ 1 にして拡大を取り除く

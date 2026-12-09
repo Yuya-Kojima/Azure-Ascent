@@ -31,6 +31,7 @@ class ResultSequence;
 class PauseMenu;
 class ScoreKeeper;
 class FloatingFortress;
+class DestructibleStructure;
 class InterceptCue;
 class SerpentCameraDirector;
 class BossCameraDirector;
@@ -84,6 +85,7 @@ private: // メンバ変数(ゲーム用)
     bool ui = true;           // 2D の表示
     bool railLine = true;     // レールの道筋と今の位置の印
     bool flightPath = false;  // クリア後のドラゴンの通った跡・行き先・リザルトの画面の枠
+    bool structureBonds = false; // 壊せる建物の破片どうしのつながり
     int skyDebugView = 0;     // 空の確認用の表示（0: ふつう, 1: 向き, 2: 雲のノイズ, 3: 晴れの割合）
   };
   DrawToggles drawToggles_;
@@ -166,6 +168,9 @@ private: // メンバ変数(ゲーム用)
   // 区間 3 の大蛇の出番（部品は runtimeEnemies_ に入る）
   std::vector<std::unique_ptr<MechSerpent>> serpents_;
   static inline const std::string kSerpentPrefabName_ = "MechSerpent"; // 大蛇を出す出し方の名前
+  // 壊せる建物（配置物の 1 つを置き場所にする。芯は runtimeEnemies_ に入る）
+  std::vector<std::unique_ptr<DestructibleStructure>> structures_;
+  static inline const std::string kStructureCoreModelPath_ = "__builtin_box"; // 芯のモデル（エンジン組み込みの一辺 1 の箱）
   // 迎撃の印（大蛇の光る節のまわりの放電と、自機へ走る電撃）
   std::unique_ptr<InterceptCue> interceptCue_;
   // 大蛇の出来事でカメラとレールを動かす
@@ -193,9 +198,7 @@ private: // メンバ変数(ゲーム用)
   std::vector<std::unique_ptr<Object3d>> sceneObjects_;
   // 配置オブジェクトのうち、敵を隠す箱（ワールド → 箱の中の座標の行列。毎フレーム作り直す）
   std::vector<Matrix4x4> lockOnOccluders_;
-  static inline const std::string kOccluderModelPath_ = "__builtin_box"; // 敵を隠す箱のモデル（エンジン組み込みの一辺 1 の箱）
-  static inline const std::string kTowerPanelModelPath_ = "resources/models/tower/tower_panel.obj"; // 敵を隠す区間 3 の塔の面（一辺 1 の箱に格子を貼ったモデル）
-
+  static constexpr float kMinOccluderSize_ = 1.0e-4f; // 敵を隠す箱にする、モデルの各辺の長さの下限（モデルの座標の単位）
   // ドラッグ中のプレビュー用オブジェクト
   std::unique_ptr<Object3d> previewObject_ = nullptr;
   std::string previewModelPath_ = "";
@@ -504,6 +507,16 @@ private:
   /// </summary>
   void ClearRuntimeEnemies();
 
+  /// <summary>
+  /// 壊せる建物の芯を作り、敵の一覧に入れる（プレイを始めたとき）
+  /// </summary>
+  void SpawnStructureCores();
+
+  /// <summary>
+  /// 配置物を置き場所にしている壊せる建物を探す
+  /// </summary>
+  /// <returns>なければ nullptr</returns>
+  const DestructibleStructure *FindStructureByAnchor(const Object3d *obj) const;
   /// <summary>
   /// レベルデータの読み込み
   /// </summary>

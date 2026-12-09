@@ -47,8 +47,10 @@ Model::ModelData ClipMesh(const Model::ModelData &src, const Plane &plane);
 // ボロノイ分割で src を破片に分ける（種1つにつき破片1つ）
 // 各破片は、他のすべての種との二等分面で src を切って作る
 // 種がメッシュから遠く、何も残らなかった破片は含まない
+// outSeedIndices を渡すと、破片ごとにその破片を作った種の番号を受け取れる
 std::vector<Model::ModelData>
-VoronoiFracture(const Model::ModelData &src, const std::vector<Vector3> &seeds);
+VoronoiFracture(const Model::ModelData &src, const std::vector<Vector3> &seeds,
+                std::vector<size_t> *outSeedIndices = nullptr);
 
 // 閉じたメッシュの体積（検証用: 破片の体積の合計 = 元の体積 になるか確認する）
 float ComputeVolume(const Model::ModelData &mesh);

@@ -9,6 +9,8 @@ namespace {
 const float kOnSurfaceRate = 1e-4f;
 // 同じ平面とみなす、法線の内積の下限
 const float kSamePlaneDot = 0.9999f;
+// 割れ口の三角形が二等分面を向いているとみなす、法線の内積の下限（細い三角形は法線の誤差が大きいので緩める）
+const float kCapNormalDot = 0.99f;
 
 // 元のモデルの面が乗る平面（n・x + d = 0）
 struct SurfacePlane {
@@ -57,6 +59,63 @@ const SurfacePlane *FindSurfacePlane(const std::vector<SurfacePlane> &planes,
   return nullptr;
 }
 
+// 隣の破片と共有する面を集める
+// 割れ口の三角形が、自分の種と相手の種の二等分面の上にあれば、その相手と共有する面の一部
+std::vector<FracturePieceSet::SharedFace>
+CollectSharedFaces(const Model::ModelData &mesh, const std::vector<Vector3> &seeds,
+                   size_t selfSeed, const std::vector<int> &pieceOfSeed,
+                   const std::vector<SurfacePlane> &surfacePlanes, float epsilon) {
+  // 種ごとの、面積の合計と「三角形の重心 × 面積」の合計
+  std::vector<float> areaSum(seeds.size(), 0.0f);
+  std::vector<Vector3> weightedCenterSum(seeds.size(), Vector3{0.0f, 0.0f, 0.0f});
+
+  for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+    const Vector3 a = ToVector3(mesh.vertices[mesh.indices[i + 0]].position);
+    const Vector3 b = ToVector3(mesh.vertices[mesh.indices[i + 1]].position);
+    const Vector3 c = ToVector3(mesh.vertices[mesh.indices[i + 2]].position);
+    const Vector3 center = (a + b + c) * (1.0f / 3.0f);
+    // 元のモデルの面の上なら外側の面なので、共有する面ではない
+    if (FindSurfacePlane(surfacePlanes, center, epsilon)) {
+      continue;
+    }
+    const Vector3 cross = Cross(b - a, c - a);
+    const float doubleArea = Length(cross);
+    if (doubleArea <= 0.0f) {
+      continue;
+    }
+    const Vector3 outward = cross * (1.0f / doubleArea);
+
+    // 割れ口は自分 → 相手の向き（二等分面の法線の逆）を向き、二等分面の上にある
+    for (size_t j = 0; j < seeds.size(); ++j) {
+      if (j == selfSeed) {
+        continue;
+      }
+      const MeshFracture::Plane plane = MeshFracture::MakeBisectorPlane(seeds[selfSeed], seeds[j]);
+      if (Dot(outward, -plane.normal) > kCapNormalDot &&
+          std::abs(MeshFracture::SignedDistance(plane, center)) < epsilon) {
+        const float area = doubleArea * 0.5f;
+        areaSum[j] += area;
+        weightedCenterSum[j] += center * area;
+        break;
+      }
+    }
+  }
+
+  std::vector<FracturePieceSet::SharedFace> faces;
+  for (size_t j = 0; j < seeds.size(); ++j) {
+    if (areaSum[j] <= 0.0f || pieceOfSeed[j] < 0) {
+      continue;
+    }
+    FracturePieceSet::SharedFace face;
+    face.otherPiece = pieceOfSeed[j];
+    face.area = areaSum[j];
+    face.center = weightedCenterSum[j] * (1.0f / areaSum[j]);
+    face.normal = -MeshFracture::MakeBisectorPlane(seeds[selfSeed], seeds[j]).normal;
+    faces.push_back(face);
+  }
+  return faces;
+}
+
 // 三角形 1 つを、頂点の位置を重心からの位置に直して足す
 void AppendTriangle(Model::ModelData &out, const Model::VertexData (&triangle)[3],
                     const Vector3 &centroid) {
@@ -81,8 +140,15 @@ void FracturePieceSet::Create(const Model::ModelData &source,
   MeshFracture::ComputeBounds(source, sourceMin, sourceMax);
   const std::vector<Vector3> seeds = MeshFracture::GenerateSeeds(
       sourceMin, sourceMax, seedCount, randomSeed, seedBias);
+  std::vector<size_t> seedIndices;
   std::vector<Model::ModelData> meshes =
-      MeshFracture::VoronoiFracture(source, seeds);
+      MeshFracture::VoronoiFracture(source, seeds, &seedIndices);
+
+  // 種の番号 → 破片の番号（何も残らなかった種は -1）
+  std::vector<int> pieceOfSeed(seeds.size(), -1);
+  for (size_t p = 0; p < seedIndices.size(); ++p) {
+    pieceOfSeed[seedIndices[p]] = static_cast<int>(p);
+  }
 
   // 飛ばす向きは「元の重心 → 破片の重心」（爆発したように外へ散る）
   const Vector3 sourceCentroid = MeshFracture::ComputeCentroid(source);
@@ -93,7 +159,8 @@ void FracturePieceSet::Create(const Model::ModelData &source,
       CollectSurfacePlanes(source, onSurfaceEpsilon);
 
   pieces_.reserve(meshes.size());
-  for (Model::ModelData &mesh : meshes) {
+  for (size_t meshIndex = 0; meshIndex < meshes.size(); ++meshIndex) {
+    Model::ModelData &mesh = meshes[meshIndex];
     // 頂点 0 個ではバッファを作れない（VoronoiFracture は空を返さないが念のため）
     if (mesh.vertices.empty()) {
       continue;
@@ -103,6 +170,9 @@ void FracturePieceSet::Create(const Model::ModelData &source,
     // 重心が破片を置く位置になる。外側の面・割れ口の面とも、原点を重心に移して作る
     piece.centroid = MeshFracture::ComputeCentroid(mesh);
     piece.direction = SafeNormalize(piece.centroid - sourceCentroid);
+    piece.volume = MeshFracture::ComputeVolume(mesh);
+    piece.sharedFaces = CollectSharedFaces(mesh, seeds, seedIndices[meshIndex], pieceOfSeed,
+                                           surfacePlanes, onSurfaceEpsilon);
 
     Model::ModelData outer;
     Model::ModelData cap;

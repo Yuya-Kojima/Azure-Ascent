@@ -184,6 +184,11 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Effect\FracturePieceSet.cpp" />
     <ClCompile Include="Effect\FractureDebris.cpp" />
     <ClCompile Include="Effect\FractureCache.cpp" />
+    <ClCompile Include="Effect\BondGraph.cpp" />
+    <ClCompile Include="Effect\RigidCluster.cpp" />
+    <ClCompile Include="Effect\CollapseSimulation.cpp" />
+    <ClCompile Include="Effect\StressSolver.cpp" />
+    <ClCompile Include="Effect\ContactSolver.cpp" />
     <ClCompile Include="Actor\HomingBullet.cpp" />
     <ClCompile Include="Actor\LockOn.cpp" />
     <ClCompile Include="Actor\NormalBullet.cpp" />
@@ -195,6 +200,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Actor\ReticleTunnel.cpp" />
     <ClCompile Include="Actor\DragonWingAnimator.cpp" />
     <ClCompile Include="Actor\SpringBoneChain.cpp" />
+    <ClCompile Include="Actor\DestructibleStructure.cpp" />
     <ClCompile Include="Actor\DragonModel.cpp" />
     <ClCompile Include="Scene\TitleScene.cpp" />
     <ClCompile Include="Scene\SceneFactory.cpp" />
@@ -211,6 +217,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Scene\State\PlayState.cpp" />
     <ClCompile Include="Spawn\BossSpawner.cpp" />
     <ClCompile Include="Spawn\EnemySpawner.cpp" />
+    <ClCompile Include="Spawn\EnemyPartBuilder.cpp" />
     <ClCompile Include="Spawn\FortressSpawner.cpp" />
     <ClCompile Include="Spawn\SerpentSpawner.cpp" />
     <ClCompile Include="Spawn\ZakoSpawner.cpp" />
@@ -376,6 +383,11 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Effect\FracturePieceSet.h" />
     <ClInclude Include="Effect\FractureDebris.h" />
     <ClInclude Include="Effect\FractureCache.h" />
+    <ClInclude Include="Effect\BondGraph.h" />
+    <ClInclude Include="Effect\RigidCluster.h" />
+    <ClInclude Include="Effect\CollapseSimulation.h" />
+    <ClInclude Include="Effect\StressSolver.h" />
+    <ClInclude Include="Effect\ContactSolver.h" />
     <ClInclude Include="Actor\HomingBullet.h" />
     <ClInclude Include="Actor\LockOn.h" />
     <ClInclude Include="Actor\NormalBullet.h" />
@@ -388,6 +400,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Actor\ReticleTunnel.h" />
     <ClInclude Include="Actor\DragonWingAnimator.h" />
     <ClInclude Include="Actor\SpringBoneChain.h" />
+    <ClInclude Include="Actor\DestructibleStructure.h" />
     <ClInclude Include="Actor\DragonModel.h" />
     <ClInclude Include="Scene\TitleScene.h" />
     <ClInclude Include="Scene\SceneFactory.h" />
@@ -405,6 +418,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Scene\State\PlayState.h" />
     <ClInclude Include="Spawn\BossSpawner.h" />
     <ClInclude Include="Spawn\EnemySpawner.h" />
+    <ClInclude Include="Spawn\EnemyPartBuilder.h" />
     <ClInclude Include="Spawn\FortressSpawner.h" />
     <ClInclude Include="Spawn\SerpentSpawner.h" />
     <ClInclude Include="Spawn\SpawnEvent.h" />

@@ -2,46 +2,9 @@
 #include "Actor/Enemy.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Vector3.h"
+#include "Math/Vector4.h"
 
-/// <summary>
-/// 部品を持つ大きな敵。部品の位置を決める行列を返し、部品が壊れたことを受け取る
-/// </summary>
-class IEnemyPartOwner {
-public:
-  virtual ~IEnemyPartOwner() = default;
-
-  /// <summary>
-  /// 部品の付く所の中の座標をワールド座標へ移す行列
-  /// </summary>
-  /// <param name="index">部品の番号</param>
-  virtual const Matrix4x4 &GetPartFrame(int index) const = 0;
-
-  /// <summary>
-  /// 部品のモデルの向き（オイラー角）
-  /// </summary>
-  /// <param name="index">部品の番号</param>
-  virtual Vector3 GetPartRotation(int index) const = 0;
-
-  /// <summary>
-  /// 撃つ役の部品が撃ってよいか
-  /// </summary>
-  virtual bool CanPartFire() const = 0;
-
-  /// <summary>
-  /// 部品が壊れた
-  /// </summary>
-  /// <param name="index">部品の番号</param>
-  virtual void OnPartDestroyed(int index) = 0;
-
-  /// <summary>
-  /// 部品を今撃てるか（撃てない間はロックされず、弾も当たらない）
-  /// </summary>
-  /// <param name="index">部品の番号</param>
-  virtual bool IsPartActive(int index) const {
-    (void)index;
-    return true;
-  }
-};
+class IEnemyPartOwner;
 
 /// <summary>
 /// 持ち主に付いて動く部品の敵。持ち主の行列 × 自分の位置で毎フレーム置く
@@ -54,7 +17,16 @@ public:
     Balloon,  // 気嚢
     Turret,   // 砲座（自機を撃つ）
     Thruster, // 推進器
-    Core      // 大蛇の光る節（溜めの間だけ撃てる）
+    Core,     // 大蛇の光る節（溜めの間だけ撃てる）
+    StructureCore // 壊せる建物の芯
+  };
+
+  // 部品 1 個の決まり（役・持ち主の中の位置・半分の大きさ m・色）
+  struct Spec {
+    Role role;
+    Vector3 localPosition;
+    Vector3 halfSize;
+    Vector4 color;
   };
 
   EnemyPart();
@@ -88,7 +60,7 @@ private:
   /// <summary>
   /// 持ち主から見て今撃てるか
   /// </summary>
-  bool IsActive() const { return !owner_ || owner_->IsPartActive(index_); }
+  bool IsActive() const;
 
   /// <summary>
   /// 砲座の役なら、撃ってよい間に自機の先回りの位置へ弾を撃つ
@@ -107,4 +79,62 @@ private:
   Vector3 localPosition_ = {0.0f, 0.0f, 0.0f};
   Vector3 baseScale_ = {1.0f, 1.0f, 1.0f}; // Setup で決めた大きさ
   float fireTimer_ = 0.0f; // 撃ってよい間に進める時間（秒）
+};
+
+/// <summary>
+/// 部品を持つ大きな敵。持つ部品の決まりを答え、部品の位置を決める行列を返し、部品が壊れたことを受け取る
+/// </summary>
+class IEnemyPartOwner {
+public:
+  virtual ~IEnemyPartOwner() = default;
+
+  /// <summary>
+  /// 持つ部品の数
+  /// </summary>
+  virtual int GetPartCount() const = 0;
+
+  /// <summary>
+  /// 部品 1 個の決まり
+  /// </summary>
+  /// <param name="index">部品の番号（0 〜 GetPartCount() - 1）</param>
+  virtual EnemyPart::Spec GetPartSpec(int index) const = 0;
+
+  /// <summary>
+  /// 作った部品を受け取る
+  /// </summary>
+  /// <param name="index">部品の番号</param>
+  /// <param name="part">部品（シーンの敵の一覧が持つ。持ち主は指すだけ）</param>
+  virtual void SetPart(int index, EnemyPart *part) = 0;
+
+  /// <summary>
+  /// 部品の付く所の中の座標をワールド座標へ移す行列
+  /// </summary>
+  /// <param name="index">部品の番号</param>
+  virtual const Matrix4x4 &GetPartFrame(int index) const = 0;
+
+  /// <summary>
+  /// 部品のモデルの向き（オイラー角）
+  /// </summary>
+  /// <param name="index">部品の番号</param>
+  virtual Vector3 GetPartRotation(int index) const = 0;
+
+  /// <summary>
+  /// 撃つ役の部品が撃ってよいか
+  /// </summary>
+  virtual bool CanPartFire() const = 0;
+
+  /// <summary>
+  /// 部品が壊れた
+  /// </summary>
+  /// <param name="index">部品の番号</param>
+  virtual void OnPartDestroyed(int index) = 0;
+
+  /// <summary>
+  /// 部品を今撃てるか（撃てない間はロックされず、弾も当たらない）
+  /// </summary>
+  /// <param name="index">部品の番号</param>
+  virtual bool IsPartActive(int index) const {
+    (void)index;
+    return true;
+  }
 };

@@ -460,6 +460,48 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right,
   return matrix;
 }
 
+Matrix3x3 Inverse(const Matrix3x3 &matrix) {
+  // 行列式が「いちばん大きい成分の 3 乗」のこの割合より小さければ、ほぼ 0 とみなして逆行列を作らない
+  constexpr float kMinDeterminantRate = 1e-6f;
+  const auto &m = matrix.m;
+  Matrix3x3 cofactor{};
+  cofactor.m[0][0] = m[1][1] * m[2][2] - m[1][2] * m[2][1];
+  cofactor.m[0][1] = m[0][2] * m[2][1] - m[0][1] * m[2][2];
+  cofactor.m[0][2] = m[0][1] * m[1][2] - m[0][2] * m[1][1];
+  cofactor.m[1][0] = m[1][2] * m[2][0] - m[1][0] * m[2][2];
+  cofactor.m[1][1] = m[0][0] * m[2][2] - m[0][2] * m[2][0];
+  cofactor.m[1][2] = m[0][2] * m[1][0] - m[0][0] * m[1][2];
+  cofactor.m[2][0] = m[1][0] * m[2][1] - m[1][1] * m[2][0];
+  cofactor.m[2][1] = m[0][1] * m[2][0] - m[0][0] * m[2][1];
+  cofactor.m[2][2] = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+  const float determinant =
+      m[0][0] * cofactor.m[0][0] + m[0][1] * cofactor.m[1][0] + m[0][2] * cofactor.m[2][0];
+  float largest = 0.0f;
+  for (int row = 0; row < 3; ++row) {
+    for (int column = 0; column < 3; ++column) {
+      largest = (std::max)(largest, std::abs(m[row][column]));
+    }
+  }
+  Matrix3x3 result{};
+  if (largest == 0.0f ||
+      std::abs(determinant) < kMinDeterminantRate * largest * largest * largest) {
+    return result;
+  }
+  for (int row = 0; row < 3; ++row) {
+    for (int column = 0; column < 3; ++column) {
+      result.m[row][column] = cofactor.m[row][column] / determinant;
+    }
+  }
+  return result;
+}
+
+Vector3 Multiply(const Matrix3x3 &matrix, const Vector3 &v) {
+  const auto &m = matrix.m;
+  return {m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z,
+          m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
+          m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z};
+}
+
 Matrix4x4 Inverse(Matrix4x4 matrix) {
   Matrix4x4 inverseMatrix;
 

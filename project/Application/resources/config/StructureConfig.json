@@ -1,0 +1,10 @@
+{
+    "chunkLifetime": 6.0,
+    "chunkSeedCount": 12,
+    "compressionLimit": 30.0,
+    "coreBreakRadius": 12.0,
+    "density": 2400.0,
+    "gravityScale": 3.0,
+    "shearLimit": 3.0,
+    "tensionLimit": 2.5
+}

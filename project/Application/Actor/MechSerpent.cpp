@@ -293,6 +293,11 @@ void MechSerpent::Initialize(Object3dRenderer *renderer, const RailCamera *railC
   BuildSegments();
 }
 
+EnemyPart::Spec MechSerpent::GetPartSpec(int index) const {
+  const PartSpec &spec = partSpecs_[index];
+  return {spec.role, spec.localPosition, spec.halfSize, spec.color};
+}
+
 void MechSerpent::SetPart(int index, EnemyPart *part) {
   if (index < 0 || index >= static_cast<int>(parts_.size())) {
     return;

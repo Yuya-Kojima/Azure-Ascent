@@ -3678,6 +3678,15 @@
             "scale": [18.0, 18.0, 2.0],
             "color": [0.02, 0.02, 0.025],
             "specularScale": 0.0
+        },
+        {
+            "modelPath": "__builtin_box",
+            "translation": [4.0, -15.0, 904.0],
+            "rotation": [0.0, 2.748, 0.0],
+            "scale": [1.0, 1.0, 1.0],
+            "color": [1.0, 1.0, 1.0],
+            "specularScale": 0.0,
+            "destructible": "Proto"
         }
     ],
     "spawnEvents": [

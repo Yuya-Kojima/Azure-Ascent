@@ -34,6 +34,8 @@ void EnemyPart::Setup(IEnemyPartOwner *owner, int index, Role role,
   }
 }
 
+bool EnemyPart::IsActive() const { return !owner_ || owner_->IsPartActive(index_); }
+
 void EnemyPart::Update() {
   if (!IsDead() && owner_) {
     transform_.translate = TransformPoint(localPosition_, owner_->GetPartFrame(index_));

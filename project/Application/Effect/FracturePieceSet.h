@@ -21,6 +21,14 @@ public: // 型
     Vector3 normal = {0.0f, 1.0f, 0.0f}; // 線が乗っている外側の面の外向き（長さ1）
   };
 
+  // 隣の破片と共有する面（割ってできた二等分面の上の、実際に面ができた部分）。元のモデルの座標
+  struct SharedFace {
+    int otherPiece = -1;                 // 相手の破片の番号（GetPieces の順）
+    float area = 0.0f;                   // 面積
+    Vector3 center = {0.0f, 0.0f, 0.0f}; // 面の中心（面積で重み付けした三角形の重心）
+    Vector3 normal = {0.0f, 1.0f, 0.0f}; // 自分 → 相手 の向き（長さ1）
+  };
+
   // 破片1つ分の形
   struct Piece {
     // 外側の面（元のモデルの表面だった所）の GPU 用のモデル
@@ -34,6 +42,10 @@ public: // 型
     Vector3 centroid = {0.0f, 0.0f, 0.0f};
     // 元のモデルの重心 → 破片の重心 の向き（長さ1。飛ばす向き）
     Vector3 direction = {0.0f, 0.0f, 0.0f};
+    // 元のモデルの大きさでの体積
+    float volume = 0.0f;
+    // 隣の破片と共有する面（相手ごとに 1 つ）
+    std::vector<SharedFace> sharedFaces;
   };
 
 public: // メンバ関数

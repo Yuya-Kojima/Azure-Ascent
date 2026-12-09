@@ -281,8 +281,12 @@ Model::ModelData ClipMesh(const Model::ModelData &src, const Plane &plane) {
 
 std::vector<Model::ModelData>
 VoronoiFracture(const Model::ModelData &src,
-                const std::vector<Vector3> &seeds) {
+                const std::vector<Vector3> &seeds,
+                std::vector<size_t> *outSeedIndices) {
   std::vector<Model::ModelData> pieces;
+  if (outSeedIndices) {
+    outSeedIndices->clear();
+  }
 
   // 外側: 誰の破片を作るか
   for (size_t i = 0; i < seeds.size(); ++i) {
@@ -303,6 +307,9 @@ VoronoiFracture(const Model::ModelData &src,
     // cell が空でなければ pieces に追加する
     if (!cell.vertices.empty()) {
       pieces.push_back(cell);
+      if (outSeedIndices) {
+        outSeedIndices->push_back(i);
+      }
     }
   }
   return pieces;
