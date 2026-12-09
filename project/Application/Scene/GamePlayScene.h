@@ -199,6 +199,7 @@ private: // メンバ変数(ゲーム用)
   // 配置オブジェクトのうち、敵を隠す箱（ワールド → 箱の中の座標の行列。毎フレーム作り直す）
   std::vector<Matrix4x4> lockOnOccluders_;
   static constexpr float kMinOccluderSize_ = 1.0e-4f; // 敵を隠す箱にする、モデルの各辺の長さの下限（モデルの座標の単位）
+
   // ドラッグ中のプレビュー用オブジェクト
   std::unique_ptr<Object3d> previewObject_ = nullptr;
   std::string previewModelPath_ = "";
