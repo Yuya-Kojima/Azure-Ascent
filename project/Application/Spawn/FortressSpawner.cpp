@@ -1,7 +1,6 @@
 #include "Spawn/FortressSpawner.h"
-#include "Actor/EnemyPart.h"
 #include "Debug/Logger.h"
-#include "Object3d/Object3d.h"
+#include "Spawn/EnemyPartBuilder.h"
 #include <cmath>
 #include <optional>
 
@@ -25,23 +24,7 @@ SpawnResult FortressSpawner::Spawn(const SpawnEvent &ev,
   fortress->Initialize(context.object3dRenderer, context.camera, spline->second,
                        ev.spawnTime, ev.splineDuration, heading);
 
-  const auto &specs = FloatingFortress::GetPartSpecs();
-  for (int i = 0; i < FloatingFortress::kPartCount; ++i) {
-    auto part = std::make_unique<EnemyPart>();
-    part->Initialize();
-    part->SetTag(ActorTag::Enemy);
-    auto model = std::make_unique<Object3d>();
-    model->Initialize(context.object3dRenderer);
-    model->SetModel(kPartModelPath_);
-    model->SetSpecularScale(0.0f);
-    part->SetModel(std::move(model));
-    part->SetBaseColor(kPartColor_);
-    part->SetCamera(context.camera);
-    part->SetPlayer(context.player);
-    part->Setup(fortress.get(), i, specs[i].role, specs[i].localPosition,
-                specs[i].halfSize);
-    fortress->SetPart(i, part.get());
-
+  for (auto &part : BuildEnemyParts(*fortress, kPartModelPath_, context)) {
     // ふだんの敵と同じに、出た敵として数え、自機の弾で倒したときだけ撃破に数える
     context.countForScore(part.get(), ev.spawnTime);
     result.enemies.push_back(std::move(part));

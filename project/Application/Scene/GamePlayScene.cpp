@@ -685,16 +685,32 @@ void GamePlayScene::Update() {
   lockOnTargets.insert(lockOnTargets.end(), managedTargets.begin(),
                        managedTargets.end());
 
-  // 敵を隠す箱。箱のモデルは -0.5〜0.5 の立方体なので、ワールド行列の逆で箱の中の座標へ移し、
-  // 2 倍して LockOn が使う -1〜1 の立方体にそろえる
+  // 敵を隠す箱。配置物ごとに、モデルの頂点を囲む箱をワールドへ置き、
+  // その逆行列で箱の中の座標へ移して、2 倍で LockOn が使う -1〜1 の立方体にそろえる
   lockOnOccluders_.clear();
   const Matrix4x4 toUnitCube = MakeScaleMatrix({2.0f, 2.0f, 2.0f});
   for (const auto &obj : sceneObjects_) {
-    if (obj->GetModelPath() == kOccluderModelPath_ ||
-        obj->GetModelPath() == kTowerPanelModelPath_) {
-      lockOnOccluders_.push_back(
-          Multiply(Inverse(obj->GetWorldMatrix()), toUnitCube));
+    const Model *model = obj->GetModel();
+    if (!model) {
+      continue;
     }
+    const Model::Bounds &bounds = model->GetLocalBounds();
+    const Vector3 size = {bounds.max.x - bounds.min.x,
+                          bounds.max.y - bounds.min.y,
+                          bounds.max.z - bounds.min.z};
+    // 厚みのないモデル（板など）は逆行列が作れないので外す
+    if (size.x < kMinOccluderSize_ || size.y < kMinOccluderSize_ ||
+        size.z < kMinOccluderSize_) {
+      continue;
+    }
+    const Vector3 center = {(bounds.min.x + bounds.max.x) * 0.5f,
+                            (bounds.min.y + bounds.max.y) * 0.5f,
+                            (bounds.min.z + bounds.max.z) * 0.5f};
+    // 一辺 1 の立方体 → 頂点を囲む箱 → ワールド
+    const Matrix4x4 boxWorld =
+        Multiply(MakeAffineMatrix(size, Vector3{0.0f, 0.0f, 0.0f}, center),
+                 obj->GetWorldMatrix());
+    lockOnOccluders_.push_back(Multiply(Inverse(boxWorld), toUnitCube));
   }
   for (const auto &fortress : fortresses_) {
     fortress->AppendOccluders(lockOnOccluders_);

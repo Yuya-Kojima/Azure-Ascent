@@ -211,6 +211,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Scene\State\PlayState.cpp" />
     <ClCompile Include="Spawn\BossSpawner.cpp" />
     <ClCompile Include="Spawn\EnemySpawner.cpp" />
+    <ClCompile Include="Spawn\EnemyPartBuilder.cpp" />
     <ClCompile Include="Spawn\FortressSpawner.cpp" />
     <ClCompile Include="Spawn\SerpentSpawner.cpp" />
     <ClCompile Include="Spawn\ZakoSpawner.cpp" />
@@ -405,6 +406,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Scene\State\PlayState.h" />
     <ClInclude Include="Spawn\BossSpawner.h" />
     <ClInclude Include="Spawn\EnemySpawner.h" />
+    <ClInclude Include="Spawn\EnemyPartBuilder.h" />
     <ClInclude Include="Spawn\FortressSpawner.h" />
     <ClInclude Include="Spawn\SerpentSpawner.h" />
     <ClInclude Include="Spawn\SpawnEvent.h" />

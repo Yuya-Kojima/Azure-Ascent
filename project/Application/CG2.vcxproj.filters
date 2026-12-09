@@ -120,6 +120,9 @@
     <ClCompile Include="Spawn\EnemySpawner.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Spawn\EnemyPartBuilder.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Spawn\FortressSpawner.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -372,6 +375,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Spawn\EnemySpawner.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Spawn\EnemyPartBuilder.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Spawn\FortressSpawner.h">

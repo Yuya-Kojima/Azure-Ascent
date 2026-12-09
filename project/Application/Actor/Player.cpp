@@ -450,15 +450,15 @@ void Player::FireHomingShot() {
   if (targets.empty())
     return;
 
-  // 前の射撃でまだ出ていない弾は捨てる（捨てた弾の券はここで返る）
-  homingQueue_.clear();
+  // 前の射撃でまだ出ていない弾があれば、新しい弾はその後ろに並べる
+  const bool wasQueueEmpty = homingQueue_.empty();
 
   // 射撃を始めて弾の数だけ券を受け取り、発射キューにロックオン対象と券を 1 つずつ登録
   const int bulletCount = static_cast<int>(targets.size());
   std::vector<VolleyTicket> tickets =
       scoreKeeper_ ? scoreKeeper_->BeginVolley(bulletCount)
                    : std::vector<VolleyTicket>(targets.size());
-  homingQueue_.reserve(targets.size());
+  homingQueue_.reserve(homingQueue_.size() + targets.size());
   for (size_t i = 0; i < targets.size(); ++i) {
     homingQueue_.push_back({targets[i], static_cast<int>(i), bulletCount,
                             std::move(tickets[i])});
@@ -467,9 +467,12 @@ void Player::FireHomingShot() {
   // 捕捉中の敵をすべて追尾中（Tracking）マーカーへ昇格（targets_がクリアされる）
   lockOn_->OnHomingFired();
 
-  // 1発目を即座に発射
-  homingFireTimer_ = 0;
-  UpdateHomingQueue();
+  // キューが空だったときだけ 1 発目を即座に発射する。
+  // 前の弾が残っていれば、今の間隔のまま前の弾に続けて出す
+  if (wasQueueEmpty) {
+    homingFireTimer_ = 0;
+    UpdateHomingQueue();
+  }
 }
 
 void Player::UpdateHomingQueue() {

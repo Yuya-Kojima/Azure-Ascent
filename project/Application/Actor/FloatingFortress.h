@@ -60,11 +60,6 @@ public:
   static const std::array<PartSpec, kPartCount> &GetPartSpecs();
 
   /// <summary>
-  /// 部品を渡す（番号は GetPartSpecs の順）
-  /// </summary>
-  void SetPart(int index, EnemyPart *part);
-
-  /// <summary>
   /// 動かす（世界の時間が進むフレームだけ呼ぶ）
   /// </summary>
   void Update();
@@ -92,6 +87,9 @@ public:
   bool IsFinished() const;
 
   // IEnemyPartOwner
+  int GetPartCount() const override { return kPartCount; }
+  EnemyPart::Spec GetPartSpec(int index) const override;
+  void SetPart(int index, EnemyPart *part) override;
   const Matrix4x4 &GetPartFrame(int) const override { return frame_; }
   Vector3 GetPartRotation(int) const override;
   bool CanPartFire() const override;
