@@ -1,6 +1,7 @@
 #include "Actor/Boss.h"
 #include "Audio/SoundManager.h"
 #include "Actor/BossBit.h"
+#include "Actor/BossConfig.h"
 #include "Actor/BossCore.h"
 #include "Actor/BossWeakPoint.h"
 #include "Actor/EnemyBullet.h"
@@ -470,7 +471,7 @@ public:
       return next;
     }
     const Boss &boss = GetBoss();
-    if (boss.GetHP() <= boss.maxHp_ * kPhase2HpRatio_) {
+    if (boss.GetHP() <= boss.maxHp_ * boss.GetConfig().phase2HpRatio) {
       return std::make_unique<TransitionState>(GetBoss());
     }
     return nullptr;
@@ -590,7 +591,7 @@ std::unique_ptr<Boss::ActionState> Boss::StaggerAction::Update() {
 
 std::unique_ptr<Boss::ActionState> Boss::DashCooldownAction::Update() {
   // 突進後、決まった秒数だけ隙を晒す
-  if (GetBoss().stateTimer_ >= kDashCooldownSeconds_) {
+  if (GetBoss().stateTimer_ >= GetBoss().GetConfig().dashCooldownSeconds) {
     return GetBoss().phase_->CreateCooldown();
   }
   return nullptr;
@@ -601,8 +602,8 @@ Boss::~Boss() {}
 void Boss::Initialize() {
   Enemy::Initialize();
   SetColliderRadius(0.4f); // コアより判定を小さくして、弾がボス本体に吸われないようにする
-  SetHP(500);
-  maxHp_ = 500;
+  maxHp_ = GetConfig().maxHp;
+  SetHP(maxHp_);
   phase_ = std::make_unique<Phase1State>(*this);
   isDead_ = false;
 
@@ -672,7 +673,23 @@ void Boss::Initialize() {
 
     activeBits_.push_back(bitPtr);
     ActorManager::GetInstance()->AddActor(std::move(bit));
+    bitPtr->SetHP(GetConfig().bitHp);
   }
+}
+
+void Boss::ApplyConfig(const BossConfig &config) {
+  config_ = &config;
+  maxHp_ = config.maxHp;
+  SetHP(maxHp_);
+  for (BossBit *bit : activeBits_) {
+    bit->SetHP(config.bitHp);
+  }
+}
+
+const BossConfig &Boss::GetConfig() const {
+  // 受け取っていないときに使う初期値
+  static const BossConfig kDefaultConfig;
+  return config_ ? *config_ : kDefaultConfig;
 }
 
 void Boss::OnBitDestroyed(BossBit *bit) {
@@ -776,7 +793,7 @@ void Boss::Update() {
 
 bool Boss::UpdatePhaseTransition() {
   stateTimer_ += 1.0f / 60.0f;
-  const float duration = kTransitionSeconds_;
+  const float duration = GetConfig().transitionSeconds;
 
   // 1. ボスの退避移動 
   float moveDuration = duration - 0.5f; // 最後の0.5秒はバースト用
@@ -1033,7 +1050,7 @@ float Boss::GetTransitionProgress() const {
   if (!phase_->IsTransitioning()) {
     return 0.0f;
   }
-  return (std::min)(stateTimer_ / kTransitionSeconds_, 1.0f);
+  return (std::min)(stateTimer_ / GetConfig().transitionSeconds, 1.0f);
 }
 
 void Boss::ChangePhase(std::unique_ptr<PhaseState> next) {
@@ -1293,7 +1310,7 @@ bool Boss::UpdatePhase1Cooldown() {
     attackPattern_ = availablePatterns[randomIndex];
 
     if (attackPattern_ == BossAttackPattern::Dash) {
-      dashCooldown_ = kDashCooldownTurns_;
+      dashCooldown_ = GetConfig().dashCooldownTurns;
       return true; // Hoverへは行かずに突進予兆へ遷移
     }
 
@@ -1450,7 +1467,7 @@ bool Boss::UpdatePhase2Cooldown() {
     attackPattern_ = availablePatterns[randomIndex];
 
     if (attackPattern_ == BossAttackPattern::Dash) {
-      dashCooldown_ = kDashCooldownTurns_;
+      dashCooldown_ = GetConfig().dashCooldownTurns;
     }
 
     startPos_ = targetPos_;

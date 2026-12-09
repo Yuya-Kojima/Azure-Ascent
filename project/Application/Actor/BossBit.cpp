@@ -7,10 +7,7 @@ BossBit::~BossBit() {}
 
 void BossBit::Initialize() {
     Enemy::Initialize();
-    
-    // 装甲の HP
-    SetHP(30);
-    
+
     SetColliderRadius(1.2f); // 装甲板として少し大きめの当たり判定
 }
 

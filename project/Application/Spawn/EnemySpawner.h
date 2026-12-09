@@ -11,6 +11,7 @@
 #include <vector>
 
 class Boss;
+class BossConfig;
 class InterceptCue;
 class Object3dRenderer;
 class Player;
@@ -28,6 +29,7 @@ struct SpawnContext {
   const std::unordered_map<std::string, std::vector<Vector3>> *splines =
       nullptr;                         // 名前つきの道筋
   InterceptCue *interceptCue = nullptr; // 迎撃の印
+  const BossConfig *bossConfig = nullptr; // ボスの調整値
   std::function<void(Enemy *, float)>
       countForScore; // 出た敵として数える（数える敵, 出たときのレールの進み具合）
 };

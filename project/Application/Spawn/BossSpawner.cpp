@@ -16,6 +16,9 @@ SpawnResult BossSpawner::Spawn(const SpawnEvent &ev,
   boss->SetCamera(context.camera);
   boss->SetPlayer(context.player);
   boss->SetSpawnOffset(ev.spawnOffset);
+  if (context.bossConfig) {
+    boss->ApplyConfig(*context.bossConfig);
+  }
 
   // ボスは出た敵として数えない（最後の一撃で数える）
   SpawnResult result;

@@ -1,0 +1,8 @@
+{
+    "bitHp": 30,
+    "dashCooldownSeconds": 1.5,
+    "dashCooldownTurns": 3,
+    "maxHp": 500,
+    "phase2HpRatio": 0.7,
+    "transitionSeconds": 3.5
+}

@@ -1,0 +1,12 @@
+{
+    "climaxLookHoldT": 17.8,
+    "climaxLookReleaseSeconds": 2.0,
+    "climaxRestoreSeconds": 1.0,
+    "climaxSlowSeconds": 1.0,
+    "climaxSpeedScale": 0.1,
+    "previewPunchFovScale": 0.92,
+    "punchFovScale": 0.85,
+    "punchHoldSeconds": 0.5,
+    "punchInSeconds": 0.25,
+    "punchOutSeconds": 0.6
+}

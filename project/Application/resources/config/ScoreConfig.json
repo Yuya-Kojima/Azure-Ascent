@@ -1,0 +1,15 @@
+{
+    "bossPoint": 10000,
+    "killRateBorders": [
+        0.9,
+        0.75,
+        0.5
+    ],
+    "maxLockMultiplier": 2.0,
+    "pointPerKill": 100,
+    "scoreBorders": [
+        57000,
+        38000,
+        22000
+    ]
+}

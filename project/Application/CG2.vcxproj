@@ -166,6 +166,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Actor\Behavior\BehaviorTurret.cpp" />
     <ClCompile Include="Actor\Boss.cpp" />
     <ClCompile Include="Actor\BossBit.cpp" />
+    <ClCompile Include="Actor\BossConfig.cpp" />
     <ClCompile Include="Actor\BossWeakPoint.cpp" />
     <ClCompile Include="Actor\EnemyPart.cpp" />
     <ClCompile Include="Actor\FloatingFortress.cpp" />
@@ -356,6 +357,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Actor\Boss.h" />
     <ClInclude Include="Actor\BossAttackPattern.h" />
     <ClInclude Include="Actor\BossBit.h" />
+    <ClInclude Include="Actor\BossConfig.h" />
     <ClInclude Include="Actor\BossWeakPoint.h" />
     <ClInclude Include="Actor\EnemyPart.h" />
     <ClInclude Include="Actor\FloatingFortress.h" />

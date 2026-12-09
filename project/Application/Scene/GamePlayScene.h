@@ -42,6 +42,7 @@ class BossCameraDirector;
 #include "Camera/RailCamera.h"
 #include "Framework/ActorRef.h"
 #include "Render/SkyBox/SkyBox.h"
+#include "Actor/BossConfig.h"
 #include "Score/ScoreConfig.h"
 #include "Scene/State/GamePlayState.h"
 #include "Spawn/EnemySpawner.h"
@@ -99,6 +100,8 @@ private: // メンバ変数(ゲーム用)
 
   // 評価: 点の入り方とランクの基準、1 回のプレイの点と撃墜率、HUD、クリアしたあとのリザルト
   ScoreConfig scoreConfig_;
+  // ボスの調整値（出てくるボスに渡す）
+  BossConfig bossConfig_;
   std::unique_ptr<ScoreKeeper> scoreKeeper_;
   std::unique_ptr<GameHud> hud_;
   std::unique_ptr<ResultSequence> resultSequence_;

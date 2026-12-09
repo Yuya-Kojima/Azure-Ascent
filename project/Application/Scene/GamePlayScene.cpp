@@ -308,6 +308,7 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   serpentCamera_ = std::make_unique<SerpentCameraDirector>();
   serpentCamera_->Initialize();
   bossCamera_ = std::make_unique<BossCameraDirector>();
+  bossConfig_.Load();
 
   // 評価
   scoreConfig_.Load();
@@ -1643,6 +1644,9 @@ void GamePlayScene::DrawEditorUI() {
       NotifyBossLastHit({bossPos, kDebugBossSize_, rotation});
     }
   }
+  if (ImGui::CollapsingHeader("Boss Config")) {
+    bossConfig_.DrawImGui();
+  }
   clearSequence_->DrawImGui();
   ImGui::End();
 
@@ -2782,6 +2786,7 @@ SpawnContext GamePlayScene::MakeSpawnContext() {
   context.spriteRenderer = engine_->GetSpriteRenderer();
   context.splines = &loadedSplines_;
   context.interceptCue = interceptCue_.get();
+  context.bossConfig = &bossConfig_;
   context.countForScore = [this](Enemy *enemy, float spawnTime) {
     CountEnemyForScore(enemy, spawnTime);
   };
