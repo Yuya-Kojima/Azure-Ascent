@@ -1,4 +1,5 @@
 #include "RailCamera.h"
+#include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include <algorithm>
 #include <cmath>
@@ -18,8 +19,15 @@ Vector3 RotateAroundAxis(const Vector3 &v, const Vector3 &axis, float angle) {
 }
 
 constexpr float kFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
-
+// レールカメラの構図の調整値のファイル
+const char *const kRailCameraConfigPath = "resources/config/RailCameraConfig.json";
 } // namespace
+
+RailCamera::Config RailCamera::config_;
+
+void RailCamera::LoadConfig() { LoadConfigFile(kRailCameraConfigPath, config_); }
+
+void RailCamera::DrawConfigImGui() { ::DrawConfigImGui(kRailCameraConfigPath, config_); }
 
 RailCamera::RailCamera() {
   transform_.scale = {1.0f, 1.0f, 1.0f};
@@ -90,7 +98,7 @@ void RailCamera::Update() {
   // --- 2. 構図: レールから少し見下ろし、注視対象と顔の向きのキーで位置と向きを決める ---
   // 自機はこの構図を土台に置かれるので、ここでは自機の位置を使わない
   Vector3 framePos = railPos_;
-  Vector3 frameTarget = framePos + tangentNow * kLookDistance_ + Vector3{0.0f, -kLookDown_, 0.0f};
+  Vector3 frameTarget = framePos + tangentNow * config_.lookDistance + Vector3{0.0f, -config_.lookDown, 0.0f};
   Vector3 frameUp = upApprox;
 
   // 注視の重みがあるときは注視点をそちらへ寄せる
@@ -134,10 +142,10 @@ void RailCamera::Update() {
   const float localY = Dot(toPlayer, framing_.up);
 
   // プレイヤーのズレ → 目標のバンク角（プレイヤーが右にいれば右に傾く）
-  const float targetBankAmount = localX * bankStrength_ * kBankScale_;
+  const float targetBankAmount = localX * bankStrength_ * config_.bankScale;
 
-  // バンク角を、1 フレームに kBankFollow_ の割合だけ目標へ近づける
-  currentBankAmount_ = Lerp(currentBankAmount_, targetBankAmount, kBankFollow_);
+  // バンク角を、1 フレームに config_.bankFollow の割合だけ目標へ近づける
+  currentBankAmount_ = Lerp(currentBankAmount_, targetBankAmount, config_.bankFollow);
 
   // カメラシェイク（位置を揺らし、注視点も同じだけ動かす）
   Vector3 shake = {0.0f, 0.0f, 0.0f};
@@ -156,9 +164,9 @@ void RailCamera::Update() {
   transform_.translate = framing_.position + shake;
 
   // 自機の方へ首を振る
-  const Vector3 lookTarget = transform_.translate + framing_.forward * kLookDistance_ +
-                             framing_.right * (localX * kFollowWeightX_) +
-                             framing_.up * (localY * kFollowWeightY_);
+  const Vector3 lookTarget = transform_.translate + framing_.forward * config_.lookDistance +
+                             framing_.right * (localX * config_.followWeightX) +
+                             framing_.up * (localY * config_.followWeightY);
 
   // up を今のバンク角（currentBankAmount_）ぶん右へ傾ける
   const Vector3 up = SafeNormalize(framing_.up - framing_.right * currentBankAmount_);

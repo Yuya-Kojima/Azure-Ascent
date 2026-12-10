@@ -9,7 +9,7 @@ void BehaviorSineWave::Update(Enemy* enemy) {
 
     float aliveTime = enemy->GetAliveTime();
     float speed = enemy->GetSpeed();
-    float flySpeed = speed * 1.15f;
+    float flySpeed = speed * config_.flySpeedScale;
 
     if (!isInitialized_) {
         isInitialized_ = true;
@@ -38,17 +38,17 @@ void BehaviorSineWave::Update(Enemy* enemy) {
     // 出現位置のXオフセットに基づいて横断方向を決定（左から出たら右へ、右から出たら左へ横断）
     float crossDir = (enemy->GetSpawnOffset().x < 0.0f) ? 1.0f : -1.0f;
 
-    // 敵ごとの配置に基づくわずかな時間差（先頭機から順に0.36秒ずつ追従遅延）
-    float rankIndex = (std::max)(0.0f, (std::abs(enemy->GetSpawnOffset().x) - 130.0f) / 10.0f);
-    float phaseDelay = rankIndex * 0.36f;
+    // 敵ごとの配置に基づくわずかな時間差（先頭機から順に phaseDelayPerRank ずつ追従遅延）
+    float rankIndex = (std::max)(0.0f, (std::abs(enemy->GetSpawnOffset().x) - config_.formationStartX) / config_.formationSpacingX);
+    float phaseDelay = rankIndex * config_.phaseDelayPerRank;
     float t = (std::max)(0.0f, aliveTime - phaseDelay);
 
     // 画面外から出現し、画面中央を横断して反対側へ抜ける水平滑空移動
-    float lateralSpeed = crossDir * 0.85f;
+    float lateralSpeed = crossDir * config_.lateralSpeed;
 
-    // コサイン波による上下方向の周期運動（振幅 0.18m/frame）。追従遅延の間は上下に動かず、出現した高さを中心にうねる
+    // コサイン波による上下方向の周期運動。追従遅延の間は上下に動かず、出現した高さを中心にうねる
     Vector3 upDir = enemy->GetBaseUp();
-    float waveSpeed = (aliveTime < phaseDelay) ? 0.0f : std::cos(t * 1.4f) * 0.18f;
+    float waveSpeed = (aliveTime < phaseDelay) ? 0.0f : std::cos(t * config_.waveFrequency) * config_.waveSpeed;
 
     // 前進 ＋ 横断 ＋ 上下うねりの合成移動
     enemy->GetTransform().translate.x += forwardStep.x + rightDirection_.x * lateralSpeed + upDir.x * waveSpeed;
@@ -64,12 +64,12 @@ void BehaviorSineWave::Update(Enemy* enemy) {
     enemy->GetTransform().rotate.y = std::atan2(totalMoveDir.x, totalMoveDir.z);
 
     // 横断方向および波の位相に応じたロール角（Z軸回転）の適用
-    float targetRoll = -crossDir * 0.35f + std::sin(t * 1.4f) * 0.15f;
+    float targetRoll = -crossDir * config_.crossRoll + std::sin(t * config_.waveFrequency) * config_.waveRoll;
     enemy->GetTransform().rotate.z = targetRoll;
-    enemy->GetTransform().rotate.x = -waveSpeed * 0.5f; // 上下移動に連動したピッチ角
+    enemy->GetTransform().rotate.x = -waveSpeed * config_.pitchPerWave; // 上下移動に連動したピッチ角
 
-    // 出現から 12 秒で消滅（カメラの後ろへ回った敵は Enemy::Update で消える）
-    if (aliveTime > 12.0f) {
+    // 出現から lifeSeconds で消滅（カメラの後ろへ回った敵は Enemy::Update で消える）
+    if (aliveTime > config_.lifeSeconds) {
         enemy->Destroy();
     }
 }

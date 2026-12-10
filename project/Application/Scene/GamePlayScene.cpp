@@ -1,8 +1,10 @@
 #include "GamePlayScene.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "../Effect/EffectManager.h"
 #include "Actor/DragonModel.h"
+#include "Actor/EnemyBullet.h"
 #include "Actor/EnemyPart.h"
 #include "Actor/FloatingFortress.h"
 #include "Actor/ILockOnHittable.h"
@@ -43,6 +45,7 @@
 #include "GameHud.h"
 #include "PauseMenu.h"
 #include "ResultSequence.h"
+#include "UiPlate.h"
 #include "Score/ScoreKeeper.h"
 #include "Score/StageRecord.h"
 #include "Scene/State/IntroState.h"
@@ -140,6 +143,11 @@ public:
 #include <iomanip>
 #include <numbers>
 #include <string>
+
+namespace {
+// 雑魚の動きの調整値のファイル
+const char *const kZakoBehaviorConfigPath = "resources/config/ZakoBehaviorConfig.json";
+} // namespace
 
 GamePlayScene::GamePlayScene() = default;
 
@@ -294,10 +302,22 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   serpentCamera_->Initialize();
   bossCamera_ = std::make_unique<BossCameraDirector>();
   bossConfig_.Load();
+  LoadConfigFile(kZakoBehaviorConfigPath, zakoBehaviorConfig_);
+  EnemyBullet::LoadConfig();
+  EnemyPart::LoadConfig();
+  FloatingFortress::LoadConfig();
+  MechSerpent::LoadConfig();
+  InterceptCue::LoadConfig();
+  RailCamera::LoadConfig();
+  BossCameraDirector::LoadConfig();
 
   // 評価
   scoreConfig_.Load();
   scoreKeeper_ = std::make_unique<ScoreKeeper>();
+  GameHud::LoadConfig();
+  ResultSequence::LoadConfig();
+  PauseMenu::LoadConfig();
+  UiPlate::LoadConfig();
   hud_ = std::make_unique<GameHud>();
   hud_->Initialize(engine_->GetSpriteRenderer());
   resultSequence_ = std::make_unique<ResultSequence>();
@@ -942,6 +962,9 @@ void GamePlayScene::Update() {
     ImGui::Separator();
     if (player_) {
       player_->DrawActionConfigImGui();
+      if (ImGui::CollapsingHeader("Player / Shot / Lock-On Config")) {
+        player_->DrawConfigImGui();
+      }
       // 自機が画面のどこに映っているか（画面は 1280x720、中央は y=360）
       {
         const ICamera *shownCamera = GetActiveCamera() ? GetActiveCamera() : railCamera_.get();
@@ -973,6 +996,12 @@ void GamePlayScene::Update() {
   } else if (currentSelectType_ == EditorSelectType::RailCamera) {
     DrawLookKeysUI();
     serpentCamera_->DrawImGui();
+    if (ImGui::CollapsingHeader("Rail Camera Config")) {
+      RailCamera::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Boss Camera Config")) {
+      BossCameraDirector::DrawConfigImGui();
+    }
 
     ImGui::Text("Rail Camera Waypoints");
     ImGui::Separator();
@@ -1191,6 +1220,28 @@ void GamePlayScene::Update() {
     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.5f, 0.5f, 1.0f));
     ImGui::PopStyleColor();
     ImGui::Spacing();
+
+    // 動きの種類ごとの値（すべての雑魚に共通。次に出てくる雑魚から効く）
+    if (ImGui::CollapsingHeader("Zako Behavior Config")) {
+      DrawConfigImGui(kZakoBehaviorConfigPath, zakoBehaviorConfig_);
+    }
+    // 敵の弾の値（すべての敵の弾で共有。次に撃たれる弾から効く）
+    if (ImGui::CollapsingHeader("Enemy Bullet Config")) {
+      EnemyBullet::DrawConfigImGui();
+    }
+    // 浮かぶ砦・機械の大蛇と、その部品の値（次に出てくるものから効く）
+    if (ImGui::CollapsingHeader("Fortress Config")) {
+      FloatingFortress::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Serpent Config")) {
+      MechSerpent::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Enemy Part Config")) {
+      EnemyPart::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Intercept Cue Config")) {
+      InterceptCue::DrawConfigImGui();
+    }
 
     bool changed = false;
 
@@ -1586,6 +1637,15 @@ void GamePlayScene::DrawEditorUI() {
   if (player_ && ImGui::CollapsingHeader("Reticle Config")) {
     player_->DrawReticleConfigImGui();
   }
+  if (ImGui::CollapsingHeader("HUD Config")) {
+    GameHud::DrawConfigImGui();
+  }
+  if (ImGui::CollapsingHeader("Pause Config")) {
+    PauseMenu::DrawConfigImGui();
+  }
+  if (ImGui::CollapsingHeader("UI Plate Config")) {
+    UiPlate::DrawConfigImGui();
+  }
   ImGui::End();
 
   //=========================
@@ -1614,6 +1674,9 @@ void GamePlayScene::DrawEditorUI() {
   }
   if (ImGui::CollapsingHeader("Boss Config")) {
     bossConfig_.DrawImGui();
+  }
+  if (ImGui::CollapsingHeader("Result Config")) {
+    ResultSequence::DrawConfigImGui();
   }
   clearSequence_->DrawImGui();
   ImGui::End();
@@ -2723,6 +2786,7 @@ SpawnContext GamePlayScene::MakeSpawnContext() {
   context.splines = &loadedSplines_;
   context.interceptCue = interceptCue_.get();
   context.bossConfig = &bossConfig_;
+  context.zakoBehaviorConfig = &zakoBehaviorConfig_;
   context.countForScore = [this](Enemy *enemy, float spawnTime) {
     CountEnemyForScore(enemy, spawnTime);
   };

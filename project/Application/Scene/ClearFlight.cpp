@@ -16,8 +16,6 @@ const unsigned int kRandomSeed = 20261116u;
 const float kGravity = 9.8f;
 // 横の回転に入る速さとして扱う、最も遅い速さ（0 で割らない）
 const float kMinTurnSpeed = 1.0f;
-// 床の少し上から、下を向く舵を止める高さ
-const float kFloorMargin = 5.0f;
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 
@@ -518,7 +516,7 @@ void ClearFlight::StepSteering(float dt) {
   }
   // 床に近いときは下を向かない
   const float floorY = cameraPos_.y + floorOffset_;
-  if (position_.y < floorY + kFloorMargin) {
+  if (position_.y < floorY + floorMargin_) {
     targetPitch = (std::max)(targetPitch, 0.1f);
   }
 
@@ -712,6 +710,7 @@ void ClearFlight::VisitConfigValues(
   visit("reachRadius", reachRadius_);
   visit("targetTimeout", targetTimeout_);
   visit("floorOffset", floorOffset_);
+  visit("floorMargin", floorMargin_);
   // 舵
   visit("turnGain", turnGain_);
   visit("maxYawRate", maxYawRate_);
@@ -817,6 +816,7 @@ void ClearFlight::DrawImGui() {
     ImGui::DragFloat("Reach Radius", &reachRadius_, 0.1f, 0.5f, 50.0f);
     ImGui::DragFloat("Target Timeout", &targetTimeout_, 0.1f, 0.5f, 30.0f);
     ImGui::DragFloat("Floor Offset", &floorOffset_, 0.1f, -100.0f, 100.0f);
+    ImGui::DragFloat("Floor Margin", &floorMargin_, 0.1f, 0.0f, 50.0f);
     ImGui::TreePop();
   }
   if (ImGui::TreeNode("Steering")) {

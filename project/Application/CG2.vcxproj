@@ -358,6 +358,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Actor\BossAttackPattern.h" />
     <ClInclude Include="Actor\BossBit.h" />
     <ClInclude Include="Actor\BossConfig.h" />
+    <ClInclude Include="Actor\PlayerConfig.h" />
+    <ClInclude Include="Actor\Behavior\ZakoBehaviorConfig.h" />
+    <ClInclude Include="Framework\ConfigValue.h" />
     <ClInclude Include="Actor\BossWeakPoint.h" />
     <ClInclude Include="Actor\EnemyPart.h" />
     <ClInclude Include="Actor\FloatingFortress.h" />

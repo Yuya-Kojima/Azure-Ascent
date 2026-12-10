@@ -332,6 +332,7 @@ private:
   float sunBoostFadeSec_ = 0.4f; // 爆発してから、太陽の強さが元に戻るまで（秒）
   float burstSec_ = 1.0f;        // 爆発してから、境目が画面の端まで出るまで（出始めが速い）
   float frameOutDeg_ = 70.0f;    // 境目が画面の端の外へ出る半径（度。太陽から見た画面の遠い角まで）
+  float spreadEndDeg_ = 150.0f;  // 晴れの円が広がりきったときの半径（度。空の反対側の地平線より外）
   float finishSec_ = 0.8f;       // 抜ける（境目が画面の外を空の反対側まで進み、闇が消えるまで）
 
   //---- カメラ（オフセットはボスの大きさを 1 とした、右・上・前の値。前はレールカメラからボスへの向き）----
@@ -349,6 +350,8 @@ private:
   float farFov_ = 1.0f;             // 遠くのカメラの画角（ラジアン）
   float launchShake_ = 0.05f;       // 柱が伸び始めたときのカメラの揺れの大きさ（ボスの大きさが単位）
   float launchShakeSec_ = 0.4f;     // 柱が伸び始めたときの揺れが収まるまで（秒）
+  Vector3 shakeFrequency_ = {53.0f, 71.0f, 37.0f}; // 揺れに使う 3 つの sin の 1 秒あたりの角度（ラジアン）
+  Vector3 shakePhase_ = {0.0f, 1.3f, 0.7f};        // 揺れに使う 3 つの sin のずらし（ラジアン）
 
   //---- 小爆発（壊れていく）----
   float explosionFirstDelay_ = 0.1f;   // 寄り始めから最初の爆発まで（秒）
@@ -392,6 +395,8 @@ private:
   float moteReturnSec_ = 0.6f;     // 1 つの粒が真ん中へ戻るのにかかる時間（秒。終わりほど速い）
   float moteScale_ = 0.03f;        // 粒の半径（ボスの大きさが単位）
   float moteIntensity_ = 4.0f;     // 粒の明るさ（光の色に掛ける）
+  float moteVerticalSquash_ = 0.5f; // 粒が飛ぶ向きの上下を縮める割合（上下の黒い帯の内側に収める）
+  float moteArriveShrink_ = 0.5f;   // 戻ってくる粒が、真ん中に着く直前に小さくなる割合
 
   //---- 光の玉と柱 ----
   Vector3 glowColor_ = {1.0f, 0.8f, 0.45f}; // 光の色（温かい白〜金）
@@ -408,6 +413,9 @@ private:
   float pillarHeight_ = 400.0f;     // 柱の天辺の高さ（ボスの位置から上へ）
   float pillarIntensity_ = 3.0f;    // 柱の明るさ（光の色に掛ける）
   float pillarPulse_ = 0.1f;        // 柱の太さの脈打つ割合
+  float pillarPulseFrequency_ = 20.0f; // 柱の太さが脈打つ 1 秒あたりの角度（ラジアン）
+  float orbPulseFrequency_ = 14.0f;    // 溜めの間に玉が脈打つ 1 秒あたりの角度（ラジアン）
+  float orbPulseRatio_ = 0.08f;        // 溜めの間に玉が脈打つ大きさの割合
   float tipOrbScale_ = 25.0f;       // 天辺の玉の半径（収束の終わり）
   float tipOrbStartRatio_ = 0.3f;   // 柱が天辺に届いた瞬間の天辺の玉の大きさ（tipOrbScale_ に対する割合）
   float tipShrinkScale_ = 0.15f;    // 間の終わりの天辺の玉の大きさ（tipOrbScale_ に対する割合）
@@ -425,4 +433,6 @@ private:
   float cardOutSec_ = 0.3f;         // 消えきるまで
   float cardLineY_ = 500.0f;        // 横線の高さ（画面上端から px）
   float cardLineWidth_ = 780.0f;    // 横線の長さ（px）
+  float cardUpperGap_ = 54.0f;      // 横線から上の文字の中心まで（px）
+  float cardLowerGap_ = 40.0f;      // 横線から下の文字の中心まで（px）
 };

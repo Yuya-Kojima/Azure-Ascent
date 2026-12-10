@@ -43,6 +43,7 @@ class BossCameraDirector;
 #include "Framework/ActorRef.h"
 #include "Render/SkyBox/SkyBox.h"
 #include "Actor/BossConfig.h"
+#include "Actor/Behavior/ZakoBehaviorConfig.h"
 #include "Score/ScoreConfig.h"
 #include "Scene/State/GamePlayState.h"
 #include "Spawn/EnemySpawner.h"
@@ -102,6 +103,8 @@ private: // メンバ変数(ゲーム用)
   ScoreConfig scoreConfig_;
   // ボスの調整値（出てくるボスに渡す）
   BossConfig bossConfig_;
+  // 雑魚の動きの調整値（出てくる雑魚の動きに渡す）
+  ZakoBehaviorConfig zakoBehaviorConfig_;
   std::unique_ptr<ScoreKeeper> scoreKeeper_;
   std::unique_ptr<GameHud> hud_;
   std::unique_ptr<ResultSequence> resultSequence_;

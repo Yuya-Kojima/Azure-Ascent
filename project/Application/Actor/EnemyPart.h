@@ -20,6 +20,37 @@ public:
     Core      // 大蛇の光る節（溜めの間だけ撃てる）
   };
 
+  /// <summary>
+  /// 部品の調整値（resources/config/EnemyPartConfig.json）。砦と大蛇のすべての部品で共有する
+  /// </summary>
+  struct Config {
+    int hp = 1;                     // 壊れるまでの HP
+    float fireInterval = 2.0f;      // 砲座が撃つ間隔（秒）
+    float firstShotDelay = 1.0f;    // 撃ってよくなってから初めの 1 発までの秒数
+    float maxShotDistance = 280.0f; // 撃つのは自機からこの距離より近いときだけ（m）
+    float minFairDistance = 60.0f;  // 撃つのは自機よりこの距離以上前にいるときだけ（m）
+    float bulletSpeed = 1.3f;       // 撃つ弾の速さ（m/フレーム）
+
+    template <class Visitor> void Visit(Visitor &&visit) {
+      visit("hp", hp);
+      visit("fireInterval", fireInterval);
+      visit("firstShotDelay", firstShotDelay);
+      visit("maxShotDistance", maxShotDistance);
+      visit("minFairDistance", minFairDistance);
+      visit("bulletSpeed", bulletSpeed);
+    }
+  };
+
+  /// <summary>
+  /// 調整値をファイルから読む（これから出る部品から効く）
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   // 部品 1 個の決まり（役・持ち主の中の位置・半分の大きさ m・色）
   struct Spec {
     Role role;
@@ -67,10 +98,7 @@ private:
   void UpdateFire();
 
   static constexpr float kFrameTime_ = 1.0f / 60.0f;       // 1 フレームの秒数
-  static constexpr float kFireInterval_ = 2.0f;            // 撃つ間隔（秒）
-  static constexpr float kFirstShotDelay_ = 1.0f;          // 撃ってよくなってから初めの 1 発までの秒数
-  static constexpr float kMaxShotDistance_ = 280.0f;       // 撃つのは自機からこの距離より近いときだけ（m）
-  static constexpr float kMinFairDistance_ = 60.0f;        // 撃つのは自機よりこの距離以上前にいるときだけ（m）
+  static Config config_; // すべての部品で共有する調整値
 
   IEnemyPartOwner *owner_ = nullptr;
   int index_ = 0;

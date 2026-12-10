@@ -1,0 +1,103 @@
+{
+    "groundPos": [
+        0.0,
+        0.5,
+        60.0
+    ],
+    "groundScale": [
+        30.0,
+        4.0,
+        30.0
+    ],
+    "dragonPos": [
+        2.0,
+        0.5,
+        2.0
+    ],
+    "dragonRot": [
+        0.0,
+        -0.5,
+        0.0
+    ],
+    "dragonScale": 1.7,
+    "idleWing.strength": 0.1,
+    "idleWing.frequency": 0.5,
+    "idleWing.fold": 0.4,
+    "idleWing.asymmetry": 0.0,
+    "idleWing.pose": 0.0,
+    "idleWing.hover": 0.0,
+    "idleWing.sideLag": 0.0,
+    "idleWing.buckle": 0.0,
+    "idleWing.flail": 0.0,
+    "idleWing.response": 0.0,
+    "idleWing.foldToGlide": 1.0,
+    "crouchWing.strength": 0.0,
+    "crouchWing.frequency": 0.5,
+    "crouchWing.fold": 0.8,
+    "crouchWing.asymmetry": 0.0,
+    "crouchWing.pose": 0.0,
+    "crouchWing.hover": 0.0,
+    "crouchWing.sideLag": 0.0,
+    "crouchWing.buckle": 0.0,
+    "crouchWing.flail": 0.0,
+    "crouchWing.response": 0.0,
+    "crouchWing.foldToGlide": 1.0,
+    "leapWing.strength": 1.0,
+    "leapWing.frequency": 2.6,
+    "leapWing.fold": 0.0,
+    "leapWing.asymmetry": 0.0,
+    "leapWing.pose": 1.0,
+    "leapWing.hover": 1.0,
+    "leapWing.sideLag": 0.0,
+    "leapWing.buckle": 0.0,
+    "leapWing.flail": 0.0,
+    "leapWing.response": 0.0,
+    "leapWing.foldToGlide": 1.0,
+    "cameraPos": [
+        0.0,
+        1.2,
+        -6.0
+    ],
+    "cameraRot": [
+        -0.07,
+        0.0,
+        0.0
+    ],
+    "gloomZenithColor": [
+        0.05,
+        0.07,
+        0.14
+    ],
+    "gloomHorizonColor": [
+        0.22,
+        0.24,
+        0.32
+    ],
+    "gloomSunIntensity": 0.15,
+    "gloomCloudAmount": 0.85,
+    "gloomLightIntensity": 0.55,
+    "menuFadeSec": 0.2,
+    "crouchSec": 0.45,
+    "crouchHoldSec": 0.15,
+    "crouchDepth": 0.0,
+    "crouchLie": 0.4,
+    "crouchGesture": 1.0,
+    "crouchReleaseSec": 0.15,
+    "retryPullBack": 4.0,
+    "retryRaise": 0.6,
+    "crouchPitch": 0.25,
+    "dollyDistance": 0.5,
+    "flightSec": 1.2,
+    "leapSpeed": 20.0,
+    "cruiseSpeed": 8.0,
+    "leapDecaySec": 0.12,
+    "forwardRatio": 0.15,
+    "flightPitch": -0.9,
+    "pitchUpSec": 0.25,
+    "craneFollow": 0.7,
+    "cameraTurnSec": 0.25,
+    "lookBelowDragon": 0.6,
+    "leapShake": 0.08,
+    "leapShakeSec": 0.25,
+    "cloudFadeSec": 0.6
+}

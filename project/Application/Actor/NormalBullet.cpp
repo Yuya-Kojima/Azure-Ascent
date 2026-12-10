@@ -23,7 +23,10 @@ NormalBullet::~NormalBullet() {
   }
 }
 
-void NormalBullet::Initialize(Object3dRenderer* renderer, const Vector3& startPos, const Vector3& velocity) {
+void NormalBullet::Initialize(Object3dRenderer* renderer, const Vector3& startPos, const Vector3& velocity,
+                              const NormalShotConfig& config) {
+  config_ = config;
+
   // 見た目は最初の 1 回だけ作り、入れ物から取り出して使い回すときは作り直さない
   if (!object3d_) {
     object3d_ = std::make_unique<Object3d>();
@@ -33,13 +36,13 @@ void NormalBullet::Initialize(Object3dRenderer* renderer, const Vector3& startPo
   
   // エンジンのビルトインカプセルモデルを使用
   object3d_->SetModel("__builtin_capsule");
-  object3d_->SetScale({1.5f, 10.0f, 1.5f});      // 直径1.5m, 長さ20mのレーザービーム（Y軸が長手方向）
+  object3d_->SetScale(config_.scale);
   object3d_->SetEnableLighting(false);           // ライティングOFF（自己発光モード）
-  object3d_->SetColor({3.0f, 1.5f, 0.2f, 1.0f}); // 鮮やかなオレンジイエローオーラ
+  object3d_->SetColor(config_.color);
   object3d_->SetTranslation(startPos);
 
   velocity_ = velocity; // 目標へのベクトル
-  lifeTimer_ = 180; 
+  lifeTimer_ = config_.lifeFrames;
 
   // 進行方向（初速）へ弾頭を向ける（縦向きY軸モデルを倒してベクトルへ向ける）
   float lenSq = velocity_.x * velocity_.x + velocity_.y * velocity_.y + velocity_.z * velocity_.z;
@@ -51,11 +54,11 @@ void NormalBullet::Initialize(Object3dRenderer* renderer, const Vector3& startPo
     transform_.rotate = rot;
   }
 
-  // コライダーの設定（当てやすい元の2.0f。作るのは最初の 1 回だけ）
+  // コライダーの設定（作るのは最初の 1 回だけ）
   if (!collider_) {
     collider_ = std::make_unique<SphereCollider>(this);
   }
-  collider_->SetRadius(2.0f);
+  collider_->SetRadius(config_.colliderRadius);
   collider_->SetAttribute(kCollisionAttributePlayerBullet);
   collider_->SetMask(kCollisionAttributeEnemy | kCollisionAttributeEnemyBullet);
   collider_->SetVelocity(velocity_);
@@ -98,14 +101,14 @@ void NormalBullet::OnCollision(Collider* other) {
     BaseActor* owner = other->GetOwner();
     auto* hittable = dynamic_cast<IPlayerBulletHittable*>(owner);
     if (hittable && !owner->IsDead()) {
-      hittable->OnPlayerBulletHit(damage_, kNoVolleyId);
+      hittable->OnPlayerBulletHit(config_.damage, kNoVolleyId);
       isDead_ = true;
 
       // 着弾ヒットスパーク（通常弾：ゴールド/オレンジ系の火花）
       EffectManager::GetInstance()->PlayEffect(
           EffectType::HitSpark,
           object3d_->GetTranslation(),
-          Vector4{2.0f, 1.4f, 0.4f, 1.0f}
+          config_.hitSparkColor
       );
 
       Logger::Log("Normal Bullet Hit Enemy!\n");
@@ -113,7 +116,7 @@ void NormalBullet::OnCollision(Collider* other) {
   }
   else if (other->GetAttribute() & kCollisionAttributeEnemyBullet) {
     if (auto* hittable = dynamic_cast<IPlayerBulletHittable*>(other->GetOwner())) {
-      hittable->OnPlayerBulletHit(kEnemyBulletDamage_, kNoVolleyId);
+      hittable->OnPlayerBulletHit(config_.enemyBulletDamage, kNoVolleyId);
     }
     isDead_ = true;
 
@@ -121,7 +124,7 @@ void NormalBullet::OnCollision(Collider* other) {
     EffectManager::GetInstance()->PlayEffect(
         EffectType::HitSpark,
         object3d_->GetTranslation(),
-        Vector4{2.0f, 1.4f, 0.4f, 1.0f}
+        config_.hitSparkColor
     );
 
     Logger::Log("Normal Bullet Intercepted EnemyBullet!\n");

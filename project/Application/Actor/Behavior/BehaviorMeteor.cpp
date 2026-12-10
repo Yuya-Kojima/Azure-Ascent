@@ -6,6 +6,7 @@
 #include <cmath>
 
 BehaviorMeteor::BehaviorMeteor() : stateTimer_(0.0f) {}
+BehaviorMeteor::BehaviorMeteor(const Config &config) : config_(config), stateTimer_(0.0f) {}
 
 void BehaviorMeteor::Update(Enemy* enemy) {
   if (!enemy) return;
@@ -42,14 +43,14 @@ void BehaviorMeteor::Update(Enemy* enemy) {
     };
     enemy->GetTransform().rotate.y = std::atan2(dirToPlayer.x, dirToPlayer.z);
 
-    // 1秒後に突撃開始
-    if (stateTimer_ >= 1.0f) {
+    // waitSeconds 後に突撃開始
+    if (stateTimer_ >= config_.waitSeconds) {
       state_ = State::Charge;
       stateTimer_ = 0.0f;
       
       // 突撃速度の計算
       if (Length(dirToPlayer) > 0.001f) {
-        float chargeSpeed = enemy->GetSpeed() * 5.0f; // かなり速い
+        float chargeSpeed = enemy->GetSpeed() * config_.chargeSpeedScale;
         chargeVelocity_ = Normalize(dirToPlayer) * chargeSpeed;
       }
     }

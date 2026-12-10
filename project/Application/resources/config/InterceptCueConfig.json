@@ -1,0 +1,33 @@
+{
+    "arcBase": 1,
+    "arcBaseAlpha": 0.45,
+    "arcBend": 0.6,
+    "arcFlickerRate": 20.0,
+    "arcInner": 1.1,
+    "arcJitterRatio": 0.25,
+    "arcJoints": 4,
+    "arcOnBeat": 3,
+    "arcReach": 1.0,
+    "arcReachOnBeat": 2.0,
+    "arcSteady": 5,
+    "arcThickness": 3.0,
+    "beatDecayRatio": 0.3,
+    "fastBeatPeriod": 0.12,
+    "minSourcePixels": 8.0,
+    "slowBeatPeriod": 0.5,
+    "slowBeatUntil": 3.0,
+    "steadyStart": 0.3,
+    "weakestStrength": 0.35,
+    "zapColor": [
+        1.6,
+        1.3,
+        2.2,
+        1.0
+    ],
+    "zapFlickerRate": 30.0,
+    "zapJitter": 18.0,
+    "zapJoints": 10,
+    "zapSeconds": 0.45,
+    "zapThickness": 5.0,
+    "zapTravelSeconds": 0.12
+}

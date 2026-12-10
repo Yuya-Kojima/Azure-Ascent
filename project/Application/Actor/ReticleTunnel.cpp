@@ -111,7 +111,7 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
     spinRot_ += config_.lockOnSpinSpeed * lockOnLerp_ * (1.0f / 60.0f);
   } else {
     float uprightRot = std::round(spinRot_ / kQuarterTurn_) * kQuarterTurn_;
-    spinRot_ = Lerp(spinRot_, uprightRot, kSpinReturnRate_);
+    spinRot_ = Lerp(spinRot_, uprightRot, config_.spinReturnRate);
   }
 
   // トンネルの起点：自機とカメラの間
@@ -191,11 +191,11 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
     Vector4 color = mainColor;
     color.w = alpha;
     for (int i = 0; i < 4; ++i) {
-      UpdateLineSprite(spriteIdx++, from[i], to[i], kConnectorThickness_, color);
+      UpdateLineSprite(spriteIdx++, from[i], to[i], config_.connectorThickness, color);
     }
   };
-  ApplyConnectors(nearScreen, midScreen, kConnectorNearAlpha_);
-  ApplyConnectors(midScreen, farScreen, kConnectorFarAlpha_);
+  ApplyConnectors(nearScreen, midScreen, config_.connectorNearAlpha);
+  ApplyConnectors(midScreen, farScreen, config_.connectorFarAlpha);
 
   // B. 手前枠：角だけのかぎ括弧
   auto PointAlong = [](const Vector2& from, const Vector2& to, float t) {
@@ -206,8 +206,8 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
       const Vector2& corner = screen[i];
       const Vector2& next = screen[(i + 1) % 4];
       const Vector2& prev = screen[(i + 3) % 4];
-      ApplyOutlinedLine(corner, PointAlong(corner, next, kBracketRatio_), thickness);
-      ApplyOutlinedLine(corner, PointAlong(corner, prev, kBracketRatio_), thickness);
+      ApplyOutlinedLine(corner, PointAlong(corner, next, config_.bracketRatio), thickness);
+      ApplyOutlinedLine(corner, PointAlong(corner, prev, config_.bracketRatio), thickness);
     }
   };
 
@@ -225,8 +225,8 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
 
   // D. 奥枠の中心点：弾が飛んでいく一点を示す
   Vector2 farCenter = PointAlong(farScreen[0], farScreen[2], 0.5f);
-  float dotHalf = kCenterDotSize_ * 0.5f;
-  ApplyOutlinedLine({ farCenter.x - dotHalf, farCenter.y }, { farCenter.x + dotHalf, farCenter.y }, kCenterDotSize_);
+  float dotHalf = config_.centerDotSize * 0.5f;
+  ApplyOutlinedLine({ farCenter.x - dotHalf, farCenter.y }, { farCenter.x + dotHalf, farCenter.y }, config_.centerDotSize);
 }
 
 void ReticleTunnel::UpdateLineSprite(size_t index, const Vector2& p1, const Vector2& p2, float thickness, const Vector4& color) {
@@ -263,6 +263,12 @@ void ReticleTunnel::VisitConfigValues(
   visit("lockOnSpinSpeed", config_.lockOnSpinSpeed);
   visit("lineThickness", config_.lineThickness);
   visit("targetDistance", config_.targetDistance);
+  visit("spinReturnRate", config_.spinReturnRate);
+  visit("bracketRatio", config_.bracketRatio);
+  visit("connectorNearAlpha", config_.connectorNearAlpha);
+  visit("connectorFarAlpha", config_.connectorFarAlpha);
+  visit("connectorThickness", config_.connectorThickness);
+  visit("centerDotSize", config_.centerDotSize);
 }
 
 void ReticleTunnel::DrawImGui() {
@@ -281,6 +287,12 @@ void ReticleTunnel::DrawImGui() {
   ImGui::DragFloat("ロックオン中の回る速さ（ラジアン/秒）", &config_.lockOnSpinSpeed, 0.1f, 0.0f, 30.0f, "%.1f");
   ImGui::DragFloat("枠線の太さ（ピクセル）", &config_.lineThickness, 0.1f, 0.5f, 10.0f, "%.1f");
   ImGui::DragFloat("射撃目標までの距離", &config_.targetDistance, 1.0f, 10.0f, 5000.0f, "%.0f");
+  ImGui::DragFloat("ロックオン解除後に戻る速さ", &config_.spinReturnRate, 0.01f);
+  ImGui::DragFloat("手前枠の角かぎの長さの割合", &config_.bracketRatio, 0.01f);
+  ImGui::DragFloat("手前→中の接続線の不透明度", &config_.connectorNearAlpha, 0.01f);
+  ImGui::DragFloat("中→奥の接続線の不透明度", &config_.connectorFarAlpha, 0.01f);
+  ImGui::DragFloat("接続線の太さ（ピクセル）", &config_.connectorThickness, 0.1f);
+  ImGui::DragFloat("奥枠の中心点の大きさ（ピクセル）", &config_.centerDotSize, 0.1f);
   if (ImGui::Button("照準を保存")) {
     SaveConfig();
   }

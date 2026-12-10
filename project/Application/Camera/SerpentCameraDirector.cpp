@@ -21,23 +21,22 @@ struct EventShake {
   float intensity;          // 揺れの強さ
   float seconds;            // 揺れる秒数
 };
-
-// 出来事ごとの揺れの表（表にない出来事では揺らさない）
-constexpr std::array<EventShake, 3> kEventShakes = {{
-    {MechSerpent::Event::SegmentExploded, 0.35f, 0.3f}, // 体の節 1 個の爆発
-    {MechSerpent::Event::HeadExploded, 0.8f, 0.3f},     // 頭の爆発
-    {MechSerpent::Event::WallRumbled, 0.2f, 0.3f},      // 前触れで壁が揺れた
-}};
 } // namespace
 
 void SerpentCameraDirector::Initialize() { LoadConfig(); }
 
 void SerpentCameraDirector::OnEvent(MechSerpent::Event event, const MechSerpent &serpent,
                                     RailCamera &railCamera) {
+  // 出来事ごとの揺れの表（表にない出来事では揺らさない）
+  const std::array<EventShake, 3> eventShakes = {{
+      {MechSerpent::Event::SegmentExploded, segmentShakeIntensity_, segmentShakeSeconds_}, // 体の節 1 個の爆発
+      {MechSerpent::Event::HeadExploded, headShakeIntensity_, headShakeSeconds_},          // 頭の爆発
+      {MechSerpent::Event::WallRumbled, wallShakeIntensity_, wallShakeSeconds_},           // 前触れで壁が揺れた
+  }};
   // 表にある出来事なら、その強さと秒数で揺らす
-  const auto shake = std::find_if(kEventShakes.begin(), kEventShakes.end(),
+  const auto shake = std::find_if(eventShakes.begin(), eventShakes.end(),
                                   [event](const EventShake &s) { return s.event == event; });
-  if (shake != kEventShakes.end()) {
+  if (shake != eventShakes.end()) {
     railCamera.Shake(shake->intensity, shake->seconds);
   }
 
@@ -80,6 +79,12 @@ void SerpentCameraDirector::VisitConfigValues(
   visit("climaxRestoreSeconds", climaxRestoreSeconds_);
   visit("climaxLookHoldT", climaxLookHoldT_);
   visit("climaxLookReleaseSeconds", climaxLookReleaseSeconds_);
+  visit("segmentShakeIntensity", segmentShakeIntensity_);
+  visit("segmentShakeSeconds", segmentShakeSeconds_);
+  visit("headShakeIntensity", headShakeIntensity_);
+  visit("headShakeSeconds", headShakeSeconds_);
+  visit("wallShakeIntensity", wallShakeIntensity_);
+  visit("wallShakeSeconds", wallShakeSeconds_);
 }
 
 #ifdef USE_IMGUI
@@ -98,6 +103,10 @@ void SerpentCameraDirector::DrawImGui() {
   ImGui::DragFloat("速さを戻す秒", &climaxRestoreSeconds_, 0.01f, 0.0f, 5.0f, "%.2f");
   ImGui::DragFloat("顔の向きを止める t", &climaxLookHoldT_, 0.01f, 0.0f, 0.0f, "%.2f");
   ImGui::DragFloat("顔の向きを戻す秒", &climaxLookReleaseSeconds_, 0.01f, 0.0f, 10.0f, "%.2f");
+  ImGui::TextDisabled("出来事ごとの揺れ（強さ・秒数）");
+  ImGui::DragFloat2("体の節の爆発", &segmentShakeIntensity_, 0.01f, 0.0f, 5.0f, "%.2f");
+  ImGui::DragFloat2("頭の爆発", &headShakeIntensity_, 0.01f, 0.0f, 5.0f, "%.2f");
+  ImGui::DragFloat2("前触れの壁の揺れ", &wallShakeIntensity_, 0.01f, 0.0f, 5.0f, "%.2f");
   if (ImGui::Button("大蛇のカメラを保存")) {
     SaveConfig();
   }

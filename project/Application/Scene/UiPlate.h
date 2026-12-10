@@ -10,6 +10,16 @@ class SpriteRenderer;
 /// </summary>
 class UiPlate {
 public:
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   UiPlate();
   ~UiPlate();
 

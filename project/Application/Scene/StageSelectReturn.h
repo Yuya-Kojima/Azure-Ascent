@@ -129,6 +129,16 @@ private:
   void LoadConfig();
   void SaveConfig();
 
+  /// <summary>
+  /// 画面の見た目（線・印の大きさ、色、不透明度）の調整値をファイルから読む
+  /// </summary>
+  static void LoadUiConfig();
+
+  /// <summary>
+  /// 画面の見た目の調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawUiConfigImGui();
+
   void UpdateWake();
   void UpdateGlow();
   void UpdateCamera();

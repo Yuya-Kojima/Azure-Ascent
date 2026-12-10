@@ -9,5 +9,11 @@
     "nearSize": 3.5,
     "originCameraBlend": 0.35,
     "reticleMaxSpeed": 18.0,
-    "targetDistance": 1000.0
+    "targetDistance": 1000.0,
+    "spinReturnRate": 0.2,
+    "bracketRatio": 0.3,
+    "connectorNearAlpha": 0.7,
+    "connectorFarAlpha": 0.45,
+    "connectorThickness": 2.0,
+    "centerDotSize": 4.0
 }

@@ -1,5 +1,7 @@
 #pragma once
 #include "Actor/Boss.h"
+#include "Math/Vector2.h"
+#include <string>
 #include <vector>
 
 class RailCamera;
@@ -10,6 +12,48 @@ class RailCamera;
 /// </summary>
 class BossCameraDirector {
 public:
+  /// <summary>
+  /// ボスのカメラの調整値（resources/config/BossCameraConfig.json）
+  /// </summary>
+  struct Config {
+    float zoomFovDegrees = 25.0f;           // 寄ったときの画角（度）
+    float zoomInSeconds = 1.0f;             // 寄り切るまでの秒数
+    float holdSeconds = 1.0f;               // 形態変化の後、寄ったまま保つ秒数
+    float pullBackSeconds = 1.0f;           // 保った後、戻し切るまでの秒数
+    float zoomInShakeMaxIntensity = 0.5f;   // 寄る間の揺れの強さ（形態変化の進み 0〜1 に掛ける）
+    float zoomInShakeSeconds = 0.1f;        // 寄る間の揺れの秒数
+    // 出来事ごとの揺れ（x が強さ、y が秒数）
+    Vector2 counterShake = {1.5f, 0.5f};    // カウンター成功
+    Vector2 barrageShake = {0.3f, 0.1f};    // 弾をばらまいた
+    Vector2 missileShake = {0.5f, 0.15f};   // ミサイルを出した
+    Vector2 dashShake = {0.8f, 0.3f};       // 突進を始めた
+    Vector2 transitionShake = {3.0f, 0.5f}; // 形態変化が終わった
+
+    template <class Visitor> void Visit(Visitor &&visit) {
+      visit("zoomFovDegrees", zoomFovDegrees);
+      visit("zoomInSeconds", zoomInSeconds);
+      visit("holdSeconds", holdSeconds);
+      visit("pullBackSeconds", pullBackSeconds);
+      visit("zoomInShakeMaxIntensity", zoomInShakeMaxIntensity);
+      visit("zoomInShakeSeconds", zoomInShakeSeconds);
+      visit("counterShake", counterShake);
+      visit("barrageShake", barrageShake);
+      visit("missileShake", missileShake);
+      visit("dashShake", dashShake);
+      visit("transitionShake", transitionShake);
+    }
+  };
+
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   /// <summary>
   /// ボスの出来事 1 つを受けて、カメラを揺らし、寄る・戻す流れを始める
   /// </summary>
@@ -40,13 +84,5 @@ private:
   Flow flow_ = Flow::None;
   float flowTimer_ = 0.0f; // 今の流れが始まってからの秒数
 
-  // 寄る間の揺れ。強さは形態変化の進み（0〜1）に掛ける
-  static constexpr float kZoomInShakeMaxIntensity_ = 0.5f;
-  static constexpr float kZoomInShakeSeconds_ = 0.1f;
-
-  // 画角と秒
-  static constexpr float kZoomFov_ = 25.0f * (3.14159265f / 180.0f); // 寄ったときの画角（ラジアン）
-  static constexpr float kZoomInSeconds_ = 1.0f;   // 寄り切るまでの秒数
-  static constexpr float kHoldSeconds_ = 1.0f;     // 形態変化の後、寄ったまま保つ秒数
-  static constexpr float kPullBackSeconds_ = 1.0f; // 保った後、戻し切るまでの秒数
+  static Config config_; // 調整値
 };

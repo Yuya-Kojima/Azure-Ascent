@@ -1,5 +1,6 @@
 #include "Actor/BossWeakPoint.h"
 #include "Actor/Boss.h"
+#include "Actor/BossConfig.h"
 #include "Collision/SphereCollider.h"
 #include <cmath>
 
@@ -10,10 +11,12 @@ void BossWeakPoint::Initialize() {
     Enemy::Initialize();
     
     SetHP(1); // 1発で壊れるように
-    SetBaseColor({1.0f, 0.2f, 0.2f, 1.0f}); // 赤く発光する的
-    transform_.scale = {3.0f, 3.0f, 3.0f};
-    
-    SetColliderRadius(1.5f); // 狙いやすいように少し大きめ
+    if (boss_) {
+        const BossConfig &config = boss_->GetConfig();
+        SetBaseColor(config.weakPointColor);
+        transform_.scale = {config.weakPointScale, config.weakPointScale, config.weakPointScale};
+        SetColliderRadius(config.weakPointColliderRadius);
+    }
 }
 
 void BossWeakPoint::SetOffset(const Vector3& offset) {
@@ -31,10 +34,11 @@ void BossWeakPoint::Update() {
         // 親の向きを取得
         Vector3 bossRot = boss_->GetTransform().rotate;
         
-        bobbingTimer_ += 0.1f;
+        const BossConfig &config = boss_->GetConfig();
+        bobbingTimer_ += config.weakPointBobSpeed;
         // ふわふわ浮かせる
         offset_.x = baseOffset_.x;
-        offset_.y = baseOffset_.y + std::sin(bobbingTimer_) * 0.5f;
+        offset_.y = baseOffset_.y + std::sin(bobbingTimer_) * config.weakPointBobAmount;
         offset_.z = baseOffset_.z;
 
         // ボスの大きさと向きに合わせて付ける

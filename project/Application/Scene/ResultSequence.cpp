@@ -1,4 +1,5 @@
 #include "ResultSequence.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/MenuInput.h"
 #include "Input/Input.h"
 #include "Math/MathUtil.h"
@@ -18,76 +19,161 @@ const float kChoicePad = 15.0f;
 const float kRankPad = 30.0f;
 const float kRankImageSize = 120.0f; // ランクの文字の画像に描いた大きさ（px）
 
-//---- 配置（1280x720 の px）----
-const float kPlateLeft = 700.0f;
-const float kPlateTop = 40.0f;
-const float kPlateBottom = 680.0f;
-const float kContentLeft = 744.0f;  // 板の左端 + 中の余白 44
-const float kContentRight = 1236.0f; // 画面の右端 - 中の余白 44
-const float kPlateSlide = 40.0f;     // 板が現れるときに右からずれてくる量
-// 1. 空域名
-const float kTitleY = 88.0f;
-const float kReclaimGap = 12.0f; // 空域名と「奪還」の間
-const float kTitleLineY = 116.0f;
-const float kLineHeight = 1.0f;
-const float kLineAlpha = 0.6f;
-// 2. 内訳
-const float kRowTop = 150.0f;
-const float kRowStep = 40.0f;
-const float kRowCountRight = 960.0f; // 数の補足（「40」）の右端
-const float kRowUnitGap = 6.0f;      // 数の補足と「体」「回」の間
-const float kRowCountSize = 20.0f;
-const float kRowPointsSize = 26.0f;
-// 3. 細い線
-const float kDividerY = 306.0f;
-// 4. スコアと撃墜率
-const float kScoreY = 340.0f;
-const float kKillRateY = 384.0f;
-const float kTotalNumberSize = 32.0f;
-const float kSmallRankSize = 30.0f;
-const float kSmallRankCenterX = kContentRight - 12.0f; // 文字の中心（右端にそろえる）
-const float kTotalNumberRight = kContentRight - 40.0f;
-const float kKillCountRight = 1060.0f; // 「36 / 40」の右端
-// 5. 総合ランク
-const float kTotalLabelY = 430.0f;
-const float kTotalRankCenterY = 505.0f;
-const float kBestLeft = 880.0f;
-const float kBestUpdateY = 482.0f;
-const float kBestRowY = 518.0f;
-const float kBestDigitGap = 10.0f;
-const float kBestDigitSize = 20.0f;
-// 6. ヒント
-const float kHintLabelY = 568.0f;
-const float kHintY = 594.0f;
-// 7. 選択肢
-const float kChoiceY = 646.0f;
-const float kChoiceGap = 56.0f;      // 2 つの選択肢の間
-const float kUnderlineOffset = 22.0f; // 選択肢の縦の中心から下線まで
-const float kUnderlineHeight = 2.0f;
-const float kUnfocusedAlpha = 0.6f;
+/// <summary>
+/// リザルトの画面の調整値（resources/config/ResultConfig.json）
+/// </summary>
+struct ResultConfig {
+  //---- 配置（1280x720 の px）----
+  float plateLeft = 700.0f;
+  float plateTop = 40.0f;
+  float plateBottom = 680.0f;
+  float contentLeft = 744.0f; // 板の左端 + 中の余白 44
+  float contentRight = 1236.0f; // 画面の右端 - 中の余白 44
+  float plateSlide = 40.0f; // 板が現れるときに右からずれてくる量
+  // 1. 空域名
+  float titleY = 88.0f;
+  float reclaimGap = 12.0f; // 空域名と「奪還」の間
+  float titleLineY = 116.0f;
+  float lineHeight = 1.0f;
+  float lineAlpha = 0.6f;
+  // 2. 内訳
+  float rowTop = 150.0f;
+  float rowStep = 40.0f;
+  float rowCountRight = 960.0f; // 数の補足（「40」）の右端
+  float rowUnitGap = 6.0f; // 数の補足と「体」「回」の間
+  float rowCountSize = 20.0f;
+  float rowPointsSize = 26.0f;
+  // 3. 細い線
+  float dividerY = 306.0f;
+  // 4. スコアと撃墜率
+  float scoreY = 340.0f;
+  float killRateY = 384.0f;
+  float totalNumberSize = 32.0f;
+  float smallRankSize = 30.0f;
+  float smallRankRightInset = 12.0f; // ランクの小さい文字の中心を、中身の右端から左へ離す量
+  float totalNumberRightInset = 40.0f; // スコアの数の右端を、中身の右端から左へ離す量
+  float killCountRight = 1060.0f; // 「36 / 40」の右端
+  // 5. 総合ランク
+  float totalLabelY = 430.0f;
+  float totalRankCenterY = 505.0f;
+  float bestLeft = 880.0f;
+  float bestUpdateY = 482.0f;
+  float bestRowY = 518.0f;
+  float bestDigitGap = 10.0f;
+  float bestDigitSize = 20.0f;
+  // 6. ヒント
+  float hintLabelY = 568.0f;
+  float hintY = 594.0f;
+  // 7. 選択肢
+  float choiceY = 646.0f;
+  float choiceGap = 56.0f; // 2 つの選択肢の間
+  float underlineOffset = 22.0f; // 選択肢の縦の中心から下線まで
+  float underlineHeight = 2.0f;
+  float unfocusedAlpha = 0.6f;
 
-//---- 時間（秒）----
-const float kPlateSec = 0.35f;     // 板と空域名が現れきるまで
-const float kRowStart = 0.5f;      // 内訳の 1 行目が出る時刻
-const float kRowInterval = 0.35f;  // 内訳の行の間隔
-const float kFadeSec = 0.15f;      // 1 つの物が現れきるまで
-const float kRowCountSec = 0.3f;   // 内訳の点を数え上げる時間
-const float kScoreCountSec = 0.5f; // スコアを数え上げる時間
-const float kKillCountSec = 0.4f;  // 撃墜率を数え上げる時間
-const float kStampSec = 0.2f;      // ランクの文字が大きく出てから落ち着くまで
-const float kStampScale = 0.6f;    // ランクの文字が出た瞬間に大きくなる量（1 に足す倍率）
-const float kTotalStampSec = 0.3f;
-const float kTotalStampScale = 0.8f;
-const float kFocusMoveSec = 0.12f; // 下線がもう一方へ移りきるまで
-// 出る時刻
-const float kRowsEnd = kRowStart + kRowInterval * 4.0f;
-const float kScoreTime = kRowsEnd + 0.1f;
-const float kKillRateTime = kScoreTime + kScoreCountSec + 0.3f;
-const float kTotalTime = kKillRateTime + kKillCountSec + 0.4f;
-const float kBestTime = kTotalTime + 0.5f;
-const float kHintTime = kBestTime + 0.35f;
-const float kChoiceTime = kHintTime + 0.35f;
-const float kChoiceFadeSec = 0.3f;
+  //---- 時間（秒）----
+  float plateSec = 0.35f; // 板と空域名が現れきるまで
+  float rowStart = 0.5f; // 内訳の 1 行目が出る時刻
+  float rowInterval = 0.35f; // 内訳の行の間隔
+  float fadeSec = 0.15f; // 1 つの物が現れきるまで
+  float rowCountSec = 0.3f; // 内訳の点を数え上げる時間
+  float scoreCountSec = 0.5f; // スコアを数え上げる時間
+  float killCountSec = 0.4f; // 撃墜率を数え上げる時間
+  float stampSec = 0.2f; // ランクの文字が大きく出てから落ち着くまで
+  float stampScale = 0.6f; // ランクの文字が出た瞬間に大きくなる量（1 に足す倍率）
+  float totalStampSec = 0.3f;
+  float totalStampScale = 0.8f;
+  float focusMoveSec = 0.12f; // 下線がもう一方へ移りきるまで
+  // 出る時刻
+  float scoreDelay = 0.1f; // 内訳が出そろってからスコアが出るまで
+  float killRateDelay = 0.3f; // スコアを数え終えてから撃墜率が出るまで
+  float totalDelay = 0.4f; // 撃墜率を数え終えてから総合ランクが出るまで
+  float bestDelay = 0.5f; // 総合ランクが出てからベストが出るまで
+  float hintDelay = 0.35f; // ベストが出てからヒントが出るまで
+  float choiceDelay = 0.35f; // ヒントが出てから選択肢が出るまで
+  float choiceFadeSec = 0.3f;
+
+  template <class Visitor> void Visit(Visitor &&visit) {
+    visit("plateLeft", plateLeft);
+    visit("plateTop", plateTop);
+    visit("plateBottom", plateBottom);
+    visit("contentLeft", contentLeft);
+    visit("contentRight", contentRight);
+    visit("plateSlide", plateSlide);
+    visit("titleY", titleY);
+    visit("reclaimGap", reclaimGap);
+    visit("titleLineY", titleLineY);
+    visit("lineHeight", lineHeight);
+    visit("lineAlpha", lineAlpha);
+    visit("rowTop", rowTop);
+    visit("rowStep", rowStep);
+    visit("rowCountRight", rowCountRight);
+    visit("rowUnitGap", rowUnitGap);
+    visit("rowCountSize", rowCountSize);
+    visit("rowPointsSize", rowPointsSize);
+    visit("dividerY", dividerY);
+    visit("scoreY", scoreY);
+    visit("killRateY", killRateY);
+    visit("totalNumberSize", totalNumberSize);
+    visit("smallRankSize", smallRankSize);
+    visit("smallRankRightInset", smallRankRightInset);
+    visit("totalNumberRightInset", totalNumberRightInset);
+    visit("killCountRight", killCountRight);
+    visit("totalLabelY", totalLabelY);
+    visit("totalRankCenterY", totalRankCenterY);
+    visit("bestLeft", bestLeft);
+    visit("bestUpdateY", bestUpdateY);
+    visit("bestRowY", bestRowY);
+    visit("bestDigitGap", bestDigitGap);
+    visit("bestDigitSize", bestDigitSize);
+    visit("hintLabelY", hintLabelY);
+    visit("hintY", hintY);
+    visit("choiceY", choiceY);
+    visit("choiceGap", choiceGap);
+    visit("underlineOffset", underlineOffset);
+    visit("underlineHeight", underlineHeight);
+    visit("unfocusedAlpha", unfocusedAlpha);
+    visit("plateSec", plateSec);
+    visit("rowStart", rowStart);
+    visit("rowInterval", rowInterval);
+    visit("fadeSec", fadeSec);
+    visit("rowCountSec", rowCountSec);
+    visit("scoreCountSec", scoreCountSec);
+    visit("killCountSec", killCountSec);
+    visit("stampSec", stampSec);
+    visit("stampScale", stampScale);
+    visit("totalStampSec", totalStampSec);
+    visit("totalStampScale", totalStampScale);
+    visit("focusMoveSec", focusMoveSec);
+    visit("scoreDelay", scoreDelay);
+    visit("killRateDelay", killRateDelay);
+    visit("totalDelay", totalDelay);
+    visit("bestDelay", bestDelay);
+    visit("hintDelay", hintDelay);
+    visit("choiceDelay", choiceDelay);
+    visit("choiceFadeSec", choiceFadeSec);
+  }
+};
+
+// リザルトの画面の調整値のファイル
+const char *const kConfigPath = "resources/config/ResultConfig.json";
+// リザルトの画面の調整値
+ResultConfig config;
+
+// 内訳の行が出そろう時刻（4 行）
+float RowsEnd() { return config.rowStart + config.rowInterval * 4.0f; }
+// スコアが出る時刻
+float ScoreTime() { return RowsEnd() + config.scoreDelay; }
+// 撃墜率が出る時刻
+float KillRateTime() { return ScoreTime() + config.scoreCountSec + config.killRateDelay; }
+// 総合ランクが出る時刻
+float TotalTime() { return KillRateTime() + config.killCountSec + config.totalDelay; }
+// ベストが出る時刻
+float BestTime() { return TotalTime() + config.bestDelay; }
+// ヒントが出る時刻
+float HintTime() { return BestTime() + config.hintDelay; }
+// 選択肢が出る時刻
+float ChoiceTime() { return HintTime() + config.choiceDelay; }
 
 /// <summary>
 /// 撃墜率の％（切り捨て。全機撃墜でなければ 100 にならない）
@@ -96,6 +182,10 @@ int KillPercent(int killed, int spawned) {
   return spawned > 0 ? killed * 100 / spawned : 100;
 }
 } // namespace
+
+void ResultSequence::LoadConfig() { LoadConfigFile(kConfigPath, config); }
+
+void ResultSequence::DrawConfigImGui() { ::DrawConfigImGui(kConfigPath, config); }
 
 ResultSequence::ResultSequence() = default;
 
@@ -188,13 +278,13 @@ ResultSequence::Choice ResultSequence::ConsumeChoice() {
 }
 
 float ResultSequence::GetReadySec() const {
-  return kChoiceTime + kChoiceFadeSec;
+  return ChoiceTime() + config.choiceFadeSec;
 }
 
 void ResultSequence::UpdateMenu(Input *input) {
   // 下線を、選んでいる方へ動かす
   const float focusTarget = (focused_ == Choice::Again) ? 0.0f : 1.0f;
-  const float focusStep = kFrameSec / kFocusMoveSec;
+  const float focusStep = kFrameSec / config.focusMoveSec;
   focusPos_ += std::clamp(focusTarget - focusPos_, -focusStep, focusStep);
 
   if (!input || hasChosen_) {
@@ -221,53 +311,53 @@ void ResultSequence::UpdateSprites() {
   const float t = timer_;
 
   //---- 1. 板と空域名 ----
-  const float plateIn = EaseOutCubic(Progress(t, 0.0f, kPlateSec));
-  const float slide = kPlateSlide * (1.0f - plateIn);
-  plate_.Set(kPlateLeft + slide, kPlateTop, kPlateBottom, plateIn);
-  UiText::Place(*title_, kContentLeft + slide, kTitleY, kTitlePad, plateIn);
+  const float plateIn = EaseOutCubic(Progress(t, 0.0f, config.plateSec));
+  const float slide = config.plateSlide * (1.0f - plateIn);
+  plate_.Set(config.plateLeft + slide, config.plateTop, config.plateBottom, plateIn);
+  UiText::Place(*title_, config.contentLeft + slide, config.titleY, kTitlePad, plateIn);
   UiText::Place(*reclaim_,
-            kContentLeft + slide + UiText::InkWidth(*title_, kTitlePad) + kReclaimGap,
-            kTitleY, kTextPad, plateIn);
-  titleLine_->SetPosition({kContentLeft + slide, kTitleLineY});
-  titleLine_->SetSize({kContentRight - kContentLeft, kLineHeight});
+            config.contentLeft + slide + UiText::InkWidth(*title_, kTitlePad) + config.reclaimGap,
+            config.titleY, kTextPad, plateIn);
+  titleLine_->SetPosition({config.contentLeft + slide, config.titleLineY});
+  titleLine_->SetSize({config.contentRight - config.contentLeft, config.lineHeight});
   titleLine_->SetColor({UiColor::kGold[0], UiColor::kGold[1],
-                        UiColor::kGold[2], kLineAlpha * plateIn});
+                        UiColor::kGold[2], config.lineAlpha * plateIn});
   titleLine_->Update(kUvTransform);
 
   //---- 2. 内訳を上から 1 行ずつ数え上げる ----
   for (int i = 0; i < kRowCount; ++i) {
     Row &row = rows_[i];
-    const float start = kRowStart + kRowInterval * static_cast<float>(i);
-    const float alpha = EaseOutCubic(Progress(t, start, kFadeSec));
-    const float count = EaseOutCubic(Progress(t, start, kRowCountSec));
-    const float y = kRowTop + kRowStep * static_cast<float>(i);
-    UiText::Place(*row.label, kContentLeft, y, kTextPad, alpha);
+    const float start = config.rowStart + config.rowInterval * static_cast<float>(i);
+    const float alpha = EaseOutCubic(Progress(t, start, config.fadeSec));
+    const float count = EaseOutCubic(Progress(t, start, config.rowCountSec));
+    const float y = config.rowTop + config.rowStep * static_cast<float>(i);
+    UiText::Place(*row.label, config.contentLeft, y, kTextPad, alpha);
     if (row.countValue >= 0) {
       const std::string countText = std::to_string(row.countValue);
-      row.count.Set(countText, {kRowCountRight, y}, kRowCountSize, 1.0f,
+      row.count.Set(countText, {config.rowCountRight, y}, config.rowCountSize, 1.0f,
                     {1.0f, 1.0f, 1.0f, alpha});
       if (row.unit) {
-        UiText::Place(*row.unit, kRowCountRight + kRowUnitGap, y, kTextPad, alpha);
+        UiText::Place(*row.unit, config.rowCountRight + config.rowUnitGap, y, kTextPad, alpha);
       }
     }
     const int points =
         static_cast<int>(static_cast<float>(row.pointsValue) * count);
-    row.points.Set(DigitText::FormatNumber(points), {kContentRight, y},
-                   kRowPointsSize, 1.0f, {1.0f, 1.0f, 1.0f, alpha});
+    row.points.Set(DigitText::FormatNumber(points), {config.contentRight, y},
+                   config.rowPointsSize, 1.0f, {1.0f, 1.0f, 1.0f, alpha});
   }
 
   //---- 3. 細い線 ----
-  const float dividerAlpha = Progress(t, kRowsEnd, kFadeSec);
-  divider_->SetPosition({kContentLeft, kDividerY});
-  divider_->SetSize({kContentRight - kContentLeft, kLineHeight});
+  const float dividerAlpha = Progress(t, RowsEnd(), config.fadeSec);
+  divider_->SetPosition({config.contentLeft, config.dividerY});
+  divider_->SetSize({config.contentRight - config.contentLeft, config.lineHeight});
   divider_->SetColor({UiColor::kGold[0], UiColor::kGold[1], UiColor::kGold[2],
-                      kLineAlpha * dividerAlpha});
+                      config.lineAlpha * dividerAlpha});
   divider_->Update(kUvTransform);
 
   // ランクの文字: 数え上げが終わった瞬間に大きく出て、落ち着く
   auto placeRank = [](Sprite &sprite, const Vector2 &center, float size,
                       float time, float stampSec, float stampScale) {
-    const float appear = Progress(time, 0.0f, kFadeSec);
+    const float appear = Progress(time, 0.0f, config.fadeSec);
     const float stamp =
         1.0f + stampScale * (1.0f - EaseOutCubic(Progress(time, 0.0f, stampSec)));
     const float scale = size / kRankImageSize * stamp;
@@ -279,78 +369,78 @@ void ResultSequence::UpdateSprites() {
 
   //---- 4. スコアと撃墜率 ----
   const int total = result_.breakdown.GetTotal();
-  const float scoreAlpha = Progress(t, kScoreTime, kFadeSec);
-  const float scoreCount = EaseOutCubic(Progress(t, kScoreTime, kScoreCountSec));
-  UiText::Place(*scoreLabel_, kContentLeft, kScoreY, kTextPad, scoreAlpha);
+  const float scoreAlpha = Progress(t, ScoreTime(), config.fadeSec);
+  const float scoreCount = EaseOutCubic(Progress(t, ScoreTime(), config.scoreCountSec));
+  UiText::Place(*scoreLabel_, config.contentLeft, config.scoreY, kTextPad, scoreAlpha);
   scoreDigits_.Set(
       DigitText::FormatNumber(static_cast<int>(static_cast<float>(total) * scoreCount)),
-      {kTotalNumberRight, kScoreY}, kTotalNumberSize, 1.0f,
+      {(config.contentRight - config.totalNumberRightInset), config.scoreY}, config.totalNumberSize, 1.0f,
       {1.0f, 1.0f, 1.0f, scoreAlpha});
-  placeRank(*scoreRank_, {kSmallRankCenterX, kScoreY}, kSmallRankSize,
-            t - (kScoreTime + kScoreCountSec), kStampSec, kStampScale);
+  placeRank(*scoreRank_, {(config.contentRight - config.smallRankRightInset), config.scoreY}, config.smallRankSize,
+            t - (ScoreTime() + config.scoreCountSec), config.stampSec, config.stampScale);
 
   const int killed = result_.breakdown.kills;
   const int spawned = result_.spawned;
-  const float killAlpha = Progress(t, kKillRateTime, kFadeSec);
-  const float killCount = EaseOutCubic(Progress(t, kKillRateTime, kKillCountSec));
-  UiText::Place(*killRateLabel_, kContentLeft, kKillRateY, kTextPad, killAlpha);
+  const float killAlpha = Progress(t, KillRateTime(), config.fadeSec);
+  const float killCount = EaseOutCubic(Progress(t, KillRateTime(), config.killCountSec));
+  UiText::Place(*killRateLabel_, config.contentLeft, config.killRateY, kTextPad, killAlpha);
   killCountDigits_.Set(std::to_string(killed) + " / " + std::to_string(spawned),
-                       {kKillCountRight, kKillRateY}, kRowCountSize, 1.0f,
+                       {config.killCountRight, config.killRateY}, config.rowCountSize, 1.0f,
                        {1.0f, 1.0f, 1.0f, killAlpha});
   const int percent = static_cast<int>(
       static_cast<float>(KillPercent(killed, spawned)) * killCount);
   killRateDigits_.Set(std::to_string(percent) + "%",
-                      {kTotalNumberRight, kKillRateY}, kTotalNumberSize, 1.0f,
+                      {(config.contentRight - config.totalNumberRightInset), config.killRateY}, config.totalNumberSize, 1.0f,
                       {1.0f, 1.0f, 1.0f, killAlpha});
-  placeRank(*killRateRank_, {kSmallRankCenterX, kKillRateY}, kSmallRankSize,
-            t - (kKillRateTime + kKillCountSec), kStampSec, kStampScale);
+  placeRank(*killRateRank_, {(config.contentRight - config.smallRankRightInset), config.killRateY}, config.smallRankSize,
+            t - (KillRateTime() + config.killCountSec), config.stampSec, config.stampScale);
 
   //---- 5. 総合ランクとベスト ----
-  const float totalAlpha = Progress(t, kTotalTime, kFadeSec);
-  UiText::Place(*totalLabel_, kContentLeft, kTotalLabelY, kTextPad, totalAlpha);
+  const float totalAlpha = Progress(t, TotalTime(), config.fadeSec);
+  UiText::Place(*totalLabel_, config.contentLeft, config.totalLabelY, kTextPad, totalAlpha);
   const float totalInk = UiText::InkWidth(*totalRank_, kRankPad);
-  placeRank(*totalRank_, {kContentLeft + totalInk * 0.5f, kTotalRankCenterY},
-            kRankImageSize, t - kTotalTime, kTotalStampSec, kTotalStampScale);
+  placeRank(*totalRank_, {config.contentLeft + totalInk * 0.5f, config.totalRankCenterY},
+            kRankImageSize, t - TotalTime(), config.totalStampSec, config.totalStampScale);
 
-  const float bestAlpha = Progress(t, kBestTime, kFadeSec);
+  const float bestAlpha = Progress(t, BestTime(), config.fadeSec);
   const Vector4 bestColor = {1.0f, 1.0f, 1.0f, bestAlpha};
   // 更新したら「ベスト更新」と前のベスト、しなければ今のベスト
   Sprite &rowLabel = result_.isNewBest ? *prevLabel_ : *bestLabel_;
   const bool isRowShown = !result_.isNewBest || result_.hasPreviousBest;
   const int rowValue =
       result_.isNewBest ? result_.previousBestScore : result_.bestScore;
-  UiText::Place(*bestUpdate_, kBestLeft, kBestUpdateY, kTextPad, bestAlpha);
-  UiText::Place(rowLabel, kBestLeft, kBestRowY, kTextPad,
+  UiText::Place(*bestUpdate_, config.bestLeft, config.bestUpdateY, kTextPad, bestAlpha);
+  UiText::Place(rowLabel, config.bestLeft, config.bestRowY, kTextPad,
             isRowShown ? bestAlpha : 0.0f);
   bestDigits_.Set(DigitText::FormatNumber(rowValue),
-                  {kBestLeft + UiText::InkWidth(rowLabel, kTextPad) + kBestDigitGap,
-                   kBestRowY},
-                  kBestDigitSize, 0.0f,
+                  {config.bestLeft + UiText::InkWidth(rowLabel, kTextPad) + config.bestDigitGap,
+                   config.bestRowY},
+                  config.bestDigitSize, 0.0f,
                   isRowShown ? bestColor : Vector4{0.0f, 0.0f, 0.0f, 0.0f});
 
   //---- 6. ヒント ----
-  const float hintAlpha = Progress(t, kHintTime, kFadeSec);
-  UiText::Place(*hintLabel_, kContentLeft, kHintLabelY, kTextPad, hintAlpha);
+  const float hintAlpha = Progress(t, HintTime(), config.fadeSec);
+  UiText::Place(*hintLabel_, config.contentLeft, config.hintLabelY, kTextPad, hintAlpha);
   for (auto &section : hintSections_) {
-    UiText::Place(*section, kContentLeft, kHintY, kTextPad, hintAlpha);
+    UiText::Place(*section, config.contentLeft, config.hintY, kTextPad, hintAlpha);
   }
-  UiText::Place(*hintPerfect_, kContentLeft, kHintY, kTextPad, hintAlpha);
+  UiText::Place(*hintPerfect_, config.contentLeft, config.hintY, kTextPad, hintAlpha);
 
   //---- 7. 選択肢 ----
-  const float choiceAlpha = EaseOutCubic(Progress(t, kChoiceTime, kChoiceFadeSec));
+  const float choiceAlpha = EaseOutCubic(Progress(t, ChoiceTime(), config.choiceFadeSec));
   const float againFocus = 1.0f - focusPos_;
   const float baseFocus = focusPos_;
   const float againWidth = UiText::InkWidth(*again_, kChoicePad);
   const float baseWidth = UiText::InkWidth(*base_, kChoicePad);
-  const float baseLeft = kContentLeft + againWidth + kChoiceGap;
-  UiText::Place(*again_, kContentLeft, kChoiceY, kChoicePad,
-            Lerp(kUnfocusedAlpha, 1.0f, againFocus) * choiceAlpha);
-  UiText::Place(*base_, baseLeft, kChoiceY, kChoicePad,
-            Lerp(kUnfocusedAlpha, 1.0f, baseFocus) * choiceAlpha);
+  const float baseLeft = config.contentLeft + againWidth + config.choiceGap;
+  UiText::Place(*again_, config.contentLeft, config.choiceY, kChoicePad,
+            Lerp(config.unfocusedAlpha, 1.0f, againFocus) * choiceAlpha);
+  UiText::Place(*base_, baseLeft, config.choiceY, kChoicePad,
+            Lerp(config.unfocusedAlpha, 1.0f, baseFocus) * choiceAlpha);
   const float eased = EaseInOutCubic(focusPos_);
   underline_->SetPosition(
-      {Lerp(kContentLeft, baseLeft, eased), kChoiceY + kUnderlineOffset});
-  underline_->SetSize({Lerp(againWidth, baseWidth, eased), kUnderlineHeight});
+      {Lerp(config.contentLeft, baseLeft, eased), config.choiceY + config.underlineOffset});
+  underline_->SetSize({Lerp(againWidth, baseWidth, eased), config.underlineHeight});
   underline_->SetColor({UiColor::kGold[0], UiColor::kGold[1],
                         UiColor::kGold[2], choiceAlpha});
   underline_->Update(kUvTransform);
@@ -366,7 +456,7 @@ void ResultSequence::Draw() {
   reclaim_->Draw();
   titleLine_->Draw();
   for (int i = 0; i < kRowCount; ++i) {
-    if (t < kRowStart + kRowInterval * static_cast<float>(i)) {
+    if (t < config.rowStart + config.rowInterval * static_cast<float>(i)) {
       continue;
     }
     Row &row = rows_[i];
@@ -379,29 +469,29 @@ void ResultSequence::Draw() {
     }
     row.points.Draw();
   }
-  if (t >= kRowsEnd) {
+  if (t >= RowsEnd()) {
     divider_->Draw();
   }
-  if (t >= kScoreTime) {
+  if (t >= ScoreTime()) {
     scoreLabel_->Draw();
     scoreDigits_.Draw();
   }
-  if (t >= kScoreTime + kScoreCountSec) {
+  if (t >= ScoreTime() + config.scoreCountSec) {
     scoreRank_->Draw();
   }
-  if (t >= kKillRateTime) {
+  if (t >= KillRateTime()) {
     killRateLabel_->Draw();
     killCountDigits_.Draw();
     killRateDigits_.Draw();
   }
-  if (t >= kKillRateTime + kKillCountSec) {
+  if (t >= KillRateTime() + config.killCountSec) {
     killRateRank_->Draw();
   }
-  if (t >= kTotalTime) {
+  if (t >= TotalTime()) {
     totalLabel_->Draw();
     totalRank_->Draw();
   }
-  if (t >= kBestTime) {
+  if (t >= BestTime()) {
     if (result_.isNewBest) {
       bestUpdate_->Draw();
       if (result_.hasPreviousBest) {
@@ -413,7 +503,7 @@ void ResultSequence::Draw() {
       bestDigits_.Draw();
     }
   }
-  if (t >= kHintTime) {
+  if (t >= HintTime()) {
     hintLabel_->Draw();
     if (result_.hintSection < 0) {
       hintPerfect_->Draw();
@@ -423,7 +513,7 @@ void ResultSequence::Draw() {
       hintSections_[index]->Draw();
     }
   }
-  if (t >= kChoiceTime) {
+  if (t >= ChoiceTime()) {
     underline_->Draw();
     again_->Draw();
     base_->Draw();

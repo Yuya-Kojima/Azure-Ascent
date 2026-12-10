@@ -1,0 +1,105 @@
+{
+    "bodyColor": [
+        0.03,
+        0.03,
+        0.035,
+        1.0
+    ],
+    "chargeFlashSeconds": 0.2,
+    "chargeSparkScale": 1.5,
+    "coreBeatColor": [
+        4.0,
+        0.8,
+        0.5,
+        1.0
+    ],
+    "coreBeatScale": 0.25,
+    "coreDimColor": [
+        0.45,
+        0.06,
+        0.05,
+        1.0
+    ],
+    "coreFlashColor": [
+        4.0,
+        4.0,
+        4.0,
+        1.0
+    ],
+    "coreGlowColor": [
+        2.4,
+        0.35,
+        0.3,
+        1.0
+    ],
+    "coreHalf": 3.5,
+    "coreIdleColor": [
+        1.1,
+        0.16,
+        0.12,
+        1.0
+    ],
+    "coreSink": 1.0,
+    "coreSparkScale": 2.0,
+    "coreWhiteHotColor": [
+        4.0,
+        3.2,
+        2.8,
+        1.0
+    ],
+    "damagePerLine": 1,
+    "dyingLead": 0.6,
+    "dyingShake": 1.2,
+    "dyingSparkInterval": 0.06,
+    "dyingSparkScale": 2.5,
+    "dyingStep": 0.2,
+    "dyingTail": 0.4,
+    "electricColor": [
+        1.4,
+        1.2,
+        2.0,
+        1.0
+    ],
+    "explosionColor": [
+        1.0,
+        0.55,
+        0.2,
+        1.0
+    ],
+    "explosionScale": 3.0,
+    "flinchAmplitude": 3.0,
+    "flinchFrequency": 30.0,
+    "flinchSeconds": 0.5,
+    "flinchWave": 0.8,
+    "glowLead": 0.4,
+    "glowRamp": 0.6,
+    "headExplosionScale": 5.0,
+    "headHalf": 7.0,
+    "idlePulseSpeed": 6.0,
+    "leaveRate": 2.0,
+    "resultSeconds": 0.5,
+    "segmentHalf": 5.0,
+    "segmentSpacing": 17.0,
+    "sparkColor": [
+        1.0,
+        0.6,
+        0.2,
+        1.0
+    ],
+    "wallZapLength": 90.0,
+    "warnColor": [
+        2.5,
+        0.6,
+        0.25,
+        1.0
+    ],
+    "warnLampHalfX": 7.0,
+    "warnLampHalfY": 7.0,
+    "warnLampHalfZ": 0.8,
+    "warnLampOut": 1.2,
+    "warnLinger": 0.4,
+    "warnPulseBase": 0.55,
+    "warnPulseRange": 0.45,
+    "warnPulseSpeed": 12.0,
+    "warnShakeInterval": 0.25
+}

@@ -1,0 +1,37 @@
+{
+    "convergeSeconds": 0.4,
+    "flyInRatio": 0.7,
+    "flyInSpin": 3.0,
+    "flyInStartScale": 15.0,
+    "lockOnIntervalFrames": 6,
+    "lockingColor": [
+        0.3,
+        1.3,
+        2.0
+    ],
+    "lockingPulseAmount": 0.04,
+    "lockingPulseSpeed": 8.0,
+    "lockingSpinSpeed": 0.8,
+    "markerSize": 60.0,
+    "scaleSemitones": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        11,
+        12
+    ],
+    "squashScale": 0.5,
+    "trackingAngle": 0.785398,
+    "trackingColor": [
+        2.2,
+        0.65,
+        0.15,
+        0.95
+    ],
+    "trackingPulseAmount": 0.03,
+    "trackingPulseSpeed": 10.0,
+    "trackingScale": 0.95
+}

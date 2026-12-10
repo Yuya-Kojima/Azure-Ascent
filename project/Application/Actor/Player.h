@@ -1,5 +1,6 @@
 #pragma once
 #include "Actor/DragonWingAnimator.h"
+#include "Actor/PlayerConfig.h"
 #include "Framework/ActorRef.h"
 #include "Framework/BaseActor.h"
 #include "Math/Matrix4x4.h"
@@ -150,7 +151,7 @@ public:
   bool IsHiddenFromCamera(const Vector3 &pos) const;
 
   int GetHp() const { return hp_; }
-  int GetMaxHp() const { return kMaxHp; }
+  int GetMaxHp() const { return config_.maxHp; }
 
   // ロックオンの一斉射撃を数える係（nullptr なら数えない）
   void SetScoreKeeper(ScoreKeeper *scoreKeeper) { scoreKeeper_ = scoreKeeper; }
@@ -227,6 +228,11 @@ public:
   /// </summary>
   void DrawActionConfigImGui();
 
+  /// <summary>
+  /// 自機・自分の弾・ロックオンの調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  void DrawConfigImGui();
+
   // 初期化時に設定ファイルをロードするか制御するフラグのセッター
   void SetLoadConfigOnInitialize(bool load) { loadConfigOnInitialize_ = load; }
 
@@ -235,12 +241,12 @@ private:
   void LoadActionConfig();
 
   ActionConfig actionConfig_;
+  PlayerConfig config_; // HP・撃ち方・見た目・自分の弾の調整値
   bool isActionConfigDirty_ = false;
   bool loadConfigOnInitialize_ = true;
 
-  // HP
-  static constexpr int kMaxHp = 10;
-  int hp_ = kMaxHp;
+  // HP（Initialize で config_.maxHp を入れる）
+  int hp_ = 0;
 
   std::unique_ptr<class SphereCollider> collider_;
   std::unique_ptr<LockOn> lockOn_;
@@ -267,15 +273,10 @@ private:
   // 3D視線トンネル照準
   std::unique_ptr<ReticleTunnel> reticleTunnel_;
 
-  // 通常弾の狙い：レティクルに重なる敵がいればその敵、いなければこの距離の点を狙う
-  static constexpr float kAimAssistScreenRadius_ = 40.0f;   // レティクルに重なっているとみなす画面上の半径（ピクセル、1280x720基準）
-  static constexpr float kAimConvergenceDistance_ = 150.0f; // 敵がいないときに弾がレティクルと重なる距離（カメラから）
-
   float flashIntensity_ = 0.0f;             // 画面フラッシュ強度
   Vector3 flashColor_ = {1.0f, 0.0f, 0.0f}; // 画面フラッシュカラー
 
   int invincibleTimer_ = 0; // 無敵時間のタイマー
-  static constexpr int kContactDamage_ = 1; // 敵や敵の弾にぶつかったときに受けるダメージ
 
   std::function<void()> onDamagedCallback_ = nullptr; // 被弾して体力が減ったときに呼ぶ関数
 
@@ -287,11 +288,6 @@ private:
   // 位置・向きを設定して描く Object3d
   Object3d *GetBodyObject() const;
 
-  static constexpr Vector4 kThreatBodyColor_ = {2.0f, 0.35f, 0.3f, 1.0f}; // 狙われている光がいちばん強いときの体の色
-  static constexpr Vector3 kThreatRimColor_ = {1.0f, 0.1f, 0.05f};        // 狙われている間の体のふちの光の色
-  static constexpr float kThreatBodyMix_ = 0.7f;                          // 体の色を kThreatBodyColor_ へ寄せる最大の割合
-  static constexpr float kThreatRimIntensity_ = 2.0f;                     // 体のふちの光のいちばん強い明るさ
-  static constexpr float kThreatRimPower_ = 2.5f;                         // 体のふちの光の広がり（大きいほど細い）
 
   // 飛んでいる間の見た目の向き（前はレールの前で、照準が首の届く角度の外ならその分だけ照準の方へ。上はレールの上。動きの傾きは自機の軸のまわり）
   Quaternion flightOrientation_{0.0f, 0.0f, 0.0f, 1.0f};
@@ -334,7 +330,6 @@ private:
   };
   std::vector<HomingQueueItem> homingQueue_;
   int homingFireTimer_ = 0;
-  static constexpr int kHomingFireInterval = 3; // 3フレーム（約0.05秒）間隔で連続射出
 
   // カメラの構図が 1 フレームに進んだ量（m）。ロックオン弾のカメラから見た初速に使う
   Vector3 prevFramingPos_ = {0.0f, 0.0f, 0.0f};

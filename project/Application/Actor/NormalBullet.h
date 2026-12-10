@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/BaseActor.h"
+#include "Actor/PlayerConfig.h"
 #include "Math/Vector3.h"
 #include <memory>
 #include <vector>
@@ -18,7 +19,9 @@ public:
   /// <summary>
   /// 通常弾の初期化
   /// </summary>
-  void Initialize(Object3dRenderer* renderer, const Vector3& startPos, const Vector3& velocity);
+  /// <param name="config">ダメージ・寿命・見た目（撃つ自機が持つ値）</param>
+  void Initialize(Object3dRenderer* renderer, const Vector3& startPos, const Vector3& velocity,
+                  const NormalShotConfig& config);
   
   void Update() override;
   void Draw3D() override;
@@ -33,7 +36,6 @@ private:
   std::unique_ptr<SphereCollider> collider_;
   
   Vector3 velocity_;
-  int damage_ = 1;
-  static constexpr int kEnemyBulletDamage_ = 1; // 敵の弾に当たったときに与えるダメージ
-  int lifeTimer_ = 60; // 寿命（約1秒で消滅）
+  NormalShotConfig config_; // ダメージ・寿命・見た目
+  int lifeTimer_ = 0;       // 消えるまでの残りのフレーム数
 };

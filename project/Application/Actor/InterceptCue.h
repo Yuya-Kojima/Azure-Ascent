@@ -17,6 +17,77 @@ class SpriteRenderer;
 /// </summary>
 class InterceptCue {
 public:
+  /// <summary>
+  /// 迎撃の合図の調整値（resources/config/InterceptCueConfig.json）
+  /// </summary>
+  struct Config {
+    float slowBeatPeriod = 0.5f; // 残りが slowBeatUntil 秒より長いときの拍の間（秒）
+    float fastBeatPeriod = 0.12f; // 鳴りっぱなしの直前の拍の間（秒）
+    float slowBeatUntil = 3.0f; // 拍が速くなり始める残りの秒
+    float steadyStart = 0.3f; // 鳴りっぱなしにする残りの秒
+    float beatDecayRatio = 0.3f; // 拍の光が 1/e に下がるまでの秒の、拍の間に対する割合
+    float weakestStrength = 0.35f; // 印が 1 つだけ残ったときの強さ（全部残っていれば 1）
+    int arcBase = 1; // 拍の合間にも出ている放電の本数
+    int arcOnBeat = 3; // 拍の瞬間の放電の本数
+    int arcSteady = 5; // 鳴りっぱなしの間の放電の本数
+    float arcInner = 1.1f; // 放電の出る所の、中心からの距離（印の元の半径に対する倍率）
+    float arcReach = 1.0f; // 拍の合間の放電の先の、出る所からの長さ（同じ倍率）
+    float arcReachOnBeat = 2.0f; // 拍の瞬間・鳴りっぱなしの放電の先の長さ（同じ倍率）
+    int arcJoints = 4; // 放電 1 本の折れ目の数
+    float arcJitterRatio = 0.25f; // 放電の横のずれの、長さに対する割合
+    float arcThickness = 3.0f; // 放電の線の太さ（px）
+    float arcBaseAlpha = 0.45f; // 拍の合間の放電の濃さ
+    float arcFlickerRate = 20.0f; // 放電の形を変える回数（1 秒あたり）
+    float minSourcePixels = 8.0f; // 放電の大きさを決める、印の元の半径の画面の上の最小（px）
+    float zapSeconds = 0.45f; // 電撃が見えている秒数
+    float zapTravelSeconds = 0.12f; // 電撃の先が元から行き先まで走る秒数
+    int zapJoints = 10; // 電撃のぎざぎざの折れ目の数
+    float zapJitter = 18.0f; // 電撃のぎざぎざの横のずれ（px）
+    float zapThickness = 5.0f; // 電撃の線の太さ（px）
+    float zapFlickerRate = 30.0f; // 電撃の形を変える回数（1 秒あたり）
+    Vector4 zapColor = {1.6f, 1.3f, 2.2f, 1.0f}; // 電撃と放電の色（紫がかった白）
+    float arcBend = 0.6f; // 放電の先を、出る所の向きから振る最大の角度（ラジアン）
+
+    template <class Visitor> void Visit(Visitor &&visit) {
+      visit("slowBeatPeriod", slowBeatPeriod);
+      visit("fastBeatPeriod", fastBeatPeriod);
+      visit("slowBeatUntil", slowBeatUntil);
+      visit("steadyStart", steadyStart);
+      visit("beatDecayRatio", beatDecayRatio);
+      visit("weakestStrength", weakestStrength);
+      visit("arcBase", arcBase);
+      visit("arcOnBeat", arcOnBeat);
+      visit("arcSteady", arcSteady);
+      visit("arcInner", arcInner);
+      visit("arcReach", arcReach);
+      visit("arcReachOnBeat", arcReachOnBeat);
+      visit("arcJoints", arcJoints);
+      visit("arcJitterRatio", arcJitterRatio);
+      visit("arcThickness", arcThickness);
+      visit("arcBaseAlpha", arcBaseAlpha);
+      visit("arcFlickerRate", arcFlickerRate);
+      visit("minSourcePixels", minSourcePixels);
+      visit("zapSeconds", zapSeconds);
+      visit("zapTravelSeconds", zapTravelSeconds);
+      visit("zapJoints", zapJoints);
+      visit("zapJitter", zapJitter);
+      visit("zapThickness", zapThickness);
+      visit("zapFlickerRate", zapFlickerRate);
+      visit("zapColor", zapColor);
+      visit("arcBend", arcBend);
+    }
+  };
+
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   InterceptCue();
   ~InterceptCue();
 
@@ -126,33 +197,11 @@ private:
 
   void DrawZap(const Zap &zap);
 
+  static Config config_; // 調整値
+
   static constexpr float kFrameTime_ = 1.0f / 60.0f;      // 1 フレームの秒数
   static constexpr float kScreenWidth_ = 1280.0f;         // 画面の幅（px）
   static constexpr float kScreenHeight_ = 720.0f;         // 画面の高さ（px）
-  static constexpr float kSlowBeatPeriod_ = 0.5f;         // 残りが kSlowBeatUntil_ 秒より長いときの拍の間（秒）
-  static constexpr float kFastBeatPeriod_ = 0.12f;        // 鳴りっぱなしの直前の拍の間（秒）
-  static constexpr float kSlowBeatUntil_ = 3.0f;          // 拍が速くなり始める残りの秒
-  static constexpr float kSteadyStart_ = 0.3f;            // 鳴りっぱなしにする残りの秒
-  static constexpr float kBeatDecayRatio_ = 0.3f;         // 拍の光が 1/e に下がるまでの秒の、拍の間に対する割合
-  static constexpr float kWeakestStrength_ = 0.35f;       // 印が 1 つだけ残ったときの強さ（全部残っていれば 1）
-  static constexpr int kArcBase_ = 1;                     // 拍の合間にも出ている放電の本数
-  static constexpr int kArcOnBeat_ = 3;                   // 拍の瞬間の放電の本数
-  static constexpr int kArcSteady_ = 5;                   // 鳴りっぱなしの間の放電の本数
-  static constexpr float kArcInner_ = 1.1f;               // 放電の出る所の、中心からの距離（印の元の半径に対する倍率）
-  static constexpr float kArcReach_ = 1.0f;               // 拍の合間の放電の先の、出る所からの長さ（同じ倍率）
-  static constexpr float kArcReachOnBeat_ = 2.0f;         // 拍の瞬間・鳴りっぱなしの放電の先の長さ（同じ倍率）
-  static constexpr int kArcJoints_ = 4;                   // 放電 1 本の折れ目の数
-  static constexpr float kArcJitterRatio_ = 0.25f;        // 放電の横のずれの、長さに対する割合
-  static constexpr float kArcThickness_ = 3.0f;           // 放電の線の太さ（px）
-  static constexpr float kArcBaseAlpha_ = 0.45f;          // 拍の合間の放電の濃さ
-  static constexpr float kArcFlickerRate_ = 20.0f;        // 放電の形を変える回数（1 秒あたり）
-  static constexpr float kMinSourcePixels_ = 8.0f;        // 放電の大きさを決める、印の元の半径の画面の上の最小（px）
-  static constexpr float kZapSeconds_ = 0.45f;            // 電撃が見えている秒数
-  static constexpr float kZapTravelSeconds_ = 0.12f;      // 電撃の先が元から行き先まで走る秒数
-  static constexpr int kZapJoints_ = 10;                  // 電撃のぎざぎざの折れ目の数
-  static constexpr float kZapJitter_ = 18.0f;             // 電撃のぎざぎざの横のずれ（px）
-  static constexpr float kZapThickness_ = 5.0f;           // 電撃の線の太さ（px）
-  static constexpr float kZapFlickerRate_ = 30.0f;        // 電撃の形を変える回数（1 秒あたり）
 
   SpriteRenderer *spriteRenderer_ = nullptr;
   Matrix4x4 viewProjection_;
@@ -160,7 +209,7 @@ private:
   std::vector<Zap> zaps_;
   float beatPhase_ = 0.0f;   // 今の拍から次の拍までの進み（0〜1）
   float sinceBeat_ = 0.0f;   // 今の拍からの秒数
-  float beatPeriod_ = kSlowBeatPeriod_; // 今の拍の間（秒）
+  float beatPeriod_ = config_.slowBeatPeriod; // 今の拍の間（秒）
   float beat_ = 0.0f;
   float strength_ = 0.0f;
   bool isSteady_ = false;

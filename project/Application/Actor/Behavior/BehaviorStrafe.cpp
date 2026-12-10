@@ -8,6 +8,7 @@
 #include <cmath>
 
 BehaviorStrafe::BehaviorStrafe() : stateTimer_(0.0f), shotTimer_(0) {}
+BehaviorStrafe::BehaviorStrafe(const Config &config) : config_(config), stateTimer_(0.0f), shotTimer_(0) {}
 
 void BehaviorStrafe::Update(Enemy* enemy) {
   if (!enemy) return;
@@ -33,11 +34,11 @@ void BehaviorStrafe::Update(Enemy* enemy) {
   enemy->GetTransform().rotate.y = 3.14159f; 
 
   // 射撃（手前に向かって弾をばらまく）
-  if (shotTimer_ >= 45) { // 0.75秒に1発
+  if (shotTimer_ >= config_.fireIntervalFrames) {
     shotTimer_ = 0;
     
     // カメラの前方（手前）へ向かうベクトル
-    float bulletSpeed = 1.5f;
+    float bulletSpeed = config_.bulletSpeed;
     Vector3 bulletVelocity = enemy->GetBaseForward() * -bulletSpeed;
 
     EnemyBullet::Spawn(enemy->GetTransform().translate, bulletVelocity, player);

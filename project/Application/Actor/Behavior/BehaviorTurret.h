@@ -15,8 +15,18 @@ public:
     float fireDelay = 1.0f;        // 起動から初弾発射までの待機・照準時間（秒）
     float fireInterval = 1.0f;     // 次弾発射間隔（秒）
     float maxShotDistance = 280.0f; // 撃つのは自機からこの距離より近いときだけ（m）。敵の弾は自機から 300m 離れると消える
-    float bulletSpeed = EnemyBullet::kAimedShotSpeed_; // 弾速（フレームあたり移動距離）
+    float bulletSpeed = 1.3f;       // 弾速（フレームあたり移動距離）
     float minFairDistance = 150.0f; // 撃つのは自機よりこの距離以上前にいるときだけ（m）
+    float aimBehindLimit = 5.0f;    // 自機がこの距離より後ろに来るまでは自機を狙い続ける（m）
+
+    template <class Visitor> void Visit(Visitor &&visit) {
+      visit("fireDelay", fireDelay);
+      visit("fireInterval", fireInterval);
+      visit("maxShotDistance", maxShotDistance);
+      visit("bulletSpeed", bulletSpeed);
+      visit("minFairDistance", minFairDistance);
+      visit("aimBehindLimit", aimBehindLimit);
+    }
   };
 
   BehaviorTurret();

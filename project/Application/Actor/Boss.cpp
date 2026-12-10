@@ -47,16 +47,23 @@ struct AttackMove {
 };
 
 // 第 1 形態の攻撃の前の動き（突進は移らずに突進の予兆へ進む）
-constexpr std::array<AttackMove, 2> kPhase1Moves = {{
-    {BossAttackPattern::Barrage, MoveBase::Camera, {0.0f, 5.0f, 110.0f}, {40.0f, 0.0f}, 1.0f},  // 通常弾：手前へ
-    {BossAttackPattern::Missile, MoveBase::Camera, {0.0f, 15.0f, 250.0f}, {40.0f, 0.0f}, 2.0f}, // ミサイル：奥へ
-}};
+std::array<AttackMove, 2> Phase1Moves(const BossConfig &config) {
+  return {{
+      {BossAttackPattern::Barrage, MoveBase::Camera, config.phase1BarrageOffset, config.phase1BarrageJitter,
+       config.phase1BarrageTelegraphSeconds}, // 通常弾：手前へ
+      {BossAttackPattern::Missile, MoveBase::Camera, config.phase1MissileOffset, config.phase1MissileJitter,
+       config.phase1MissileTelegraphSeconds}, // ミサイル：奥へ
+  }};
+}
 
 // 第 2 形態の攻撃の前の動き
-constexpr std::array<AttackMove, 2> kPhase2Moves = {{
-    {BossAttackPattern::Missile, MoveBase::Camera, {0.0f, 0.0f, 200.0f}, {40.0f, 0.0f}, 1.0f}, // ミサイル：奥へ
-    {BossAttackPattern::Dash, MoveBase::Spawn, {0.0f, 0.0f, 0.0f}, {24.0f, 12.0f}, 0.0f},      // 突進：出てくる位置へ
-}};
+std::array<AttackMove, 2> Phase2Moves(const BossConfig &config) {
+  return {{
+      {BossAttackPattern::Missile, MoveBase::Camera, config.phase2MissileOffset, config.phase2MissileJitter,
+       config.phase2MissileTelegraphSeconds},                                                       // ミサイル：奥へ
+      {BossAttackPattern::Dash, MoveBase::Spawn, {0.0f, 0.0f, 0.0f}, config.phase2DashJitter, 0.0f}, // 突進：出てくる位置へ
+  }};
+}
 
 // 各形態でいつも選ぶ攻撃（突進は待ちが明けたときだけ足す）
 constexpr std::array<BossAttackPattern, 2> kPhase1Candidates = {BossAttackPattern::Barrage, BossAttackPattern::Missile};
@@ -69,26 +76,20 @@ struct FlightCurve {
 };
 
 // 移るときの曲線の表（ここから 1 つをランダムに選ぶ）
-constexpr std::array<FlightCurve, 3> kFlightCurves = {{
-    {{-600.0f, 50.0f, 0.0f}, {600.0f, -50.0f, 0.0f}},  // 左から大きく回り込む
-    {{0.0f, 600.0f, 100.0f}, {0.0f, -600.0f, 100.0f}}, // 上空へ大きく膨らむ
-    {{600.0f, 50.0f, 0.0f}, {-600.0f, -50.0f, 0.0f}},  // 右から大きく回り込む
-}};
-
-// 第 1 形態のミサイル 4 発の横への広がり（-1 で左いっぱい、1 で右いっぱい）
-constexpr std::array<float, 4> kMissileSpreads = {-1.0f, -0.4f, 0.4f, 1.0f};
-
-// 予兆で震える幅（元の位置からの最大のずれ）
-constexpr float kPhase1TelegraphShake = 0.1f; // 第 1 形態
-constexpr float kPhase2TelegraphShake = 0.2f; // 第 2 形態（激しく）
-constexpr float kDashTelegraphShake = 0.3f;   // 突進の予兆（さらに大きく）
+std::array<FlightCurve, 3> FlightCurves(const BossConfig &config) {
+  return {{
+      {config.curveLeftStart, config.curveLeftEnd},   // 左から大きく回り込む
+      {config.curveUpStart, config.curveUpEnd},       // 上空へ大きく膨らむ
+      {config.curveRightStart, config.curveRightEnd}, // 右から大きく回り込む
+  }};
+}
 
 // スプライトの UV を動かさないときの変形
 const Transform kIdentityUv = {{1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 
 // 表から攻撃の種類の行を探す（表にない種類を渡したら止める）
 template <size_t N>
-const AttackMove &GetAttackMove(const std::array<AttackMove, N> &moves, BossAttackPattern pattern) {
+AttackMove GetAttackMove(const std::array<AttackMove, N> &moves, BossAttackPattern pattern) {
   auto it = std::find_if(moves.begin(), moves.end(),
                          [pattern](const AttackMove &move) { return move.pattern == pattern; });
   assert(it != moves.end());
@@ -246,7 +247,7 @@ class Boss::Phase1TelegraphAction : public Boss::ActionState {
 public:
   using ActionState::ActionState;
   std::unique_ptr<ActionState> Update() override;
-  std::optional<Vector4> GetWarningColor() const override { return kTelegraphColor_; }
+  std::optional<Vector4> GetWarningColor() const override { return GetBoss().GetConfig().telegraphColor; }
   bool ShowsMissileReticle() const override;
 };
 
@@ -284,7 +285,7 @@ class Boss::Phase2TelegraphAction : public Boss::ActionState {
 public:
   using ActionState::ActionState;
   std::unique_ptr<ActionState> Update() override;
-  std::optional<Vector4> GetWarningColor() const override { return kTelegraphColor_; }
+  std::optional<Vector4> GetWarningColor() const override { return GetBoss().GetConfig().telegraphColor; }
   bool ShowsMissileReticle() const override { return true; }
 };
 
@@ -316,7 +317,7 @@ public:
   std::unique_ptr<ActionState> OnAllWeakPointsDestroyed() override;
   bool OverridesPhase() const override { return true; }
   bool IsDashing() const override { return true; }
-  std::optional<Vector4> GetWarningColor() const override { return kDashTelegraphColor_; }
+  std::optional<Vector4> GetWarningColor() const override { return GetBoss().GetConfig().dashTelegraphColor; }
   bool ShowsDangerWarning() const override { return true; }
 };
 
@@ -552,8 +553,9 @@ std::unique_ptr<Boss::ActionState> Boss::Phase1HoverAction::Update() {
 
 std::unique_ptr<Boss::ActionState> Boss::Phase1TelegraphAction::Update() {
   Boss &boss = GetBoss();
-  const float seconds = GetAttackMove(kPhase1Moves, boss.attackPattern_).telegraphSeconds;
-  if (boss.UpdateAttackTelegraph(kPhase1TelegraphShake, seconds)) {
+  const BossConfig &config = boss.GetConfig();
+  const float seconds = GetAttackMove(Phase1Moves(config), boss.attackPattern_).telegraphSeconds;
+  if (boss.UpdateAttackTelegraph(config.phase1TelegraphShake, seconds)) {
     return std::make_unique<Phase1AttackAction>(GetBoss());
   }
   return nullptr;
@@ -595,8 +597,9 @@ std::unique_ptr<Boss::ActionState> Boss::Phase2HoverAction::Update() {
 
 std::unique_ptr<Boss::ActionState> Boss::Phase2TelegraphAction::Update() {
   Boss &boss = GetBoss();
-  const float seconds = GetAttackMove(kPhase2Moves, boss.attackPattern_).telegraphSeconds;
-  if (boss.UpdateAttackTelegraph(kPhase2TelegraphShake, seconds)) {
+  const BossConfig &config = boss.GetConfig();
+  const float seconds = GetAttackMove(Phase2Moves(config), boss.attackPattern_).telegraphSeconds;
+  if (boss.UpdateAttackTelegraph(config.phase2TelegraphShake, seconds)) {
     return std::make_unique<Phase2AttackAction>(GetBoss());
   }
   return nullptr;
@@ -655,8 +658,9 @@ Boss::~Boss() {}
 
 void Boss::Initialize() {
   Enemy::Initialize();
-  SetColliderRadius(0.4f); // コアより判定を小さくして、弾がボス本体に吸われないようにする
-  maxHp_ = GetConfig().maxHp;
+  const BossConfig &config = GetConfig();
+  SetColliderRadius(config.colliderRadius);
+  maxHp_ = config.maxHp;
   SetHP(maxHp_);
   phase_ = std::make_unique<Phase1State>(*this);
   isDead_ = false;
@@ -671,28 +675,27 @@ void Boss::Initialize() {
   dyingFlashAmount_ = 0.0f;
 
   // --- コアと装甲の生成 ---
-  float bitOffsetRadius = 0.6f;
+  const float ringRadius = config.partRingRadius;
 
   // Z軸を手前にずらす。コアは奥、装甲は手前。
   Vector3 coreOffsets[4] = {
-      {0.0f, bitOffsetRadius, -0.6f},  // 上
-      {0.0f, -bitOffsetRadius, -0.6f}, // 下
-      {-bitOffsetRadius, 0.0f, -0.6f}, // 左
-      {bitOffsetRadius, 0.0f, -0.6f}   // 右
+      {0.0f, ringRadius, config.coreDepth},  // 上
+      {0.0f, -ringRadius, config.coreDepth}, // 下
+      {-ringRadius, 0.0f, config.coreDepth}, // 左
+      {ringRadius, 0.0f, config.coreDepth}   // 右
   };
 
   Vector3 bitOffsets[4] = {
-      {0.0f, bitOffsetRadius, -1.2f},  // 上
-      {0.0f, -bitOffsetRadius, -1.2f}, // 下
-      {-bitOffsetRadius, 0.0f, -1.2f}, // 左
-      {bitOffsetRadius, 0.0f, -1.2f}   // 右
+      {0.0f, ringRadius, config.bitDepth},  // 上
+      {0.0f, -ringRadius, config.bitDepth}, // 下
+      {-ringRadius, 0.0f, config.bitDepth}, // 左
+      {ringRadius, 0.0f, config.bitDepth}   // 右
   };
 
   for (int i = 0; i < 4; ++i) {
     // 1. コアの生成（奥側）
     auto core = std::make_unique<BossCore>();
-    core->SetModel(CreatePartModel("__builtin_sphere", {0.4f, 0.4f, 0.4f},
-                                   {1.0f, 0.1f, 0.2f, 1.0f})); // 赤色オーブ
+    core->SetModel(CreatePartModel("__builtin_sphere", config.coreModelScale, config.coreColor));
 
     core->SetBoss(this);
     core->SetOffset(coreOffsets[i]);
@@ -703,8 +706,7 @@ void Boss::Initialize() {
 
     // 2. 装甲の生成（手前側）
     auto bit = std::make_unique<BossBit>();
-    bit->SetModel(CreatePartModel("__builtin_box", {0.8f, 1.2f, 0.15f},   // 薄型シールド装甲板
-                                  {0.9f, 0.95f, 1.0f, 1.0f})); // 白銀シールド
+    bit->SetModel(CreatePartModel("__builtin_box", config.bitModelScale, config.bitColor));
 
     bit->SetBoss(this);
     bit->SetOffset(bitOffsets[i]);
@@ -760,7 +762,7 @@ void Boss::OnWeakPointDestroyed(BossWeakPoint *wp) {
   int targetId = wp->GetId();
   for (auto* bit : activeBits_) {
       if (bit->GetId() == targetId) {
-          bit->TakeDamage(15);
+          bit->TakeDamage(GetConfig().weakPointBonusDamage);
           break; 
       }
   }
@@ -794,13 +796,11 @@ void Boss::InitializeUI(SpriteRenderer *spriteRenderer) {
   dangerUI_->Initialize(spriteRenderer, "resources/white1x1.png"); 
   dangerUI_->SetAnchorPoint({0.5f, 0.5f});
   dangerUI_->SetPosition({1280.0f / 2.0f, 720.0f / 2.0f});
-  dangerUI_->SetSize({600.0f, 100.0f}); // 大きな警告バー
-  dangerUI_->SetColor({1.0f, 0.0f, 0.0f, 0.5f}); // 半透明の赤
+  dangerUI_->SetSize(GetConfig().dangerBarSize);
 
   for (size_t i = 0; i < reticleSprites_.size(); ++i) {
     reticleSprites_[i] = std::make_unique<Sprite>();
     reticleSprites_[i]->Initialize(spriteRenderer, "resources/white1x1.png"); // 全て四角ベースにする
-    reticleSprites_[i]->SetColor({1.0f, 0.0f, 0.0f, 1.0f});
     reticleSprites_[i]->SetAnchorPoint({0.5f, 0.5f});
   }
 
@@ -815,7 +815,7 @@ void Boss::Update() {
   // 被弾時のフラッシュ処理
   if (TickHitFlash()) {
     if (GetModel()) {
-      GetModel()->SetColor({1.0f, 0.0f, 0.0f, 1.0f}); // 赤色に点滅
+      GetModel()->SetColor(GetConfig().hitFlashColor); // 被弾の色に点滅
     }
   } else {
     // 状態に応じたカラーの適用
@@ -845,20 +845,22 @@ void Boss::Update() {
 
 bool Boss::UpdatePhaseTransition() {
   stateTimer_ += 1.0f / 60.0f;
-  const float duration = GetConfig().transitionSeconds;
+  const BossConfig &config = GetConfig();
+  const float duration = config.transitionSeconds;
 
-  // 1. ボスの退避移動 
-  float moveDuration = duration - 0.5f; // 最後の0.5秒はバースト用
+  // 1. ボスの退避移動（最後の transitionBurstSeconds は動かずに光る）
+  float moveDuration = duration - config.transitionBurstSeconds;
   transform_.translate = Lerp(startPos_, targetPos_, EaseSmoothStep(stateTimer_ / moveDuration));
 
   // 2. ボスのシェイクとカラー点滅
-  float shakePower = 1.0f * (stateTimer_ / duration);
+  float shakePower = config.transitionShake * (stateTimer_ / duration);
   transform_.translate += RandomJitter(shakePower);
 
-  float flashSpeed = 10.0f + 30.0f * (stateTimer_ / duration);
+  float flashSpeed = config.transitionFlashSpeed + config.transitionFlashSpeedGain * (stateTimer_ / duration);
   float flashIntensity = (std::sin(stateTimer_ * flashSpeed) + 1.0f) * 0.5f;
   if (GetModel()) {
-      Vector4 flashColor = {1.0f, 1.0f - flashIntensity * 0.8f, 1.0f - flashIntensity * 0.8f, 1.0f};
+      const float fade = flashIntensity * config.transitionFlashAmount;
+      Vector4 flashColor = {1.0f, 1.0f - fade, 1.0f - fade, 1.0f};
       GetModel()->SetColor(flashColor);
   }
 
@@ -968,8 +970,10 @@ void Boss::Draw2D() {
   // 突進予兆時の警告UI描画
   if (action_->ShowsDangerWarning()) {
       // 点滅させる
-      float alpha = (std::sin(stateTimer_ * 20.0f) + 1.0f) * 0.5f * 0.8f;
-      dangerUI_->SetColor({1.0f, 0.0f, 0.0f, alpha});
+      const BossConfig &config = GetConfig();
+      float alpha = (std::sin(stateTimer_ * config.dangerBlinkSpeed) + 1.0f) * 0.5f * config.dangerMaxAlpha;
+      const Vector3 &barColor = config.dangerBarColor;
+      dangerUI_->SetColor({barColor.x, barColor.y, barColor.z, alpha});
       dangerUI_->Update(kIdentityUv);
       dangerUI_->Draw();
   }
@@ -983,8 +987,11 @@ void Boss::Draw2D() {
     if (screenPos.x > -100 && screenPos.x < 1380 && screenPos.y > -100 && screenPos.y < 820) {
       
       // チャージ比率 (0.0~1.0)
-      float chargeRatio = std::min(stateTimer_ / 1.0f, 1.0f);
-      bool isLocked = stateTimer_ >= 1.0f; // 1.0秒以降はロック完了状態
+      const BossConfig &config = GetConfig();
+      const float chargeSeconds = config.telegraphChargeSeconds;
+      float chargeRatio = std::min(stateTimer_ / chargeSeconds, 1.0f);
+      bool isLocked = stateTimer_ >= chargeSeconds; // 溜まりきったらロック完了状態
+      const Vector3 &reticleColor = config.reticleColor;
 
       // index 番の棒を、画面の自機の位置から angle の向きに offset 離して、angle だけ回して描く
       auto drawBar = [&](int index, float angle, float offset, const Vector2 &size, float alpha) {
@@ -992,18 +999,16 @@ void Boss::Draw2D() {
         bar.SetPosition({screenPos.x + std::sin(angle) * offset, screenPos.y - std::cos(angle) * offset});
         bar.SetSize(size);
         bar.SetRotation(angle);
-        bar.SetColor({1.0f, 0.0f, 0.0f, alpha});
+        bar.SetColor({reticleColor.x, reticleColor.y, reticleColor.z, alpha});
         bar.Update(kIdentityUv);
         bar.Draw();
       };
 
       //  外枠
       // 外枠は縮小せず、画面中央を中心に公転・自転する。ターゲットを囲む四角い枠（□）にする
-      float outerOffset = 160.0f;
-      float outerThick = 6.0f;
-      float outerLen = 100.0f;
-      // 1.0秒でピッタリ90度回転し、四角い枠のままカチッと止まる
-      float outerRot = stateTimer_ * (std::numbers::pi_v<float> / 2.0f);
+      const float outerOffset = config.reticleOuterOffset;
+      // 溜まりきるまでにピッタリ90度回転し、四角い枠のままカチッと止まる
+      float outerRot = (stateTimer_ / chargeSeconds) * (std::numbers::pi_v<float> / 2.0f);
       float finalOuterRot = isLocked ? (std::numbers::pi_v<float> / 2.0f) : outerRot;
 
       constexpr float baseAngles[4] = {
@@ -1015,33 +1020,31 @@ void Boss::Draw2D() {
 
       for (int i=0; i<4; ++i) {
          // 外枠は「横線（-）」をベースにして回転させることで四角い枠（□）を形成する
-         drawBar(i, baseAngles[i] + finalOuterRot, outerOffset, {outerLen, outerThick},
-                 isLocked ? 1.0f : 0.6f);
+         drawBar(i, baseAngles[i] + finalOuterRot, outerOffset, config.reticleOuterSize,
+                 isLocked ? 1.0f : config.reticleOuterAlpha);
       }
 
       //内枠
       // チャージが進むにつれて枠が激しく縮小する。内枠はターゲットを狙う十字（＋）にする
-      float innerOffset = 200.0f - (150.0f * chargeRatio);
-      float innerThick = 10.0f;
-      float innerLen = 50.0f;
-      // 1.0秒でピッタリ180度回転する
-      float innerRot = -stateTimer_ * std::numbers::pi_v<float>;
+      float innerOffset = config.reticleInnerStartOffset - (config.reticleInnerShrink * chargeRatio);
+      // 溜まりきるまでにピッタリ180度回転する
+      float innerRot = -(stateTimer_ / chargeSeconds) * std::numbers::pi_v<float>;
       float finalInnerRot = isLocked ? -std::numbers::pi_v<float> : innerRot;
 
       float innerAlpha = 1.0f;
-      if (!isLocked && chargeRatio > 0.7f) {
-         innerAlpha = fmodf(stateTimer_ * 15.0f, 1.0f) > 0.5f ? 1.0f : 0.2f;
+      if (!isLocked && chargeRatio > config.reticleBlinkStart) {
+         innerAlpha = fmodf(stateTimer_ * config.reticleBlinkSpeed, 1.0f) > 0.5f ? 1.0f : config.reticleBlinkAlpha;
       }
       
       for (int i=4; i<8; ++i) {
          // 内枠は「縦線（|）」をベースにして回転させることで十字（＋）を形成する
-         drawBar(i, baseAngles[i - 4] + finalInnerRot, innerOffset, {innerThick, innerLen}, innerAlpha);
+         drawBar(i, baseAngles[i - 4] + finalInnerRot, innerOffset, config.reticleInnerSize, innerAlpha);
       }
 
       // センタードット
       if (isLocked) {
          reticleSprites_[8]->SetScale({1.0f, 1.0f});
-         drawBar(8, 0.0f, 0.0f, {14.0f, 14.0f}, 1.0f);
+         drawBar(8, 0.0f, 0.0f, config.reticleDotSize, 1.0f);
       }
     }
   }
@@ -1109,7 +1112,7 @@ void Boss::EnterTransition() {
   startPos_ = transform_.translate;
   if (GetCamera()) {
     // 画面奥深くへ退避
-    targetPos_ = FromCameraRail(*GetCamera(), {0.0f, 0.0f, 200.0f});
+    targetPos_ = FromCameraRail(*GetCamera(), {0.0f, 0.0f, GetConfig().transitionRetreatDepth});
   } else {
     targetPos_ = startPos_;
   }
@@ -1133,7 +1136,7 @@ void Boss::EnterDying() {
   // 残っているコアも爆発させて消す
   for (const ActorRef<BossCore>& coreRef : cores_) {
       if (BossCore* core = coreRef.Get()) {
-          EffectManager::GetInstance()->PlayEnemyDeathSimpleEffect(core->GetTransform().translate, kCoreBlastColor_);
+          EffectManager::GetInstance()->PlayEnemyDeathSimpleEffect(core->GetTransform().translate, GetConfig().coreBlastColor);
           core->Destroy();
       }
   }
@@ -1174,7 +1177,7 @@ void Boss::PlaceAtSpawn() {
 }
 
 bool Boss::UpdatePhase1Hover() {
-  float duration = 2.5f; // 飛行にかける時間
+  const float duration = GetConfig().phase1HoverSeconds; // 飛行にかける時間
   // SmoothStepによる緩急
   float easeT = EaseSmoothStep(stateTimer_ / duration);
 
@@ -1198,7 +1201,7 @@ bool Boss::UpdateAttackTelegraph(float shakeAmplitude, float telegraphSeconds) {
   transform_.translate = targetPos_ + RandomJitter(shakeAmplitude);
 
   // 予兆パーティクルエフェクトの発生（チャージの進行度 0.0 ~ 1.0 を渡す）
-  float chargeRatio = std::min(stateTimer_ / 1.0f, 1.0f);
+  float chargeRatio = std::min(stateTimer_ / GetConfig().telegraphChargeSeconds, 1.0f);
   Vector3 effectPos = transform_.translate;
   if (GetPlayer()) {
       effectPos = GetPlayer()->GetTransform().translate;
@@ -1265,27 +1268,23 @@ void Boss::FirePhase1Barrage() {
     // ミサイル
     const Vector3 rightDir = HorizontalRight(dir);
     const Vector3 backwardDir = HorizontalBackward(dir);
-    for (int i = 0; i < static_cast<int>(kMissileSpreads.size()); ++i) {
-      float spread = kMissileSpreads[i];
-      float upwardForce = RandomFloat(0.0f, 0.5f);
-      float launchSpeed =
-          15.0f; // 横への展開速度を少しだけ落とす（18.0 -> 15.0）
-      float backwardSpeed =
-          0.0f; // 後ろには飛ばさず、ボスの真横に展開する
-      int waitFrames =
-          40 + (i * 50); // 一発ごとの間隔を 30f から 50f に延長
-      Vector3 vel = {rightDir.x * spread * launchSpeed +
-                         backwardDir.x * backwardSpeed,
-                     upwardForce,
-                     rightDir.z * spread * launchSpeed +
-                         backwardDir.z * backwardSpeed};
+    const BossConfig &config = GetConfig();
+    const auto &spreads = config.phase1MissileSpreads;
+    for (int i = 0; i < static_cast<int>(spreads.size()); ++i) {
+      float spread = spreads[i];
+      float upwardForce = RandomFloat(0.0f, config.phase1MissileMaxRise);
+      float launchSpeed = config.phase1MissileLaunchSpeed;
+      // 後ろには飛ばさず、ボスの真横に展開する
+      int waitFrames = config.phase1MissileFirstWait + (i * config.phase1MissileWaitStep);
+      Vector3 vel = {rightDir.x * spread * launchSpeed, upwardForce, rightDir.z * spread * launchSpeed};
       spawnBullet(vel, EnemyBulletType::LockOnDestructible, waitFrames);
     }
   } else {
     // 通常弾（扇状）
-    float normalSpeed = 0.5f;
-    for (int i = 0; i < 5; ++i) {
-      float angle = (-20.0f + i * 10.0f) * (std::numbers::pi_v<float> / 180.0f);
+    const BossConfig &config = GetConfig();
+    const float normalSpeed = config.barrageSpeed;
+    for (int i = 0; i < config.barrageCount; ++i) {
+      float angle = (config.barrageStartAngle + i * config.barrageStepAngle) * (std::numbers::pi_v<float> / 180.0f);
       Vector3 vel = {
           (dir.x * std::cos(angle) + dir.z * std::sin(angle)) *
               normalSpeed,
@@ -1300,8 +1299,8 @@ void Boss::FirePhase1Barrage() {
 }
 
 bool Boss::UpdatePhase1Cooldown() {
-  // 2秒経過したら再びHoverに戻ってループ
-  if (stateTimer_ >= 2.0f) {
+  // 決まった秒数が過ぎたら再びHoverに戻ってループ
+  if (stateTimer_ >= GetConfig().phase1CooldownSeconds) {
     startPos_ = transform_.translate;
 
     ChooseNextAttack(kPhase1Candidates);
@@ -1313,14 +1312,15 @@ bool Boss::UpdatePhase1Cooldown() {
       const RailCamera &camera = *GetCamera();
 
       // 1. 攻撃の種類の行から、移る先を決める
-      targetPos_ = CalcMoveTarget(GetAttackMove(kPhase1Moves, attackPattern_), camera, GetSpawnOffset());
+      targetPos_ = CalcMoveTarget(GetAttackMove(Phase1Moves(GetConfig()), attackPattern_), camera, GetSpawnOffset());
 
       // 2. スプライン曲線の制御点を生成（行き方はランダム）
       hoverWaypoints_[1] = startPos_;
       hoverWaypoints_[2] = targetPos_;
 
       // 引っ張り点（P0, P3）を曲線の表からランダムに選ぶ
-      const FlightCurve &curve = kFlightCurves[RandomInt(0, static_cast<int>(kFlightCurves.size()) - 1)];
+      const std::array<FlightCurve, 3> curves = FlightCurves(GetConfig());
+      const FlightCurve &curve = curves[RandomInt(0, static_cast<int>(curves.size()) - 1)];
       hoverWaypoints_[0] = FromCameraRail(camera, curve.startPull);
       hoverWaypoints_[3] = FromCameraRail(camera, curve.endPull);
     } else {
@@ -1335,10 +1335,11 @@ bool Boss::UpdatePhase1Cooldown() {
 
 bool Boss::UpdatePhase2Hover() {
   // 高速・広範囲なイージング移動
-  transform_.translate = Lerp(startPos_, targetPos_, EaseOutCubic(std::min(stateTimer_ / 1.5f, 1.0f)));
+  const float hoverSeconds = GetConfig().phase2HoverSeconds;
+  transform_.translate = Lerp(startPos_, targetPos_, EaseOutCubic(std::min(stateTimer_ / hoverSeconds, 1.0f)));
   FacePlayer();
 
-  return stateTimer_ >= 1.5f;
+  return stateTimer_ >= hoverSeconds;
 }
 
 void Boss::FirePhase2Missiles() {
@@ -1355,10 +1356,11 @@ void Boss::FirePhase2Missiles() {
     EnemyBullet::Spawn(myPos, vel, GetPlayer(), type, waitFrames); // ランダムではなく指定された待機時間をセット
   };
 
-  // スウォーム弾幕（6発）をボスの周囲に円形展開（12時方向から時計回りに順次発射）
-  constexpr int kMissileCount = 6;
-  float deploySpeedX = 7.5f;
-  float deploySpeedY = 3.8f;
+  // スウォーム弾幕をボスの周囲に円形展開（12時方向から時計回りに順次発射）
+  const BossConfig &config = GetConfig();
+  const int missileCount = (std::max)(config.phase2MissileCount, 1);
+  const float deploySpeedX = config.phase2MissileSpreadX;
+  const float deploySpeedY = config.phase2MissileSpreadY;
   const Vector3 rightDir = HorizontalRight(dir);
   Vector3 upDir = {0.0f, 1.0f, 0.0f};
   if (GetCamera()) {
@@ -1366,17 +1368,16 @@ void Boss::FirePhase2Missiles() {
   }
   const Vector3 backwardDir = HorizontalBackward(dir);
 
-  float backwardSpeed = 6.0f; // 本来の奥方向（ボスの背後）への展開速度
+  const float backwardSpeed = config.phase2MissileBackSpeed; // 奥方向（ボスの背後）への展開速度
 
-  for (int i = 0; i < kMissileCount; ++i) {
-    // 12時方向（真上）を基準に、時計回りに60度ずつ配置
-    // i=0: 上, i=1: 右上, i=2: 右下, i=3: 真下, i=4: 左下, i=5: 左上
-    float angle = static_cast<float>(i) * (2.0f * std::numbers::pi_v<float> / static_cast<float>(kMissileCount));
+  for (int i = 0; i < missileCount; ++i) {
+    // 12時方向（真上）を基準に、時計回りに等しい角度ずつ配置
+    float angle = static_cast<float>(i) * (2.0f * std::numbers::pi_v<float> / static_cast<float>(missileCount));
     float sinAngle = std::sin(angle);
     float cosAngle = std::cos(angle);
 
     // 12時から時計回りに順番に発射
-    int waitFrames = 80 + (i * 20);
+    int waitFrames = config.phase2MissileFirstWait + (i * config.phase2MissileWaitStep);
 
     Vector3 vel = rightDir * (sinAngle * deploySpeedX) + upDir * (cosAngle * deploySpeedY) +
                   backwardDir * backwardSpeed;
@@ -1388,7 +1389,8 @@ void Boss::FirePhase2Missiles() {
 }
 
 bool Boss::UpdatePhase2Cooldown() {
-  float waitTime = (attackStep_ == -1) ? 2.0f : 1.0f; // 形態変化直後は演出用に長め（2.0秒）に待つ
+  // 形態変化直後は長めに待つ
+  const float waitTime = (attackStep_ == -1) ? GetConfig().phase2FirstCooldownSeconds : GetConfig().phase2CooldownSeconds;
   if (stateTimer_ >= waitTime) {
     attackStep_++;
     
@@ -1397,7 +1399,7 @@ bool Boss::UpdatePhase2Cooldown() {
     startPos_ = targetPos_;
     if (GetCamera()) {
       // 攻撃の種類の行から、移る先を決める
-      targetPos_ = CalcMoveTarget(GetAttackMove(kPhase2Moves, attackPattern_), *GetCamera(), GetSpawnOffset());
+      targetPos_ = CalcMoveTarget(GetAttackMove(Phase2Moves(GetConfig()), attackPattern_), *GetCamera(), GetSpawnOffset());
     }
     return true;
   }
@@ -1411,19 +1413,21 @@ bool Boss::UpdateDashTelegraph() {
       for (auto* bit : activeBits_) {
           bit->SpreadOut();
       }
+      const BossConfig &config = GetConfig();
+      const float wpDistance = config.weakPointDistance;
       Vector3 wpOffsets[4] = {
-          { 0.0f,  1.8f, -1.0f},
-          { 0.0f, -1.8f, -1.0f},
-          {-1.8f,  0.0f, -1.0f},
-          { 1.8f,  0.0f, -1.0f}
+          { 0.0f,  wpDistance, config.weakPointDepth},
+          { 0.0f, -wpDistance, config.weakPointDepth},
+          {-wpDistance,  0.0f, config.weakPointDepth},
+          { wpDistance,  0.0f, config.weakPointDepth}
       };
       for (int i = 0; i < 4; ++i) {
           auto wp = std::make_unique<BossWeakPoint>();
-          wp->SetModel(CreatePartModel("__builtin_crystal", {1.0f, 1.0f, 1.0f}, {1.0f, 0.2f, 0.2f, 1.0f}));
+          wp->SetModel(CreatePartModel("__builtin_crystal", {1.0f, 1.0f, 1.0f}, config.weakPointColor));
           wp->SetBoss(this);
           wp->SetOffset(wpOffsets[i]);
           wp->SetId(i);
-          wp->GetTransform().scale = {3.0f, 3.0f, 3.0f};
+          wp->GetTransform().scale = {config.weakPointScale, config.weakPointScale, config.weakPointScale};
           
           BossWeakPoint* wpPtr = wp.get();
           wp->SetOnDestroyedCallback([this, wpPtr](bool) { this->OnWeakPointDestroyed(wpPtr); });
@@ -1435,21 +1439,22 @@ bool Boss::UpdateDashTelegraph() {
       // Z奥へ下がるための目標位置を設定
       startPos_ = transform_.translate;
       if (GetCamera()) {
-          targetPos_ = FromCameraRail(*GetCamera(), {0.0f, 0.0f, 200.0f}); // かなり奥へ
+          targetPos_ = FromCameraRail(*GetCamera(), {0.0f, 0.0f, config.dashRetreatDepth}); // かなり奥へ
       }
   }
 
-  // 最初の0.5秒で奥へ下がる
-  float moveT = std::min(stateTimer_ / 0.5f, 1.0f);
+  // 最初の dashRetreatSeconds で奥へ下がる
+  const BossConfig &config = GetConfig();
+  float moveT = std::min(stateTimer_ / config.dashRetreatSeconds, 1.0f);
   transform_.translate = Lerp(startPos_, targetPos_, EaseOutCubic(moveT));
 
   // 奥に到達してから大きく震える
   if (moveT >= 1.0f) {
-      transform_.translate = targetPos_ + RandomJitter(kDashTelegraphShake);
+      transform_.translate = targetPos_ + RandomJitter(config.dashTelegraphShake);
   }
 
   // 突進予兆パーティクルエフェクトの発生
-  float totalTelegraphTime = 8.0f;
+  const float totalTelegraphTime = config.dashTelegraphSeconds;
 
   if (stateTimer_ >= totalTelegraphTime) {
     transform_.translate = targetPos_;
@@ -1459,11 +1464,11 @@ bool Boss::UpdateDashTelegraph() {
     if (GetPlayer() && GetCamera()) {
         Vector3 pPos = GetPlayer()->GetTransform().translate;
         Vector3 cForward = GetCamera()->GetRailForward();
-        targetPos_ = pPos - cForward * 50.0f; // 自機の背面へ通り抜ける
+        targetPos_ = pPos - cForward * config.dashPassBehind; // 自機の背面へ通り抜ける
     } else if (GetCamera()) {
-        targetPos_ = FromCameraRail(*GetCamera(), {0.0f, 0.0f, -50.0f}); // カメラの背面へ通り抜ける
+        targetPos_ = FromCameraRail(*GetCamera(), {0.0f, 0.0f, -config.dashPassBehind}); // カメラの背面へ通り抜ける
     } else {
-        targetPos_.z -= 200.0f;
+        targetPos_.z -= config.dashRetreatDepth;
     }
 
     cameraEvents_.push_back(CameraEvent::DashStarted);
@@ -1474,13 +1479,14 @@ bool Boss::UpdateDashTelegraph() {
 }
 
 bool Boss::UpdateDash() {
-  // 0.8秒で画面を通り抜ける超高速移動
-  transform_.translate = Lerp(startPos_, targetPos_, EaseInQuad(std::min(stateTimer_ / 0.8f, 1.0f)));
+  // dashSeconds で画面を通り抜ける超高速移動
+  const float dashSeconds = GetConfig().dashSeconds;
+  transform_.translate = Lerp(startPos_, targetPos_, EaseInQuad(std::min(stateTimer_ / dashSeconds, 1.0f)));
 
   // 途中でプレイヤーとの衝突判定は OnCollision で行われる。
   // (Player側で被弾処理が行われる)
 
-  if (stateTimer_ >= 0.8f) {
+  if (stateTimer_ >= dashSeconds) {
     // 突進終了（カウンター失敗で通り抜けた後）
     // 残った的を消し、装甲を元に戻す
     DestroyWeakPoints();
@@ -1494,48 +1500,52 @@ bool Boss::UpdateDash() {
 
 bool Boss::UpdateStagger() {
     // カウンター成功時、大きく後方へ弾き飛ばされる
+    const BossConfig &config = GetConfig();
+    const float holdEnd = config.staggerHoldSeconds;
+    const float knockEnd = holdEnd + config.staggerKnockSeconds;
+    const float returnEnd = knockEnd + config.staggerReturnSeconds;
     if (stateTimer_ <= 0.02f) {
         startPos_ = transform_.translate;
         if (GetCamera()) {
             Vector3 cForward = GetCamera()->GetRailForward();
             // 奥へ吹っ飛ぶ目標 + 少し下に落ちる
-            targetPos_ = startPos_ + cForward * 100.0f;
-            targetPos_.y -= 25.0f;
+            targetPos_ = startPos_ + cForward * config.staggerKnockback;
+            targetPos_.y -= config.staggerDrop;
         }
     }
 
-    // ヒットストップのため最初の0.3秒間は止まる
-    if (stateTimer_ < 0.3f) {
+    // ヒットストップのため最初の staggerHoldSeconds は止まる
+    if (stateTimer_ < holdEnd) {
         // ボス自身も激しく振動させる（ブレ）
-        float shake = 0.1f;
+        const float shake = config.staggerShake;
         transform_.rotate.z += RandomFloat(-shake, shake);
         transform_.rotate.x += RandomFloat(-shake, shake);
-    } else if (stateTimer_ < 1.3f) {
-        // 0.3〜1.3秒で、奥・下へノックバック
-        transform_.translate = Lerp(startPos_, targetPos_, EaseOutCubic((stateTimer_ - 0.3f) / 1.0f));
+    } else if (stateTimer_ < knockEnd) {
+        // 奥・下へノックバック
+        transform_.translate = Lerp(startPos_, targetPos_, EaseOutCubic((stateTimer_ - holdEnd) / config.staggerKnockSeconds));
     } else {
-        // 1.3〜2.0秒で、元の位置(startPos_)へ復帰
-        transform_.translate = Lerp(targetPos_, startPos_, EaseOutCubic((stateTimer_ - 1.3f) / 0.7f));
+        // 元の位置(startPos_)へ復帰
+        transform_.translate = Lerp(targetPos_, startPos_, EaseOutCubic((stateTimer_ - knockEnd) / config.staggerReturnSeconds));
     }
 
     // 姿勢を崩す（仰け反り＋横に傾く）
-    // 0.3秒〜1.3秒で最大まで傾き、1.3秒〜2.0秒で元に戻る
+    // ノックバックの間に最大まで傾き、復帰の間に元に戻る
     float tiltT = 0.0f;
-    if (stateTimer_ < 1.3f) {
-        tiltT = (stateTimer_ - 0.3f) / 1.0f; 
+    if (stateTimer_ < knockEnd) {
+        tiltT = (stateTimer_ - holdEnd) / config.staggerKnockSeconds;
         if (tiltT < 0.0f) tiltT = 0.0f;
         tiltT = std::sin(tiltT * 3.141592f / 2.0f); // EaseOut
     } else {
         // 姿勢もEaseOutで戻るように移動と同じ計算を使用する
-        tiltT = 1.0f - EaseOutCubic((stateTimer_ - 1.3f) / 0.7f);
+        tiltT = 1.0f - EaseOutCubic((stateTimer_ - knockEnd) / config.staggerReturnSeconds);
         if (tiltT < 0.0f) tiltT = 0.0f;
     }
         
     // 後ろへ仰け反り（X回転）と、力なく横に倒れる（Z回転）
-    transform_.rotate.x = tiltT * -1.2f; // 上を向くように仰け反る
-    transform_.rotate.z = tiltT * 0.8f;  // 横に傾く
+    transform_.rotate.x = tiltT * -config.staggerPitch; // 上を向くように仰け反る
+    transform_.rotate.z = tiltT * config.staggerRoll;   // 横に傾く
 
-    if (stateTimer_ >= 2.0f) {
+    if (stateTimer_ >= returnEnd) {
         return true;
     }
   return false;

@@ -31,6 +31,11 @@ public:
   void Initialize() override;
   // 調整値を受け取り、ボスと装甲の HP を入れ直す（Initialize の後に呼ぶ。config は呼んだ側が持ち続ける）
   void ApplyConfig(const BossConfig &config);
+
+  /// <summary>
+  /// 今の調整値（ApplyConfig で受け取っていなければ BossConfig の初期値）
+  /// </summary>
+  const BossConfig &GetConfig() const;
   void InitializeUI(SpriteRenderer *spriteRenderer);
   void Update() override;
   void Draw3D() override;
@@ -182,20 +187,15 @@ private:
   // ダウンに入る（カウンター成功の音・装甲を戻す・カメラと光の出来事）
   void BeginStagger();
 
-  // 今の調整値（ApplyConfig で受け取っていなければ BossConfig の初期値）
-  const BossConfig &GetConfig() const;
 
   const BossConfig *config_ = nullptr; // 受け取った調整値（受け取っていなければ nullptr）
   int maxHp_ = 0;                      // 出たときの最大 HP（調整値から入れる）
   std::unique_ptr<PhaseState> phase_; // 今の形態
-  static constexpr Vector4 kCoreBlastColor_ = {1.0f, 0.5f, 0.0f, 1.0f}; // 撃破のときにコアが爆発する色
   std::vector<CameraEvent> cameraEvents_; // まだ受け取られていないカメラの出来事
 
   std::unique_ptr<ActionState> action_; // 今の動き
   float stateTimer_ = 0.0f;              // 今の動き（形態変化の間は形態変化）に入ってからの秒数
   static constexpr float kFrameSeconds_ = 1.0f / 60.0f;      // 1 フレームの秒数
-  static constexpr Vector4 kTelegraphColor_ = {1.0f, 0.5f, 0.0f, 1.0f};     // 予兆の体の色（オレンジ）
-  static constexpr Vector4 kDashTelegraphColor_ = {1.0f, 0.0f, 0.0f, 1.0f}; // 突進の予兆の体の色（赤）
   int attackStep_ = 0;
   BossAttackPattern attackPattern_ = BossAttackPattern::Barrage; // 次に出す攻撃
   int dashCooldown_ = 0;  // 突進のクールダウン管理用

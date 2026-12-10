@@ -60,7 +60,7 @@ void BehaviorTurret::Update(Enemy* enemy) {
   Vector3 aimDir = {futurePlayerPos.x - myPos.x, futurePlayerPos.y - myPos.y, futurePlayerPos.z - myPos.z};
   float aimDist = std::sqrt(aimDir.x * aimDir.x + aimDir.y * aimDir.y + aimDir.z * aimDir.z);
 
-  if (aimDist > 0.001f && forwardDistToPlayer >= -5.0f) {
+  if (aimDist > 0.001f && forwardDistToPlayer >= -config_.aimBehindLimit) {
     enemy->GetTransform().rotate.y = std::atan2(aimDir.x, aimDir.z);
     enemy->GetTransform().rotate.x = -std::asin(std::clamp(aimDir.y / aimDist, -1.0f, 1.0f));
   }

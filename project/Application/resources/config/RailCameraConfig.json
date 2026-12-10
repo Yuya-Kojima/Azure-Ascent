@@ -1,0 +1,8 @@
+{
+    "bankFollow": 0.03,
+    "bankScale": -0.02,
+    "followWeightX": 0.4,
+    "followWeightY": 0.25,
+    "lookDistance": 10.0,
+    "lookDown": 1.31
+}

@@ -149,6 +149,11 @@ private:
   float branchAngleMax_ = 50.0f;
   float branchWidth_ = 0.5f;      // 枝の太さ（幹に対する割合）
   float branchBrightness_ = 0.6f; // 枝の明るさ（幹に対する割合）
+  float branchRootMin_ = 0.15f;   // 枝の根元を置く、幹の上の範囲の始まり（幹の長さに対する割合）
+  float branchRootMax_ = 0.75f;   // 枝の根元を置く、幹の上の範囲の終わり（幹の長さに対する割合）
+  float trunkEndWidth_ = 0.3f;    // 幹の両端の太さ（真ん中に対する割合）
+  float branchTipWidth_ = 0.15f;  // 枝の先の太さ（根元に対する割合）
+  float bandFalloff_ = 4.0f;      // 帯の横の端での不透明度が exp(-bandFalloff) になる
   float seed_ = 7.0f;             // 形を決める種
 
   //---- 弱い光の稲妻 ----
@@ -239,6 +244,11 @@ void StageSelectLightning::VisitConfigValues(Visitor &&visit) {
   visit("bolt.branchAngleMax", branchAngleMax_);
   visit("bolt.branchWidth", branchWidth_);
   visit("bolt.branchBrightness", branchBrightness_);
+  visit("bolt.branchRootMin", branchRootMin_);
+  visit("bolt.branchRootMax", branchRootMax_);
+  visit("bolt.trunkEndWidth", trunkEndWidth_);
+  visit("bolt.branchTipWidth", branchTipWidth_);
+  visit("bolt.bandFalloff", bandFalloff_);
   visit("bolt.seed", seed_);
   visitVector3("bolt.coreColor", coreColor_);
   visit("bolt.coreIntensity", coreIntensity_);

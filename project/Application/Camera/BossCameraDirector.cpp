@@ -1,9 +1,11 @@
 #include "Camera/BossCameraDirector.h"
 #include "Camera/RailCamera.h"
+#include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 
 namespace {
 constexpr float kFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
@@ -15,21 +17,32 @@ struct EventShake {
   float seconds;           // 揺れる秒数
 };
 
-// 出来事ごとの揺れの表（表にない出来事では揺らさない）
-constexpr std::array<EventShake, 5> kEventShakes = {{
-    {Boss::CameraEvent::CounterSucceeded, 1.5f, 0.5f}, // カウンター成功
-    {Boss::CameraEvent::BarrageFired, 0.3f, 0.1f},     // 弾をばらまいた
-    {Boss::CameraEvent::MissilesDeployed, 0.5f, 0.15f}, // ミサイルを出した
-    {Boss::CameraEvent::DashStarted, 0.8f, 0.3f},      // 突進を始めた
-    {Boss::CameraEvent::TransitionEnded, 3.0f, 0.5f},  // 形態変化が終わった
-}};
+// ボスのカメラの調整値のファイル
+const char *const kBossCameraConfigPath = "resources/config/BossCameraConfig.json";
+
+// 度をラジアンに直す
+float ToRadians(float degrees) { return degrees * (std::numbers::pi_v<float> / 180.0f); }
 } // namespace
 
+BossCameraDirector::Config BossCameraDirector::config_;
+
+void BossCameraDirector::LoadConfig() { LoadConfigFile(kBossCameraConfigPath, config_); }
+
+void BossCameraDirector::DrawConfigImGui() { ::DrawConfigImGui(kBossCameraConfigPath, config_); }
+
 void BossCameraDirector::OnEvent(Boss::CameraEvent event, RailCamera &railCamera) {
+  // 出来事ごとの揺れの表（表にない出来事では揺らさない）
+  const std::array<EventShake, 5> eventShakes = {{
+      {Boss::CameraEvent::CounterSucceeded, config_.counterShake.x, config_.counterShake.y},      // カウンター成功
+      {Boss::CameraEvent::BarrageFired, config_.barrageShake.x, config_.barrageShake.y},          // 弾をばらまいた
+      {Boss::CameraEvent::MissilesDeployed, config_.missileShake.x, config_.missileShake.y},      // ミサイルを出した
+      {Boss::CameraEvent::DashStarted, config_.dashShake.x, config_.dashShake.y},                 // 突進を始めた
+      {Boss::CameraEvent::TransitionEnded, config_.transitionShake.x, config_.transitionShake.y}, // 形態変化が終わった
+  }};
   // 表にある出来事なら、その強さと秒数で揺らす
-  const auto shake = std::find_if(kEventShakes.begin(), kEventShakes.end(),
+  const auto shake = std::find_if(eventShakes.begin(), eventShakes.end(),
                                   [event](const EventShake &s) { return s.event == event; });
-  if (shake != kEventShakes.end()) {
+  if (shake != eventShakes.end()) {
     railCamera.Shake(shake->intensity, shake->seconds);
   }
 
@@ -61,24 +74,24 @@ void BossCameraDirector::Update(const Boss *boss, RailCamera &railCamera) {
   const Vector3 &bossPos = boss->GetTransform().translate;
 
   if (flow_ == Flow::ZoomIn) {
-    // 最初の kZoomInSeconds_ 秒で画角を狭め、同じ緩急で注視を強めて、そのまま保つ
-    const float easeZoom = EaseSmoothStep(flowTimer_ / kZoomInSeconds_);
-    railCamera.SetFov(std::lerp(RailCamera::kDefaultFov_, kZoomFov_, easeZoom));
+    // 最初の config_.zoomInSeconds 秒で画角を狭め、同じ緩急で注視を強めて、そのまま保つ
+    const float easeZoom = EaseSmoothStep(flowTimer_ / config_.zoomInSeconds);
+    railCamera.SetFov(std::lerp(RailCamera::kDefaultFov_, ToRadians(config_.zoomFovDegrees), easeZoom));
     railCamera.SetFocus(bossPos, easeZoom);
     // 形態変化が進むほど揺れを強める
-    railCamera.Shake(kZoomInShakeMaxIntensity_ * boss->GetTransitionProgress(), kZoomInShakeSeconds_);
+    railCamera.Shake(config_.zoomInShakeMaxIntensity * boss->GetTransitionProgress(), config_.zoomInShakeSeconds);
     return;
   }
 
-  // 寄ったまま kHoldSeconds_ 秒保ち、その後 kPullBackSeconds_ 秒で画角と注視を戻す（イーズアウト）
+  // 寄ったまま config_.holdSeconds 秒保ち、その後 config_.pullBackSeconds 秒で画角と注視を戻す（イーズアウト）
   float pullBackT = 0.0f;
-  if (flowTimer_ > kHoldSeconds_) {
-    pullBackT = (std::min)((flowTimer_ - kHoldSeconds_) / kPullBackSeconds_, 1.0f);
+  if (flowTimer_ > config_.holdSeconds) {
+    pullBackT = (std::min)((flowTimer_ - config_.holdSeconds) / config_.pullBackSeconds, 1.0f);
   }
   const float easePullBack = EaseOutCubic(pullBackT);
-  railCamera.SetFov(std::lerp(kZoomFov_, RailCamera::kDefaultFov_, easePullBack));
+  railCamera.SetFov(std::lerp(ToRadians(config_.zoomFovDegrees), RailCamera::kDefaultFov_, easePullBack));
   railCamera.SetFocus(bossPos, 1.0f - easePullBack);
-  if (flowTimer_ >= kHoldSeconds_ + kPullBackSeconds_) {
+  if (flowTimer_ >= config_.holdSeconds + config_.pullBackSeconds) {
     Finish(railCamera);
   }
 }

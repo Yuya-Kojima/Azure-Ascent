@@ -521,6 +521,15 @@
     <ClInclude Include="Actor\BossConfig.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Actor\PlayerConfig.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Actor\Behavior\ZakoBehaviorConfig.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\ConfigValue.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Actor\BossWeakPoint.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>

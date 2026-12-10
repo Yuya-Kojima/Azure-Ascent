@@ -1,4 +1,5 @@
 #include "Actor/Player.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "Audio/SoundManager.h"
 #include "../../externals/nlohmann/json.hpp"
@@ -34,8 +35,8 @@
 #endif
 
 namespace {
-// 飛んでいる間の見た目の向きが、目標の向きへ 1 フレームで近づく割合
-const float kFlightTurnRate_ = 0.12f;
+// 自機の調整値のファイル
+const char *const kPlayerConfigPath = "resources/config/PlayerConfig.json";
 // 1 フレームの秒数
 const float kFrameTime_ = 1.0f / 60.0f;
 
@@ -62,8 +63,15 @@ Player::~Player() {
 }
 
 void Player::Initialize() {
+  // 調整値の読み込み
+  if (loadConfigOnInitialize_) {
+    LoadActionConfig();
+    LoadConfigFile(kPlayerConfigPath, config_);
+  }
+  loadConfigOnInitialize_ = true; // 次回のためにリセットしておく
+
   // ステータスのリセット（エディタからのプレイモード再開時のため）
-  hp_ = 10;
+  hp_ = config_.maxHp;
   invincibleTimer_ = 0;
   isDead_ = false;
   flashIntensity_ = 0.0f;
@@ -75,7 +83,7 @@ void Player::Initialize() {
   railClimb_ = 0.0f;
 
   // 自機モデルのスケール設定
-  transform_.scale = {5.0f, 5.0f, 5.0f};
+  transform_.scale = {config_.bodyScale, config_.bodyScale, config_.bodyScale};
 
   // 3D視線トンネル照準の生成と初期化
   if (spriteRenderer_) {
@@ -94,23 +102,17 @@ void Player::Initialize() {
     CollisionManager::GetInstance()->Remove(collider_.get());
   }
   collider_ = std::make_unique<SphereCollider>(this);
-  collider_->SetRadius(0.4f); // プレイヤーの当たり判定の大きさ(少し小さめ)
+  collider_->SetRadius(config_.colliderRadius);
   collider_->SetAttribute(kCollisionAttributePlayer); // 自分は「自機」
   collider_->SetMask(kCollisionAttributeEnemy |
                      kCollisionAttributeEnemyBullet); // 敵や敵の弾と当たる
   CollisionManager::GetInstance()->Register(collider_.get());
-
-  // アクション設定の読み込み
-  if (loadConfigOnInitialize_) {
-    LoadActionConfig();
-  }
-  loadConfigOnInitialize_ = true; // 次回のためにリセットしておく
 }
 
 void Player::Update() {
   // 画面フラッシュの減衰とポストプロセスへの設定
   // (死亡時もフェードアウトを継続させるため)
-  flashIntensity_ *= 0.90f;
+  flashIntensity_ *= config_.flashFadeRate;
   auto pp = SceneManager::GetInstance()->GetCurrentScenePostProcess();
   if (pp) {
     pp->SetFlashColor(flashColor_.x, flashColor_.y, flashColor_.z);
@@ -151,7 +153,7 @@ void Player::Update() {
 
   //  自機の目標座標を計算 (構図の位置から一定距離前方に配置)
   // カメラからの距離
-  float distance = 10.0f;
+  const float distance = config_.framingDistance;
 
   // レティクルの位置から、構図の中で向かう位置を決める
   const Vector2 targetLocal = CalcTargetFramingOffset(ndc);
@@ -280,7 +282,7 @@ void Player::Update() {
     useFlightOrientation_ = true;
   }
   flightOrientation_ =
-      NormalizeRotation(Slerp(flightOrientation_, targetOrientation, kFlightTurnRate_));
+      NormalizeRotation(Slerp(flightOrientation_, targetOrientation, config_.flightTurnRate));
   blendedOrientation_.reset();
 
   // 角度の向き（開始演出・ゲームオーバーなど、角度で自機の向きを引き継ぐ所が読む）
@@ -328,7 +330,7 @@ void Player::Update() {
       if (isPress) {
         pressTimer_ += deltaTime;
         // 長押しでロックオンモードへ移行
-        if (pressTimer_ >= 0.15f) {
+        if (pressTimer_ >= config_.lockOnHoldSeconds) {
           attackState_ = AttackState::LockOn;
         }
       }
@@ -430,7 +432,7 @@ void Player::UpdateHomingQueue() {
   // キューの先頭を取り出して発射
   HomingQueueItem item = std::move(homingQueue_.front());
   homingQueue_.erase(homingQueue_.begin());
-  homingFireTimer_ = kHomingFireInterval; // 次の弾まで数フレーム待機
+  homingFireTimer_ = config_.homingFireIntervalFrames; // 次の弾まで数フレーム待機
 
   // 発射待ちの間に敵が撃破されていた場合は、狙う敵なしで撃つ
   BaseActor *validTarget = item.target.Get();
@@ -466,21 +468,19 @@ void Player::SpawnHomingBullet(BaseActor *target, int index, int totalCount,
 
   // 自機砲門の位置
   Vector3 playerPos = GetBodyObject()->GetTranslation();
-  Vector3 muzzlePos = {playerPos.x + cameraForward.x * 2.0f,
-                       playerPos.y + cameraForward.y * 2.0f,
-                       playerPos.z + cameraForward.z * 2.0f};
+  const Vector3 muzzlePos = playerPos + cameraForward * config_.homingMuzzleForward;
 
   // 弾数に応じた放射状（扇形）の拡散角度を計算
   float angle = 0.0f;
   if (totalCount > 1) {
     float progress = static_cast<float>(index) / static_cast<float>(totalCount - 1); // 0.0 ～ 1.0
-    angle = (-1.0f + progress * 2.0f) * 1.05f; // 約 -60度 ～ +60度
+    angle = (-1.0f + progress * 2.0f) * config_.homingFanAngle;
   }
 
   // 放射状の拡散量
-  float spreadRadius = actionConfig_.homingSpreadX * 2.2f;
+  float spreadRadius = actionConfig_.homingSpreadX * config_.homingFanRadiusScale;
   float spreadX = std::sin(angle) * spreadRadius;
-  float heightOffset = ((index % 2 == 0) ? 0.4f : -0.2f) * (totalCount > 2 ? 1.0f : 0.0f);
+  float heightOffset = ((index % 2 == 0) ? config_.homingRiseEven : config_.homingRiseOdd) * (totalCount > 2 ? 1.0f : 0.0f);
   float spreadY = actionConfig_.homingSpeedY + heightOffset;
 
   // 自機の正面・右・上を基準に初速ベクトルを合成
@@ -490,9 +490,9 @@ void Player::SpawnHomingBullet(BaseActor *target, int index, int totalCount,
       cameraForward.z * actionConfig_.homingSpeedZ + cameraRight.z * spreadX + cameraUp.z * spreadY
   };
 
-  // 始まり P0: 砲門から初速の向きへ 8m 押し出した所
+  // 始まり P0: 砲門から初速の向きへ homingStartPush だけ押し出した所
   Vector3 dir = Normalize(initialVelocity);
-  Vector3 startPos = {muzzlePos.x + dir.x * 8.0f, muzzlePos.y + dir.y * 8.0f, muzzlePos.z + dir.z * 8.0f};
+  Vector3 startPos = muzzlePos + dir * config_.homingStartPush;
 
   // ふくらみ P1: P0 から、カメラから見た初速（初速 − 構図の進む速さ）でふくらみのフレーム数だけ進んだ所
   const Vector3 relativeVelocity = initialVelocity - framingVelocity_;
@@ -509,7 +509,7 @@ void Player::SpawnHomingBullet(BaseActor *target, int index, int totalCount,
   std::unique_ptr<HomingBullet> bullet = ActorManager::GetInstance()->Acquire<HomingBullet>();
   bullet->Initialize(object3dRenderer_, camera_, toFramingLocal(startPos),
                      toFramingLocal(bulgePos), target,
-                     actionConfig_.homingFlightSeconds);
+                     actionConfig_.homingFlightSeconds, config_.homingShot);
 
   // 弾が消えたとき（着弾・散ったとき）にロックオン追尾マーカーを解除するコールバックを設定
   LockOn *lockOnPtr = lockOn_.get();
@@ -558,7 +558,7 @@ void Player::FireNormalShot() {
   // レティクルに重なっている相手（ロックオン対象と、撃ち落とせる敵の弾）がいればその相手、
   // いなければカメラからレティクル方向へ一定距離の点
   Vector3 aimRayDir = Normalize(targetPos - cameraPos);
-  targetPos = cameraPos + aimRayDir * kAimConvergenceDistance_;
+  targetPos = cameraPos + aimRayDir * config_.aimConvergenceDistance;
 
   Vector2 reticlePos = reticleTunnel_ ? reticleTunnel_->Get2DPosition()
                                       : Vector2{640.0f, 360.0f};
@@ -580,7 +580,7 @@ void Player::FireNormalShot() {
     Vector2 screenPos = WorldToScreen(enemyPos, viewProj, 1280.0f, 720.0f);
     float dx = screenPos.x - reticlePos.x;
     float dy = screenPos.y - reticlePos.y;
-    if (dx * dx + dy * dy <= kAimAssistScreenRadius_ * kAimAssistScreenRadius_ &&
+    if (dx * dx + dy * dy <= config_.aimAssistScreenRadius * config_.aimAssistScreenRadius &&
         depth < nearestDepth) {
       nearestDepth = depth;
       targetPos = enemyPos;
@@ -598,7 +598,7 @@ void Player::FireNormalShot() {
   velocity.z *= speed;
 
   std::unique_ptr<NormalBullet> bullet = ActorManager::GetInstance()->Acquire<NormalBullet>();
-  bullet->Initialize(object3dRenderer_, startPos, velocity);
+  bullet->Initialize(object3dRenderer_, startPos, velocity, config_.normalShot);
   ActorManager::GetInstance()->AddActor(std::move(bullet));
 
   SoundManager::GetInstance()->PlaySE("laser_shot");
@@ -618,7 +618,7 @@ void Player::SetBackRimScale(float scale) {
 
 void Player::Draw3D() {
   // 無敵時間中の点滅
-  if (invincibleTimer_ > 0 && (invincibleTimer_ / 4) % 2 == 0) {
+  if (invincibleTimer_ > 0 && (invincibleTimer_ / (std::max)(config_.invincibleBlinkFrames, 1)) % 2 == 0) {
     return;
   }
 
@@ -651,7 +651,7 @@ void Player::OnCollision(Collider *other) {
   if (!contact || !contact->CanHitPlayer() || invincibleTimer_ > 0) {
     return;
   }
-  TakeDamage(kContactDamage_);
+  TakeDamage(config_.contactDamage);
   contact->OnHitPlayer();
 }
 
@@ -664,8 +664,8 @@ void Player::TakeDamage(int damage) {
   if (hp_ > 0) {
     hp_ -= damage;
     SoundManager::GetInstance()->PlaySE("player_damage");
-    flashColor_ = {1.0f, 0.0f, 0.0f}; // 被弾フラッシュ用カラー（赤）
-    flashIntensity_ = 0.6f;           // フラッシュ強度設定
+    flashColor_ = config_.damageFlashColor;
+    flashIntensity_ = config_.damageFlashIntensity;
 
     if (onDamagedCallback_) {
       onDamagedCallback_();
@@ -679,8 +679,8 @@ void Player::TakeDamage(int damage) {
       Logger::Log("Player took damage! Current HP: " + std::to_string(hp_) +
                   "\n");
 
-      // ダメージを受けたら60フレーム無敵になる
-      invincibleTimer_ = 60;
+      // ダメージを受けたら決まったフレーム数だけ無敵になる
+      invincibleTimer_ = config_.invincibleFrames;
     }
   }
 }
@@ -709,10 +709,11 @@ void Player::SetThreatGlow(float amount) {
   }
   // 体の色を赤へ寄せ、ふちを赤く光らせる。0 なら白とふちの光なしに戻す
   amount = std::clamp(amount, 0.0f, 1.0f);
-  const float mix = amount * kThreatBodyMix_;
-  body->SetColor({1.0f + (kThreatBodyColor_.x - 1.0f) * mix, 1.0f + (kThreatBodyColor_.y - 1.0f) * mix,
-                  1.0f + (kThreatBodyColor_.z - 1.0f) * mix, 1.0f});
-  body->SetRimLight(kThreatRimColor_, kThreatRimIntensity_ * amount, kThreatRimPower_);
+  const float mix = amount * config_.threatBodyMix;
+  const Vector4 &threatColor = config_.threatBodyColor;
+  body->SetColor({1.0f + (threatColor.x - 1.0f) * mix, 1.0f + (threatColor.y - 1.0f) * mix,
+                  1.0f + (threatColor.z - 1.0f) * mix, 1.0f});
+  body->SetRimLight(config_.threatRimColor, config_.threatRimIntensity * amount, config_.threatRimPower);
 }
 
 void Player::SetWingGesture(const DragonWingAnimator::Gesture &gesture) {
@@ -730,6 +731,13 @@ void Player::DrawWingConfigImGui() {
 void Player::DrawReticleConfigImGui() {
   if (reticleTunnel_) {
     reticleTunnel_->DrawImGui();
+  }
+}
+
+void Player::DrawConfigImGui() {
+  ::DrawConfigImGui(kPlayerConfigPath, config_);
+  if (lockOn_) {
+    lockOn_->DrawConfigImGui();
   }
 }
 
@@ -928,7 +936,7 @@ Vector2 Player::CalcTargetFramingOffset(const Vector2 &ndc) const {
   // 上下方向の移動量を非対称に計算（上が広く、下が狭い）
   const float moveY = moveRatioY >= 0.0f
                           ? moveRatioY * actionConfig_.playerMaxMoveY
-                          : moveRatioY * (actionConfig_.playerMaxMoveY * 0.5f); // 下方向には画面から消えないように制限
+                          : moveRatioY * (actionConfig_.playerMaxMoveY * config_.downMoveRatio); // 下方向には画面から消えないように制限
 
   // 可動域（playerMaxMoveX・Y、playerBaseOffsetY）は画面の上で見えるずれ。カメラの首振りで縮む分を足した構図の上の位置に立つ
   return camera_->ToFramingOffset(
@@ -949,7 +957,7 @@ void Player::ForceSnapToCamera() {
   // 自機を置く土台はカメラの構図（Update と同じ）
   const RailCamera::Framing &frame = camera_->GetFraming();
 
-  float distance = 10.0f;
+  const float distance = config_.framingDistance;
   const Vector2 targetLocal = CalcTargetFramingOffset(GetReticleNdc());
   const Vector3 targetPos = frame.position + frame.forward * distance +
                             frame.right * targetLocal.x + frame.up * targetLocal.y;

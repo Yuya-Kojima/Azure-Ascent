@@ -17,6 +17,7 @@ class Object3dRenderer;
 class Player;
 class RailCamera;
 class SpriteRenderer;
+struct ZakoBehaviorConfig;
 
 /// <summary>
 /// 敵を出すときに使う道具（シーンが持っている物を借りる）
@@ -30,6 +31,7 @@ struct SpawnContext {
       nullptr;                         // 名前つきの道筋
   InterceptCue *interceptCue = nullptr; // 迎撃の印
   const BossConfig *bossConfig = nullptr; // ボスの調整値
+  const ZakoBehaviorConfig *zakoBehaviorConfig = nullptr; // 雑魚の動きの調整値
   std::function<void(Enemy *, float)>
       countForScore; // 出た敵として数える（数える敵, 出たときのレールの進み具合）
 };

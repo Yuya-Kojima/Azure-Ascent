@@ -1,4 +1,5 @@
 #include "UiPlate.h"
+#include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include "Sprite/Sprite.h"
 
@@ -6,10 +7,31 @@ namespace {
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 const float kScreenWidth = 1280.0f; // 画面の幅（px）。板の右端
-const float kEdgeWidth = 1.0f;      // 縁の線の太さ（px）
-const float kPlateAlpha = 0.9f;     // 板の不透明度
-const float kEdgeAlpha = 0.6f;      // 縁の線の不透明度
+
+/// <summary>
+/// UI の後ろの板の調整値（resources/config/UiPlateConfig.json）
+/// </summary>
+struct UiPlateConfig {
+  float edgeWidth = 1.0f; // 縁の線の太さ（px）
+  float plateAlpha = 0.9f; // 板の不透明度
+  float edgeAlpha = 0.6f; // 縁の線の不透明度
+
+  template <class Visitor> void Visit(Visitor &&visit) {
+    visit("edgeWidth", edgeWidth);
+    visit("plateAlpha", plateAlpha);
+    visit("edgeAlpha", edgeAlpha);
+  }
+};
+
+// UI の後ろの板の調整値のファイル
+const char *const kConfigPath = "resources/config/UiPlateConfig.json";
+// UI の後ろの板の調整値
+UiPlateConfig config;
 } // namespace
+
+void UiPlate::LoadConfig() { LoadConfigFile(kConfigPath, config); }
+
+void UiPlate::DrawConfigImGui() { ::DrawConfigImGui(kConfigPath, config); }
 
 UiPlate::UiPlate() = default;
 
@@ -38,14 +60,14 @@ void UiPlate::Set(float left, float top, float bottom, float alpha) {
   };
   const float width = kScreenWidth - left;
   const float height = bottom - top;
-  const float edgeAlpha = kEdgeAlpha * alpha;
+  const float edgeAlpha = config.edgeAlpha * alpha;
   place(*plate_, {left, top}, {width, height}, UiColor::kPlate,
-        kPlateAlpha * alpha);
-  place(*edges_[0], {left, top}, {width, kEdgeWidth}, UiColor::kGold,
+        config.plateAlpha * alpha);
+  place(*edges_[0], {left, top}, {width, config.edgeWidth}, UiColor::kGold,
         edgeAlpha);
-  place(*edges_[1], {left, top}, {kEdgeWidth, height}, UiColor::kGold,
+  place(*edges_[1], {left, top}, {config.edgeWidth, height}, UiColor::kGold,
         edgeAlpha);
-  place(*edges_[2], {left, bottom - kEdgeWidth}, {width, kEdgeWidth},
+  place(*edges_[2], {left, bottom - config.edgeWidth}, {width, config.edgeWidth},
         UiColor::kGold, edgeAlpha);
 }
 

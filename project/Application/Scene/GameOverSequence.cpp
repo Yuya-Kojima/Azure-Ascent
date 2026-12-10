@@ -29,32 +29,17 @@ const char *const kBeatCountKey = "beatCount";
 const float kFrameSec = 1.0f / 60.0f;
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
-// 抜けたあとのぐらつきの 1秒あたりの回数と、揺れの位置（IrregularWave の offset、ラジアン）
-const float kWobbleRollFrequency = 0.7f;
-const float kWobbleYawFrequency = 0.5f;
-const float kWobbleRollOffset = 0.0f;
-const float kWobbleYawOffset = 1.0f;
 // UV は画像全体をそのまま使う
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 
 /// <summary>
-/// 「GAME OVER」のカードの時刻と置き場所（時刻は被弾からの秒）
-/// ドラゴンが雲海へ沈む頃に出て、黒い幕が下りたあとも黒の上に出たまま読ませる
-/// 縦の位置は、雲海へ沈むドラゴン（画面の高さの 0.45〜0.5）より上
+/// 「GAME OVER」のカードの画像（時刻・置き場所・線の色は GameOverSequence の調整値で入れる）
 /// </summary>
 CaptionCard::Settings MakeGameOverCardSettings() {
   CaptionCard::Settings settings;
   settings.upperPath = "resources/UI/GameOver/gameover_title.png";
   settings.lowerPath = "resources/UI/GameOver/gameover_result.png";
-  settings.cardInTime = 3.1f;
-  settings.cardOutTime = 5.9f;
-  settings.lineY = 240.0f;
-  settings.lineWidth = 590.0f;
-  settings.upperY = 186.0f;
-  settings.lowerY = 280.0f;
-  // 横線は下の言葉と同じ、くすんだ金色
-  settings.lineColor = {0.71f, 0.65f, 0.51f, 1.0f};
   return settings;
 }
 
@@ -89,10 +74,35 @@ void GameOverSequence::Initialize(SpriteRenderer *spriteRenderer) {
   curtain_->SetSize({static_cast<float>(WindowSystem::kClientWidth),
                      static_cast<float>(WindowSystem::kClientHeight)});
 
-  card_ = std::make_unique<CaptionCard>();
-  card_->Initialize(spriteRenderer, MakeGameOverCardSettings());
-
   LoadConfig();
+
+  // カードは調整値の時刻・置き場所・線の色で作る
+  CaptionCard::Settings settings = MakeGameOverCardSettings();
+  settings.cardInTime = cardInTime_;
+  settings.cardOutTime = cardOutTime_;
+  settings.lineY = cardLineY_;
+  settings.lineWidth = cardLineWidth_;
+  settings.upperY = cardUpperY_;
+  settings.lowerY = cardLowerY_;
+  settings.lineColor = cardLineColor_;
+  card_ = std::make_unique<CaptionCard>();
+  card_->Initialize(spriteRenderer, settings);
+}
+
+void GameOverSequence::ApplyCardConfig() {
+  if (!card_) {
+    return;
+  }
+  CaptionCard::Timing timing;
+  timing.cardInTime = cardInTime_;
+  timing.cardOutTime = cardOutTime_;
+  card_->SetTiming(timing);
+  CaptionCard::Layout layout;
+  layout.lineY = cardLineY_;
+  layout.lineWidth = cardLineWidth_;
+  layout.upperY = cardUpperY_;
+  layout.lowerY = cardLowerY_;
+  card_->SetLayout(layout);
 }
 
 void GameOverSequence::VisitConfigValues(
@@ -189,6 +199,10 @@ void GameOverSequence::VisitConfigValues(
   visit("windRiseSec", windRiseSec_);
   visit("wobbleRoll", wobbleRoll_);
   visit("wobbleYaw", wobbleYaw_);
+  visit("wobbleRollFrequency", wobbleRollFrequency_);
+  visit("wobbleYawFrequency", wobbleYawFrequency_);
+  visit("wobbleRollOffset", wobbleRollOffset_);
+  visit("wobbleYawOffset", wobbleYawOffset_);
 
   // カメラ
   visit("sideMoveStartTime", sideMoveStartTime_);
@@ -228,6 +242,17 @@ void GameOverSequence::VisitConfigValues(
   }
   visit("glow.woundRestRatio", woundRestRatio_);
   visit("glow.woundGlowScale", woundGlowScale_);
+
+  // 「GAME OVER」のカード
+  visit("card.inTime", cardInTime_);
+  visit("card.outTime", cardOutTime_);
+  visit("card.lineY", cardLineY_);
+  visit("card.lineWidth", cardLineWidth_);
+  visit("card.upperY", cardUpperY_);
+  visit("card.lowerY", cardLowerY_);
+  visit("card.lineColor.r", cardLineColor_.x);
+  visit("card.lineColor.g", cardLineColor_.y);
+  visit("card.lineColor.b", cardLineColor_.z);
 }
 
 void GameOverSequence::LoadConfig() {
@@ -244,6 +269,7 @@ void GameOverSequence::LoadConfig() {
   if (root.contains(kBeatCountKey) && root[kBeatCountKey].is_number_integer()) {
     beatCount_ = root[kBeatCountKey].get<int>();
   }
+  ApplyCardConfig();
 }
 
 void GameOverSequence::SaveConfig() {
@@ -274,10 +300,9 @@ void GameOverSequence::Start(const RailCamera &railCamera,
   railRight_ = Normalize(Cross(kWorldUp, railForward_));
 
   // レールカメラの位置・画角と、見ている点
-  const float kRailLookDistance = 10.0f;
   const ICamera::WorldAxes railAxes = railCamera.GetWorldAxes();
   railCameraPos_ = railAxes.position;
-  railLookPos_ = railCameraPos_ + Normalize(railAxes.forward) * kRailLookDistance;
+  railLookPos_ = railCameraPos_ + Normalize(railAxes.forward) * RailCamera::GetLookDistance();
   railCameraFov_ = railCamera.GetFov();
 
   // sinkTime_ に、雲海の面から sinkDepth_ だけ沈んでいるように、落ちる速さの上限を決める
@@ -537,9 +562,9 @@ void GameOverSequence::UpdateDragon() {
   // 抜けたあと：風にあおられて、左右とひねりに小さく不規則にぐらつく
   const float wind = WindAt(timer_);
   roll += wobbleRoll_ * wind *
-          IrregularWave(timer_, kWobbleRollFrequency, kWobbleRollOffset);
+          IrregularWave(timer_, wobbleRollFrequency_, wobbleRollOffset_);
   const float yaw = wobbleYaw_ * wind *
-                    IrregularWave(timer_, kWobbleYawFrequency, kWobbleYawOffset);
+                    IrregularWave(timer_, wobbleYawFrequency_, wobbleYawOffset_);
 
   dragonRot_ = {pitch, startRot_.y + yaw, startRot_.z + roll};
 }
@@ -903,6 +928,10 @@ void GameOverSequence::DrawImGui() {
   ImGui::DragFloat("Wind Rise Sec", &windRiseSec_, 0.01f, 0.0f, 3.0f);
   ImGui::SliderAngle("Wobble Roll", &wobbleRoll_, 0.0f, 30.0f);
   ImGui::SliderAngle("Wobble Yaw", &wobbleYaw_, 0.0f, 30.0f);
+  ImGui::DragFloat("Wobble Roll Frequency", &wobbleRollFrequency_, 0.01f, 0.0f, 5.0f);
+  ImGui::DragFloat("Wobble Yaw Frequency", &wobbleYawFrequency_, 0.01f, 0.0f, 5.0f);
+  ImGui::DragFloat("Wobble Roll Offset", &wobbleRollOffset_, 0.01f, 0.0f, 6.3f);
+  ImGui::DragFloat("Wobble Yaw Offset", &wobbleYawOffset_, 0.01f, 0.0f, 6.3f);
   ImGui::DragFloat("Hang Start", &hangStartTime_, 0.01f, 0.0f, 3.0f);
   ImGui::DragFloat("Hang Sec", &hangSec_, 0.01f, 0.0f, 3.0f);
   // 脚で掻く強さ・一掻きの長さ（時刻は被弾からの秒）
@@ -975,6 +1004,17 @@ void GameOverSequence::DrawImGui() {
   }
   ImGui::SliderFloat("Wound Rest Ratio", &woundRestRatio_, 0.0f, 1.0f);
   ImGui::SeparatorText("Game Over Card");
+  bool isCardChanged = false;
+  isCardChanged |= ImGui::DragFloat("Card In Time", &cardInTime_, 0.01f, 0.0f, 20.0f);
+  isCardChanged |= ImGui::DragFloat("Card Out Time", &cardOutTime_, 0.01f, 0.0f, 20.0f);
+  isCardChanged |= ImGui::DragFloat("Card Line Y", &cardLineY_, 1.0f, 0.0f, 720.0f);
+  isCardChanged |= ImGui::DragFloat("Card Line Width", &cardLineWidth_, 1.0f, 0.0f, 1280.0f);
+  isCardChanged |= ImGui::DragFloat("Card Upper Y", &cardUpperY_, 1.0f, 0.0f, 720.0f);
+  isCardChanged |= ImGui::DragFloat("Card Lower Y", &cardLowerY_, 1.0f, 0.0f, 720.0f);
+  ImGui::ColorEdit3("Card Line Color (applies on Initialize)", &cardLineColor_.x);
+  if (isCardChanged) {
+    ApplyCardConfig();
+  }
   card_->DrawImGui();
 #endif
 }

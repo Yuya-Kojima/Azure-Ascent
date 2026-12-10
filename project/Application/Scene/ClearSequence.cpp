@@ -42,11 +42,6 @@ const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 const float kCameraFarClip = 2000.0f;
 // 遠くのカメラの見る点を、カメラから置く距離
 const float kLookDistance = 10.0f;
-// 晴れの円が広がりきったときの半径（度）。太陽から見て空の反対側の地平線より外まで広げ、境目を空から追い出す
-const float kSpreadEndDeg = 150.0f;
-// 揺れに使う 3 つの sin の 1 秒あたりの角度（ラジアン）と、ずらし
-const Vector3 kShakeFrequency = {53.0f, 71.0f, 37.0f};
-const Vector3 kShakePhase = {0.0f, 1.3f, 0.7f};
 // 小爆発の数の上限（間隔の調整値が小さすぎても表が大きくなりすぎないように）
 const size_t kMaxExplosions = 200;
 // 小爆発の間隔の下限の下限（秒）
@@ -59,19 +54,10 @@ const size_t kBlastPointCount = 4;
 const float kTiltAxisEpsilon = 0.0001f;
 // 体の表面の点を下へ押す向き（爆発した所が下がるように崩す）
 const Vector3 kTiltPush = {0.0f, -1.0f, 0.0f};
-// 光の粒が飛ぶ向きの上下を縮める割合（上下の黒い帯の内側に収める）
-const float kMoteVerticalSquash = 0.5f;
-// 戻ってくる光の粒が、真ん中に着く直前に小さくなる割合
-const float kMoteArriveShrink = 0.5f;
 // 時定数の下限（秒。0 で割らないように）
 const float kMinTimeConstant = 0.01f;
 // 黄金角（ラジアン）。光の粒の向きを球の上に偏りなく並べるのに使う
 const float kGoldenAngle = 2.39996323f;
-// 柱の太さが脈打つ 1 秒あたりの角度（ラジアン）
-const float kPillarPulseFrequency = 20.0f;
-// 溜めの間に玉が脈打つ 1 秒あたりの角度（ラジアン）と大きさの割合
-const float kOrbPulseFrequency = 14.0f;
-const float kOrbPulseRatio = 0.08f;
 // UV は画像全体をそのまま使う
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
@@ -197,6 +183,7 @@ void ClearSequence::VisitConfigValues(
   visit("sunBoostFadeSec", sunBoostFadeSec_);
   visit("burstSec", burstSec_);
   visit("frameOutDeg", frameOutDeg_);
+  visit("spreadEndDeg", spreadEndDeg_);
   visit("finishSec", finishSec_);
   // カメラ
   visitVector("camera.nearOffset", nearCameraOffset_);
@@ -213,6 +200,12 @@ void ClearSequence::VisitConfigValues(
   visit("camera.farFov", farFov_);
   visit("camera.launchShake", launchShake_);
   visit("camera.launchShakeSec", launchShakeSec_);
+  visit("camera.shakeFrequency.x", shakeFrequency_.x);
+  visit("camera.shakeFrequency.y", shakeFrequency_.y);
+  visit("camera.shakeFrequency.z", shakeFrequency_.z);
+  visit("camera.shakePhase.x", shakePhase_.x);
+  visit("camera.shakePhase.y", shakePhase_.y);
+  visit("camera.shakePhase.z", shakePhase_.z);
   // ボス：小爆発
   visit("explosion.firstDelay", explosionFirstDelay_);
   visit("explosion.interval", explosionInterval_);
@@ -251,6 +244,8 @@ void ClearSequence::VisitConfigValues(
   visit("mote.returnSec", moteReturnSec_);
   visit("mote.scale", moteScale_);
   visit("mote.intensity", moteIntensity_);
+  visit("mote.verticalSquash", moteVerticalSquash_);
+  visit("mote.arriveShrink", moteArriveShrink_);
   // 光の玉と柱
   visitVector("light.color", glowColor_);
   visit("light.orbStartScale", orbStartScale_);
@@ -266,6 +261,9 @@ void ClearSequence::VisitConfigValues(
   visit("light.pillarHeight", pillarHeight_);
   visit("light.pillarIntensity", pillarIntensity_);
   visit("light.pillarPulse", pillarPulse_);
+  visit("light.pillarPulseFrequency", pillarPulseFrequency_);
+  visit("light.orbPulseFrequency", orbPulseFrequency_);
+  visit("light.orbPulseRatio", orbPulseRatio_);
   visit("light.tipOrbScale", tipOrbScale_);
   visit("light.tipOrbStartRatio", tipOrbStartRatio_);
   visit("light.tipShrinkScale", tipShrinkScale_);
@@ -284,6 +282,8 @@ void ClearSequence::VisitConfigValues(
   visit("card.outSec", cardOutSec_);
   visit("card.lineY", cardLineY_);
   visit("card.lineWidth", cardLineWidth_);
+  visit("card.upperGap", cardUpperGap_);
+  visit("card.lowerGap", cardLowerGap_);
 }
 
 void ClearSequence::LoadConfig() {
@@ -318,11 +318,10 @@ void ClearSequence::Start(const RailCamera &railCamera, const Vector3 &bossPos,
   blastPoints_ = blastPoints;
 
   // レールカメラの位置・画角と、見ている点
-  const float kRailLookDistance = 10.0f;
   const ICamera::WorldAxes railAxes = railCamera.GetWorldAxes();
   railShot_.position = railAxes.position;
   railShot_.look =
-      railShot_.position + Normalize(railAxes.forward) * kRailLookDistance;
+      railShot_.position + Normalize(railAxes.forward) * RailCamera::GetLookDistance();
   railShot_.fov = railCamera.GetFov();
 
   // 前：レールカメラからボスへの水平な向き（重なっているときはレールの前）
@@ -442,7 +441,7 @@ float ClearSequence::SpreadRadiusDegAt(float time) const {
                 EaseOutQuad(Progress(time, burstStart, burstSec_)));
   }
   // 抜ける：画面の外を、だんだん速く空の反対側まで
-  return Lerp(frameOutDeg_, kSpreadEndDeg,
+  return Lerp(frameOutDeg_, spreadEndDeg_,
               EaseInQuad(Progress(time, finishStart, finishSec_)));
 }
 
@@ -658,7 +657,7 @@ Vector3 ClearSequence::MoteDirection(size_t index) const {
   const float y = 1.0f - 2.0f * (float(index) + 0.5f) / count;
   const float ring = std::sqrt((std::max)(1.0f - y * y, 0.0f));
   const float angle = float(index) * kGoldenAngle;
-  const Vector3 local = {std::cos(angle) * ring, y * kMoteVerticalSquash,
+  const Vector3 local = {std::cos(angle) * ring, y * moteVerticalSquash_,
                          std::sin(angle) * ring};
   return Normalize(ToWorldDirection(local));
 }
@@ -775,7 +774,7 @@ ClearSequence::Shot ClearSequence::ShotAt(float time) const {
 
 Vector3 ClearSequence::ShakeAt(float time) const {
   Vector3 shake{};
-  const Vector3 wobble = Wobble(time, kShakeFrequency, kShakePhase);
+  const Vector3 wobble = Wobble(time, shakeFrequency_, shakePhase_);
   // 壊れていく間に強める
   if (time >= BreakStart() && time < BlastStart()) {
     shake += wobble * (breakShake_ * bossSize_ *
@@ -886,14 +885,12 @@ void ClearSequence::UpdateCard() {
   timing.cardOutTime = afterglowSec_ - timing.cardOutSec;
   card_->SetTiming(timing);
 
-  // 上下の文字は、ゲームオーバーのカードと同じ間隔で横線から離す（px）
-  const float kUpperGap = 54.0f;
-  const float kLowerGap = 40.0f;
+  // 上下の文字は、横線から調整値の間隔だけ離す（px）
   CaptionCard::Layout layout;
   layout.lineY = cardLineY_;
   layout.lineWidth = cardLineWidth_;
-  layout.upperY = cardLineY_ - kUpperGap;
-  layout.lowerY = cardLineY_ + kLowerGap;
+  layout.upperY = cardLineY_ - cardUpperGap_;
+  layout.lowerY = cardLineY_ + cardLowerGap_;
   card_->SetLayout(layout);
 
   card_->SetTime(timer_ - AfterglowStart());
@@ -916,7 +913,7 @@ void ClearSequence::UpdateLights() {
       const float radius =
           back >= 1.0f ? 0.0f
                        : moteScale_ * bossSize_ *
-                             (1.0f - kMoteArriveShrink * back);
+                             (1.0f - moteArriveShrink_ * back);
       Object3d &mote = *motes_[index];
       mote.SetScale({radius, radius, radius});
       mote.SetTranslation(bossPos_ + MoteDirection(index) *
@@ -935,7 +932,7 @@ void ClearSequence::UpdateLights() {
       const float squeeze = EaseInQuad(
           Progress(timer_, PillarStart() - squeezeSec_, squeezeSec_));
       const float pulse =
-          1.0f + kOrbPulseRatio * std::sin(timer_ * kOrbPulseFrequency);
+          1.0f + orbPulseRatio_ * std::sin(timer_ * orbPulseFrequency_);
       radius = Lerp(orbStartScale_, orbMaxScale_, grow) * pulse *
                Lerp(1.0f, squeezeScale_, squeeze);
     } else {
@@ -958,7 +955,7 @@ void ClearSequence::UpdateLights() {
     const float kMinLength = 0.01f;
     const float radius =
         pillarRadius_ * bossSize_ *
-        (1.0f + pillarPulse_ * std::sin(timer_ * kPillarPulseFrequency)) *
+        (1.0f + pillarPulse_ * std::sin(timer_ * pillarPulseFrequency_)) *
         (1.0f - converge);
     pillar_->SetScale(
         {radius, (std::max)(PillarLengthAt(timer_), kMinLength), radius});
@@ -1107,6 +1104,7 @@ void ClearSequence::DrawImGui() {
   ImGui::DragFloat("Sun Boost Fade Sec", &sunBoostFadeSec_, 0.01f, 0.0f, 3.0f);
   ImGui::DragFloat("Burst Sec", &burstSec_, 0.01f, 0.05f, 5.0f);
   ImGui::SliderFloat("Frame Out Deg", &frameOutDeg_, 0.0f, 150.0f);
+  ImGui::SliderFloat("Spread End Deg", &spreadEndDeg_, 0.0f, 180.0f);
   ImGui::DragFloat("Finish Sec", &finishSec_, 0.01f, 0.05f, 5.0f);
   ImGui::Text("radius %.1f deg  spread %.2f  edge %.2f  sun x%.2f",
               SpreadRadiusDegAt(timer_), SpreadAt(timer_), EdgeDarkAt(timer_),
@@ -1127,6 +1125,8 @@ void ClearSequence::DrawImGui() {
     ImGui::SliderFloat("Far Fov", &farFov_, 0.1f, 2.0f);
     ImGui::DragFloat("Launch Shake", &launchShake_, 0.001f, 0.0f, 0.5f);
     ImGui::DragFloat("Launch Shake Sec", &launchShakeSec_, 0.01f, 0.0f, 2.0f);
+    ImGui::DragFloat3("Shake Frequency", &shakeFrequency_.x, 0.5f, 0.0f, 200.0f);
+    ImGui::DragFloat3("Shake Phase", &shakePhase_.x, 0.01f, 0.0f, 6.3f);
     ImGui::TreePop();
   }
   if (ImGui::TreeNode("Boss")) {
@@ -1177,6 +1177,8 @@ void ClearSequence::DrawImGui() {
     ImGui::DragFloat("Mote Return Sec", &moteReturnSec_, 0.01f, 0.01f, 3.0f);
     ImGui::DragFloat("Mote Scale", &moteScale_, 0.001f, 0.0f, 0.5f);
     ImGui::DragFloat("Mote Intensity", &moteIntensity_, 0.05f, 0.0f, 20.0f);
+    ImGui::SliderFloat("Mote Vertical Squash", &moteVerticalSquash_, 0.0f, 1.0f);
+    ImGui::SliderFloat("Mote Arrive Shrink", &moteArriveShrink_, 0.0f, 1.0f);
     ImGui::DragFloat("Orb Start Scale", &orbStartScale_, 0.005f, 0.0f, 2.0f);
     ImGui::DragFloat("Orb Max Scale", &orbMaxScale_, 0.005f, 0.0f, 2.0f);
     ImGui::DragFloat("Orb Intensity", &orbIntensity_, 0.05f, 0.0f, 20.0f);
@@ -1191,6 +1193,9 @@ void ClearSequence::DrawImGui() {
     ImGui::DragFloat("Pillar Height", &pillarHeight_, 1.0f, 10.0f, 1800.0f);
     ImGui::DragFloat("Pillar Intensity", &pillarIntensity_, 0.05f, 0.0f, 20.0f);
     ImGui::SliderFloat("Pillar Pulse", &pillarPulse_, 0.0f, 0.5f);
+    ImGui::DragFloat("Pillar Pulse Frequency", &pillarPulseFrequency_, 0.1f, 0.0f, 100.0f);
+    ImGui::DragFloat("Orb Pulse Frequency", &orbPulseFrequency_, 0.1f, 0.0f, 100.0f);
+    ImGui::SliderFloat("Orb Pulse Ratio", &orbPulseRatio_, 0.0f, 0.5f);
     ImGui::DragFloat("Tip Orb Scale", &tipOrbScale_, 0.1f, 0.0f, 200.0f);
     ImGui::SliderFloat("Tip Orb Start Ratio", &tipOrbStartRatio_, 0.0f, 1.0f);
     ImGui::SliderFloat("Tip Shrink Scale", &tipShrinkScale_, 0.0f, 1.0f);
@@ -1212,6 +1217,8 @@ void ClearSequence::DrawImGui() {
     ImGui::DragFloat("Out Sec", &cardOutSec_, 0.01f, 0.01f, 2.0f);
     ImGui::DragFloat("Line Y", &cardLineY_, 1.0f, 0.0f, 720.0f);
     ImGui::DragFloat("Line Width", &cardLineWidth_, 1.0f, 0.0f, 1280.0f);
+    ImGui::DragFloat("Upper Gap", &cardUpperGap_, 1.0f, 0.0f, 300.0f);
+    ImGui::DragFloat("Lower Gap", &cardLowerGap_, 1.0f, 0.0f, 300.0f);
     ImGui::TreePop();
   }
 #endif // USE_IMGUI

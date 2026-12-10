@@ -237,6 +237,11 @@ private:
   void CreateParticleGroups();
 
   /// <summary>
+  /// 粒の出し方の調整値から、エミッターを作る（作り直すと今の値が入る）
+  /// </summary>
+  void CreateEmitters();
+
+  /// <summary>
   /// すべての粒の入れ物に残っている粒を消す
   /// </summary>
   void ClearParticleGroups();

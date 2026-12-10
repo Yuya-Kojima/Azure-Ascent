@@ -1,0 +1,160 @@
+{
+    "balloonPitch": 0.06,
+    "balloonRoll": 0.1,
+    "bodyCenter": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "bodyColor": [
+        0.12,
+        0.125,
+        0.14,
+        1.0
+    ],
+    "bodyHalf": [
+        16.0,
+        7.0,
+        20.0
+    ],
+    "crackShakeAngle": 0.02,
+    "crackShakeDistance": 0.8,
+    "crackShakeHz": 13.0,
+    "deadGravity": 9.8,
+    "deadSpeedMin": 50.0,
+    "deadThrustLossRate": 0.7,
+    "deadTiltSeconds": 0.5,
+    "deadTurnFollow": 0.03,
+    "deadTurnMinSpeed": 5.0,
+    "deadWobblePitch": 0.06,
+    "deadWobblePitchHz": 0.9,
+    "deadWobbleRoll": 0.12,
+    "deadWobbleRollHz": 0.6,
+    "deathMinClearance": 60.0,
+    "deathViewDistance": 90.0,
+    "deathViewMarginUV": 0.1,
+    "deckCenter": [
+        0.0,
+        9.0,
+        0.0
+    ],
+    "deckHalf": [
+        10.0,
+        2.0,
+        14.0
+    ],
+    "fallPitch": 0.35,
+    "fallRoll": 0.5,
+    "flameBack": 4.0,
+    "flameColor": [
+        1.0,
+        0.5,
+        0.15,
+        1.0
+    ],
+    "flameInterval": 3,
+    "flameScale": 1.5,
+    "maxEnduringSeconds": 5.0,
+    "maxOverrunT": 1.2,
+    "minEnduringSeconds": 1.5,
+    "part0.halfSize": [
+        5.0,
+        8.0,
+        5.0
+    ],
+    "part0.position": [
+        -11.0,
+        22.0,
+        12.0
+    ],
+    "part1.halfSize": [
+        5.0,
+        8.0,
+        5.0
+    ],
+    "part1.position": [
+        -11.0,
+        22.0,
+        -12.0
+    ],
+    "part2.halfSize": [
+        5.0,
+        8.0,
+        5.0
+    ],
+    "part2.position": [
+        11.0,
+        22.0,
+        12.0
+    ],
+    "part3.halfSize": [
+        5.0,
+        8.0,
+        5.0
+    ],
+    "part3.position": [
+        11.0,
+        22.0,
+        -12.0
+    ],
+    "part4.halfSize": [
+        2.0,
+        2.0,
+        2.0
+    ],
+    "part4.position": [
+        0.0,
+        -15.0,
+        13.0
+    ],
+    "part5.halfSize": [
+        2.0,
+        2.0,
+        2.0
+    ],
+    "part5.position": [
+        0.0,
+        -15.0,
+        -13.0
+    ],
+    "part6.halfSize": [
+        3.0,
+        3.0,
+        3.0
+    ],
+    "part6.position": [
+        -10.0,
+        -10.0,
+        -16.0
+    ],
+    "part7.halfSize": [
+        3.0,
+        3.0,
+        3.0
+    ],
+    "part7.position": [
+        10.0,
+        -10.0,
+        -16.0
+    ],
+    "partColor": [
+        1.0,
+        0.2,
+        0.2,
+        1.0
+    ],
+    "passOverDistance": 10.0,
+    "screenExitHalf": 32.0,
+    "thrustSpeed": 60.0,
+    "tiltFollow": 0.05,
+    "turretMountCenter": [
+        0.0,
+        -10.0,
+        0.0
+    ],
+    "turretMountHalf": [
+        4.0,
+        3.0,
+        12.0
+    ]
+}

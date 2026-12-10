@@ -5,6 +5,7 @@
 #include "Collision/SphereCollider.h"
 #include "Debug/Logger.h"
 #include "Effect/EffectManager.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/ActorManager.h"
 #include "Framework/PrefabManager.h"
 #include "Math/MathUtil.h"
@@ -17,21 +18,26 @@
 #include <numbers>
 
 namespace {
-// 弾 1 種類ぶんの見た目と強さ
-struct BulletLook {
-  Vector3 scale;        // 見た目の大きさ（ロックオン弾は結晶の大きさ）
-  Vector4 color;        // 色（自己発光）
-  float colliderRadius; // 当たりの半径
-  int hp;               // 壊れるまでの HP
-};
-
-// 弾の種類ごとの表。EnemyBulletType の並びと同じ
-const std::array<BulletLook, 3> kBulletLooks = {{
-    {{1.8f, 1.8f, 1.8f}, {4.0f, 1.8f, 0.2f, 1.0f}, 1.4f, 1},    // 通常ショットで壊せる弾（黄色）
-    {{2.6f, 2.6f, 3.8f}, {0.8f, 3.5f, 6.0f, 1.0f}, 2.2f, 1},    // ロックオンで壊せる結晶（シアンブルー）
-    {{3.5f, 3.5f, 3.5f}, {2.0f, 0.6f, 6.0f, 1.0f}, 2.8f, 9999}, // 壊せない弾（青紫）
-}};
+// 敵の弾の調整値のファイル
+const char *const kEnemyBulletConfigPath = "resources/config/EnemyBulletConfig.json";
 } // namespace
+
+EnemyBullet::Config EnemyBullet::config_;
+
+void EnemyBullet::LoadConfig() { LoadConfigFile(kEnemyBulletConfigPath, config_); }
+
+void EnemyBullet::DrawConfigImGui() { ::DrawConfigImGui(kEnemyBulletConfigPath, config_); }
+
+const EnemyBullet::Look &EnemyBullet::GetLook(EnemyBulletType type) {
+  switch (type) {
+  case EnemyBulletType::LockOnDestructible:
+    return config_.lockOn;
+  case EnemyBulletType::Indestructible:
+    return config_.indestructible;
+  default:
+    return config_.normal;
+  }
+}
 
 EnemyBullet::EnemyBullet() {}
 EnemyBullet::~EnemyBullet() {
@@ -61,13 +67,13 @@ void EnemyBullet::Initialize(Object3dRenderer *renderer,
   type_ = type;
   velocity_ = velocity;
   player_ = player;
-  lifeTimer_ = 1800; // 約30秒で消滅（安全装置としての寿命）
+  lifeTimer_ = config_.lifeFrames; // 安全装置としての寿命
 
   // 自己発光モード（周囲の光に影響されず美しく発光）
   object3d_->SetEnableLighting(false);
 
   // 種類ごとの見た目・当たりの半径・HP を表から引く
-  const BulletLook &look = kBulletLooks[static_cast<size_t>(type_)];
+  const Look &look = GetLook(type_);
   if (type_ == EnemyBulletType::LockOnDestructible) {
     // 親オブジェクト（姿勢・移動）：メッシュ描画は行わない
     object3d_->SetScale({1.0f, 1.0f, 1.0f});
@@ -156,7 +162,7 @@ void EnemyBullet::Update() {
                         playerPos.z - currentPos.z};
     float distSq = toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y +
                    toPlayer.z * toPlayer.z;
-    if (distSq > 300.0f * 300.0f) { // プレイヤーから距離300以上離れたら消滅
+    if (distSq > config_.despawnDistance * config_.despawnDistance) { // プレイヤーから離れすぎたら消滅
       isDead_ = true;
       return;
     }
@@ -196,27 +202,27 @@ void EnemyBullet::Update() {
           // プレイヤー方向へまっすぐ発射し、画面外への飛び出しを完全に防止
           Vector3 spreadDir = toPlayer;
 
-          float burstSpeed = 2.0f;
+          float burstSpeed = config_.missileBurstSpeed;
           velocity_ = {spreadDir.x * burstSpeed, spreadDir.y * burstSpeed,
                        spreadDir.z * burstSpeed};
 
           // 旋回開始の初期値を設定
-          homingStrength_ = 0.02f;
+          homingStrength_ = config_.missileStartHoming;
 
           // 発射時の衝撃波リングエフェクト（真っ白）を発生
           EffectManager::GetInstance()->PlayEffect(
               EffectType::MuzzleRing, object3d_->GetTranslation(),
-              {1.0f, 1.0f, 1.0f, 1.0f});
-        } else if (framesLeft < 15) {
-          // 発射直前の約0.25秒は完全に静止してタメを作る
+              config_.missileMuzzleColor);
+        } else if (framesLeft < config_.missileHoldFrames) {
+          // 発射直前は完全に静止してタメを作る
           velocity_ = {0.0f, 0.0f, 0.0f};
         } else {
           // 展開中は急ブレーキをかける
-          velocity_.x *= 0.85f;
-          velocity_.y *= 0.85f;
-          velocity_.z *= 0.85f;
-          // ほんの少しだけ重力で落としてホバリング感を出す
-          velocity_.y -= 0.01f;
+          velocity_.x *= config_.missileBrake;
+          velocity_.y *= config_.missileBrake;
+          velocity_.z *= config_.missileBrake;
+          // ほんの少しだけ重力で落とす
+          velocity_.y -= config_.missileFall;
         }
       } else {
         // 現在の進行方向と、プレイヤーへの方向の内積を計算
@@ -224,18 +230,18 @@ void EnemyBullet::Update() {
         float dot =
             vNorm.x * toPlayer.x + vNorm.y * toPlayer.y + vNorm.z * toPlayer.z;
 
-        // プレイヤーに十分近づいた（距離40未満）かつすれ違ったなら誘導終了
-        if (dist < 40.0f && dot < 0.0f) {
+        // プレイヤーに十分近づき、すれ違ったなら誘導終了
+        if (dist < config_.missileGiveUpDistance && dot < 0.0f) {
           homingStrength_ = -1.0f; // 負の数を入れて誘導終了フラグとする
         }
 
         // homingStrength_ が 0 以上なら誘導を続ける（-1ならそのまま直進）
         if (homingStrength_ >= 0.0f) {
-          homingStrength_ += 0.008f; // 画面外に逃げずしっかり自機へ向く
-          if (homingStrength_ > 0.12f)
-            homingStrength_ = 0.12f;
+          homingStrength_ += config_.missileHomingGain; // 画面外に逃げずしっかり自機へ向く
+          if (homingStrength_ > config_.missileMaxHoming)
+            homingStrength_ = config_.missileMaxHoming;
 
-          float missileSpeed = 1.2f;
+          float missileSpeed = config_.missileSpeed;
           Vector3 desiredVelocity = {toPlayer.x * missileSpeed,
                                      toPlayer.y * missileSpeed,
                                      toPlayer.z * missileSpeed};
@@ -280,7 +286,7 @@ void EnemyBullet::Update() {
 
   // 誘導弾の場合、子オブジェクトを親の進行軸（ローカルZ軸）周りに自転（Roll）させる
   if (type_ == EnemyBulletType::LockOnDestructible && crystalObject_) {
-    rollAngle_ += 0.2f;
+    rollAngle_ += config_.missileSpinSpeed;
     if (rollAngle_ > std::numbers::pi_v<float> * 2.0f) {
       rollAngle_ -= std::numbers::pi_v<float> * 2.0f;
     }
@@ -323,14 +329,7 @@ void EnemyBullet::Explode() {
     isDead_ = true;
     
     // タイプに応じた色で爆発エフェクトを発生させる
-    Vector4 color = {1.0f, 0.5f, 0.0f, 1.0f}; // 通常弾：オレンジ
-    if (type_ == EnemyBulletType::LockOnDestructible) {
-        color = {0.2f, 0.8f, 1.0f, 1.0f}; // 誘導弾：シアンブルー
-    } else if (type_ == EnemyBulletType::Indestructible) {
-        color = {0.0f, 0.0f, 1.0f, 1.0f}; // 破壊不可弾：青
-    }
-    
-    EffectManager::GetInstance()->PlayEnemyDeathSimpleEffect(object3d_->GetTranslation(), color);
+    EffectManager::GetInstance()->PlayEnemyDeathSimpleEffect(object3d_->GetTranslation(), GetLook(type_).explodeColor);
 }
 
 void EnemyBullet::Draw3D() {
@@ -350,12 +349,13 @@ void EnemyBullet::Draw3D() {
     size_t count = trailHistory_.size();
     for (size_t i = 0; i < count; ++i) {
       float t = static_cast<float>(i) / static_cast<float>(count - 1); // 0.0(弾頭直後) 〜 1.0(末尾)
-      // 太さ：弾頭幅（2.6m）から末尾（0.3m）へ補間
-      float width = Lerp(2.6f, 0.3f, t);
+      // 太さ：弾頭のすぐ後ろから末尾へ補間
+      float width = Lerp(config_.trailHeadWidth, config_.trailTailWidth, t);
       // アルファ：末尾に向かって線形フェードアウト
       float alpha = 1.0f - t;
-      // シアンブルーの光帯
-      Vector4 color = {0.6f * alpha, 2.8f * alpha, 5.5f * alpha, alpha};
+      // 末尾へ向かって薄くする
+      const Vector3 &trailColor = config_.trailColor;
+      Vector4 color = {trailColor.x * alpha, trailColor.y * alpha, trailColor.z * alpha, alpha};
 
       nodes.push_back({trailHistory_[i], width, color});
     }

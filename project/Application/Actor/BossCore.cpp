@@ -1,6 +1,7 @@
 #include "Actor/BossCore.h"
 #include "Actor/Boss.h"
 #include "Actor/BossBit.h"
+#include "Actor/BossConfig.h"
 
 void BossCore::Initialize() {
   Enemy::Initialize();
@@ -23,18 +24,19 @@ void BossCore::Update() {
     // 向きもボスに合わせる
     transform_.rotate = bossRot;
     
-    // スケールはボスの0.3倍程度
-    transform_.scale.x = bossScale.x * 0.3f;
-    transform_.scale.y = bossScale.y * 0.3f;
-    transform_.scale.z = bossScale.z * 0.3f;
+    // スケールはボスの大きさに決まった割合を掛ける
+    const BossConfig &config = boss_->GetConfig();
+    transform_.scale.x = bossScale.x * config.coreScaleRate;
+    transform_.scale.y = bossScale.y * config.coreScaleRate;
+    transform_.scale.z = bossScale.z * config.coreScaleRate;
     
     // 突進中、形態変化中、もしくはボスの死亡演出以降は強制的にロックオン不可＆暗くする
     if (boss_->IsDashing() || boss_->IsTransitioning() || boss_->IsDyingOrDefeated()) {
         lockable_ = false;
         if (boss_->IsDyingOrDefeated()) {
-            SetBaseColor({0.1f, 0.1f, 0.1f, 1.0f}); // より暗くして完全な機能停止を表現
+            SetBaseColor(config.coreDeadColor); // より暗くして完全な機能停止を表現
         } else {
-            SetBaseColor({0.3f, 0.3f, 0.3f, 1.0f});
+            SetBaseColor(config.coreDisabledColor);
         }
     } else {
         // 全ての装甲が破壊されたら全コアを一斉にロックオン可能にする

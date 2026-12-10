@@ -1,4 +1,5 @@
 #include "StageBriefing.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/MenuInput.h"
 #include "Input/Input.h"
 #include "Math/MathUtil.h"
@@ -19,53 +20,107 @@ const float kChoicePad = 15.0f;
 const float kRankPad = 30.0f;
 const float kRankImageSize = 120.0f; // ランクの文字の画像に描いた大きさ（px）
 
-//---- 配置（1280x720 の px）----
-const float kPlateLeft = 760.0f;
-const float kPlateTop = 40.0f;
-const float kPlateBottom = 680.0f;
-const float kContentLeft = 804.0f;   // 板の左端 + 中の余白 44
-const float kContentRight = 1236.0f; // 画面の右端 - 中の余白 44
-const float kPlateSlide = 40.0f;     // 板が現れるときに右からずれてくる量
-// 1. 空域名
-const float kTitleY = 88.0f;
-const float kTitleLineY = 116.0f;
-const float kLineHeight = 1.0f;
-const float kLineAlpha = 0.6f;
-// 2. 説明文（17px、行間 1.7）
-const float kDescTop = 146.0f;
-const float kDescStep = 17.0f * 1.7f;
-// 3. ベスト
-const float kBestLabelY = 230.0f;
-const float kBestRankSize = 64.0f;
-const float kBestRankCenterY = 278.0f;
-const float kBestValueLeft = 880.0f;  // スコアと撃墜率の左端
-const float kBestScoreY = 266.0f;
-const float kBestScoreSize = 30.0f;
-const float kBestRateY = 300.0f;
-const float kBestRateSize = 18.0f;
-const float kBestRateGap = 8.0f;      // 「撃墜率」と数の間
-// 4. 次のランク
-const float kNextLabelY = 350.0f;
-const float kNeedTop = 380.0f;
-const float kNeedStep = 34.0f;
-const float kNeedRankSize = 22.0f;
-const float kNeedGap = 8.0f;          // 文字どうしの間
-const float kNeedSize = 28.0f;        // あとどれだけかの数の大きさ（px）
-// 5. 選択肢
-const float kChoiceY = 636.0f;
-const float kChoiceGap = 56.0f;
-const float kUnderlineOffset = 24.0f;
-const float kUnderlineHeight = 2.0f;
-const float kUnfocusedAlpha = 0.6f;
+/// <summary>
+/// 出撃前の画面の調整値（resources/config/BriefingConfig.json）
+/// </summary>
+struct BriefingConfig {
+  //---- 配置（1280x720 の px）----
+  float plateLeft = 760.0f;
+  float plateTop = 40.0f;
+  float plateBottom = 680.0f;
+  float contentLeft = 804.0f; // 板の左端 + 中の余白 44
+  float contentRight = 1236.0f; // 画面の右端 - 中の余白 44
+  float plateSlide = 40.0f; // 板が現れるときに右からずれてくる量
+  // 1. 空域名
+  float titleY = 88.0f;
+  float titleLineY = 116.0f;
+  float lineHeight = 1.0f;
+  float lineAlpha = 0.6f;
+  // 2. 説明文（17px、行間 1.7）
+  float descTop = 146.0f;
+  float descFontSize = 17.0f; // 説明文の文字の大きさ（px）
+  float descLineSpacing = 1.7f; // 説明文の行間（文字の大きさに対する倍率）
+  // 3. ベスト
+  float bestLabelY = 230.0f;
+  float bestRankSize = 64.0f;
+  float bestRankCenterY = 278.0f;
+  float bestValueLeft = 880.0f; // スコアと撃墜率の左端
+  float bestScoreY = 266.0f;
+  float bestScoreSize = 30.0f;
+  float bestRateY = 300.0f;
+  float bestRateSize = 18.0f;
+  float bestRateGap = 8.0f; // 「撃墜率」と数の間
+  // 4. 次のランク
+  float nextLabelY = 350.0f;
+  float needTop = 380.0f;
+  float needStep = 34.0f;
+  float needRankSize = 22.0f;
+  float needGap = 8.0f; // 文字どうしの間
+  float needSize = 28.0f; // あとどれだけかの数の大きさ（px）
+  // 5. 選択肢
+  float choiceY = 636.0f;
+  float choiceGap = 56.0f;
+  float underlineOffset = 24.0f;
+  float underlineHeight = 2.0f;
+  float unfocusedAlpha = 0.6f;
 
-//---- 時間（秒）----
-const float kPlateSec = 0.3f;       // 板と空域名が現れきるまで
-const float kContentStart = 0.15f;  // 中身が現れ始める時刻
-const float kContentSec = 0.25f;    // 中身が現れきるまで
-const float kChoiceStart = 0.3f;    // 選択肢が現れ始める時刻
-const float kChoiceSec = 0.25f;     // 選択肢が現れきるまで（ここから選べる）
-const float kLeaveSec = 0.2f;       // 選んだあと消えきるまで
-const float kFocusMoveSec = 0.12f;
+  //---- 時間（秒）----
+  float plateSec = 0.3f; // 板と空域名が現れきるまで
+  float contentStart = 0.15f; // 中身が現れ始める時刻
+  float contentSec = 0.25f; // 中身が現れきるまで
+  float choiceStart = 0.3f; // 選択肢が現れ始める時刻
+  float choiceSec = 0.25f; // 選択肢が現れきるまで（ここから選べる）
+  float leaveSec = 0.2f; // 選んだあと消えきるまで
+  float focusMoveSec = 0.12f;
+
+  template <class Visitor> void Visit(Visitor &&visit) {
+    visit("plateLeft", plateLeft);
+    visit("plateTop", plateTop);
+    visit("plateBottom", plateBottom);
+    visit("contentLeft", contentLeft);
+    visit("contentRight", contentRight);
+    visit("plateSlide", plateSlide);
+    visit("titleY", titleY);
+    visit("titleLineY", titleLineY);
+    visit("lineHeight", lineHeight);
+    visit("lineAlpha", lineAlpha);
+    visit("descTop", descTop);
+    visit("descFontSize", descFontSize);
+    visit("descLineSpacing", descLineSpacing);
+    visit("bestLabelY", bestLabelY);
+    visit("bestRankSize", bestRankSize);
+    visit("bestRankCenterY", bestRankCenterY);
+    visit("bestValueLeft", bestValueLeft);
+    visit("bestScoreY", bestScoreY);
+    visit("bestScoreSize", bestScoreSize);
+    visit("bestRateY", bestRateY);
+    visit("bestRateSize", bestRateSize);
+    visit("bestRateGap", bestRateGap);
+    visit("nextLabelY", nextLabelY);
+    visit("needTop", needTop);
+    visit("needStep", needStep);
+    visit("needRankSize", needRankSize);
+    visit("needGap", needGap);
+    visit("needSize", needSize);
+    visit("choiceY", choiceY);
+    visit("choiceGap", choiceGap);
+    visit("underlineOffset", underlineOffset);
+    visit("underlineHeight", underlineHeight);
+    visit("unfocusedAlpha", unfocusedAlpha);
+    visit("plateSec", plateSec);
+    visit("contentStart", contentStart);
+    visit("contentSec", contentSec);
+    visit("choiceStart", choiceStart);
+    visit("choiceSec", choiceSec);
+    visit("leaveSec", leaveSec);
+    visit("focusMoveSec", focusMoveSec);
+  }
+};
+
+// 出撃前の画面の調整値のファイル
+const char *const kConfigPath = "resources/config/BriefingConfig.json";
+// 出撃前の画面の調整値
+BriefingConfig config;
 
 /// <summary>
 /// ランクの文字を、文字の左端 inkLeft・縦の中心 centerY に、大きさ size（px）で置く
@@ -80,6 +135,10 @@ void PlaceRank(Sprite &sprite, float inkLeft, float centerY, float size,
   sprite.Update(kUvTransform);
 }
 } // namespace
+
+void StageBriefing::LoadConfig() { LoadConfigFile(kConfigPath, config); }
+
+void StageBriefing::DrawConfigImGui() { ::DrawConfigImGui(kConfigPath, config); }
 
 StageBriefing::StageBriefing() = default;
 
@@ -167,7 +226,7 @@ void StageBriefing::Update(Input *input) {
   timer_ += kFrameSec;
   if (isLeaving_) {
     leaveTimer_ += kFrameSec;
-    if (leaveTimer_ >= kLeaveSec) {
+    if (leaveTimer_ >= config.leaveSec) {
       isActive_ = false;
     }
     UpdateSprites();
@@ -176,11 +235,11 @@ void StageBriefing::Update(Input *input) {
 
   // 下線を、選んでいる方へ動かす
   const float focusTarget = (focused_ == Choice::Sortie) ? 0.0f : 1.0f;
-  const float focusStep = kFrameSec / kFocusMoveSec;
+  const float focusStep = kFrameSec / config.focusMoveSec;
   focusPos_ += std::clamp(focusTarget - focusPos_, -focusStep, focusStep);
 
   if (input) {
-    const float readySec = kChoiceStart + kChoiceSec;
+    const float readySec = config.choiceStart + config.choiceSec;
     if (timer_ < readySec) {
       // 現れきる前に決定を押すと、現れきった所まで飛ばす（その押下では選ばない）
       if (MenuInput::IsDecideTriggered(input)) {
@@ -210,82 +269,82 @@ StageBriefing::Choice StageBriefing::ConsumeChoice() {
 
 void StageBriefing::UpdateSprites() {
   const float t = timer_;
-  const float leave = 1.0f - Progress(leaveTimer_, 0.0f, kLeaveSec);
-  const float plateIn = EaseOutCubic(Progress(t, 0.0f, kPlateSec));
-  const float slide = kPlateSlide * (1.0f - plateIn);
+  const float leave = 1.0f - Progress(leaveTimer_, 0.0f, config.leaveSec);
+  const float plateIn = EaseOutCubic(Progress(t, 0.0f, config.plateSec));
+  const float slide = config.plateSlide * (1.0f - plateIn);
   const float plateAlpha = plateIn * leave;
   const float contentAlpha =
-      EaseOutCubic(Progress(t, kContentStart, kContentSec)) * leave;
+      EaseOutCubic(Progress(t, config.contentStart, config.contentSec)) * leave;
   const float choiceAlpha =
-      EaseOutCubic(Progress(t, kChoiceStart, kChoiceSec)) * leave;
-  const float left = kContentLeft + slide;
+      EaseOutCubic(Progress(t, config.choiceStart, config.choiceSec)) * leave;
+  const float left = config.contentLeft + slide;
 
   //---- 1. 空域名 ----
-  plate_.Set(kPlateLeft + slide, kPlateTop, kPlateBottom, plateAlpha);
-  UiText::Place(*title_, left, kTitleY, kTitlePad, plateAlpha);
-  titleLine_->SetPosition({left, kTitleLineY});
-  titleLine_->SetSize({kContentRight - kContentLeft, kLineHeight});
+  plate_.Set(config.plateLeft + slide, config.plateTop, config.plateBottom, plateAlpha);
+  UiText::Place(*title_, left, config.titleY, kTitlePad, plateAlpha);
+  titleLine_->SetPosition({left, config.titleLineY});
+  titleLine_->SetSize({config.contentRight - config.contentLeft, config.lineHeight});
   titleLine_->SetColor({UiColor::kGold[0], UiColor::kGold[1],
-                        UiColor::kGold[2], kLineAlpha * plateAlpha});
+                        UiColor::kGold[2], config.lineAlpha * plateAlpha});
   titleLine_->Update(kUvTransform);
 
   //---- 2. 説明文 ----
   for (size_t i = 0; i < descLines_.size(); ++i) {
     UiText::Place(*descLines_[i], left,
-              kDescTop + kDescStep * static_cast<float>(i), kTextPad,
+              config.descTop + (config.descFontSize * config.descLineSpacing) * static_cast<float>(i), kTextPad,
               contentAlpha);
   }
 
   //---- 3. ベスト ----
-  UiText::Place(*bestLabel_, left, kBestLabelY, kTextPad, contentAlpha);
-  UiText::Place(*noRecord_, left, kBestScoreY, kTextPad, contentAlpha);
-  PlaceRank(*bestRank_, left, kBestRankCenterY, kBestRankSize, contentAlpha);
-  const float valueLeft = kBestValueLeft + slide;
+  UiText::Place(*bestLabel_, left, config.bestLabelY, kTextPad, contentAlpha);
+  UiText::Place(*noRecord_, left, config.bestScoreY, kTextPad, contentAlpha);
+  PlaceRank(*bestRank_, left, config.bestRankCenterY, config.bestRankSize, contentAlpha);
+  const float valueLeft = config.bestValueLeft + slide;
   const Vector4 contentColor = {1.0f, 1.0f, 1.0f, contentAlpha};
   bestScore_.Set(DigitText::FormatNumber(record_.bestScore),
-                 {valueLeft, kBestScoreY}, kBestScoreSize, 0.0f, contentColor);
-  UiText::Place(*bestKillRateLabel_, valueLeft, kBestRateY, kTextPad,
+                 {valueLeft, config.bestScoreY}, config.bestScoreSize, 0.0f, contentColor);
+  UiText::Place(*bestKillRateLabel_, valueLeft, config.bestRateY, kTextPad,
             contentAlpha);
   const int bestPercent =
       static_cast<int>(std::floor(record_.bestKillRate * 100.0f));
   bestKillRate_.Set(
       std::to_string(bestPercent) + "%",
-      {valueLeft + UiText::InkWidth(*bestKillRateLabel_, kTextPad) + kBestRateGap,
-       kBestRateY},
-      kBestRateSize, 0.0f, contentColor);
+      {valueLeft + UiText::InkWidth(*bestKillRateLabel_, kTextPad) + config.bestRateGap,
+       config.bestRateY},
+      config.bestRateSize, 0.0f, contentColor);
 
   //---- 4. 次のランク ----
-  UiText::Place(*nextLabel_, left, kNextLabelY, kTextPad, contentAlpha);
+  UiText::Place(*nextLabel_, left, config.nextLabelY, kTextPad, contentAlpha);
   for (size_t i = 0; i < needRows_.size(); ++i) {
     NeedRow &row = needRows_[i];
     if (!row.isShown) {
       continue;
     }
-    const float y = kNeedTop + kNeedStep * static_cast<float>(i);
-    PlaceRank(*row.rank, left, y, kNeedRankSize, contentAlpha);
-    float x = left + UiText::InkWidth(*row.rank, kRankPad) * kNeedRankSize /
+    const float y = config.needTop + config.needStep * static_cast<float>(i);
+    PlaceRank(*row.rank, left, y, config.needRankSize, contentAlpha);
+    float x = left + UiText::InkWidth(*row.rank, kRankPad) * config.needRankSize /
                          kRankImageSize +
-              kNeedGap;
+              config.needGap;
     UiText::Place(*row.until, x, y, kTextPad, contentAlpha);
-    x += UiText::InkWidth(*row.until, kTextPad) + kNeedGap * 2.0f;
+    x += UiText::InkWidth(*row.until, kTextPad) + config.needGap * 2.0f;
     Sprite &label = row.isScore ? *needScoreLabel_ : *needRateLabel_;
     UiText::Place(label, x, y, kTextPad, contentAlpha);
-    x += UiText::InkWidth(label, kTextPad) + kNeedGap;
-    row.digits.Set(row.text, {x, y}, kNeedSize, 0.0f, contentColor);
+    x += UiText::InkWidth(label, kTextPad) + config.needGap;
+    row.digits.Set(row.text, {x, y}, config.needSize, 0.0f, contentColor);
   }
 
   //---- 5. 選択肢 ----
   const float sortieWidth = UiText::InkWidth(*sortie_, kChoicePad);
   const float backWidth = UiText::InkWidth(*back_, kChoicePad);
-  const float backLeft = left + sortieWidth + kChoiceGap;
-  UiText::Place(*sortie_, left, kChoiceY, kChoicePad,
-            Lerp(kUnfocusedAlpha, 1.0f, 1.0f - focusPos_) * choiceAlpha);
-  UiText::Place(*back_, backLeft, kChoiceY, kChoicePad,
-            Lerp(kUnfocusedAlpha, 1.0f, focusPos_) * choiceAlpha);
+  const float backLeft = left + sortieWidth + config.choiceGap;
+  UiText::Place(*sortie_, left, config.choiceY, kChoicePad,
+            Lerp(config.unfocusedAlpha, 1.0f, 1.0f - focusPos_) * choiceAlpha);
+  UiText::Place(*back_, backLeft, config.choiceY, kChoicePad,
+            Lerp(config.unfocusedAlpha, 1.0f, focusPos_) * choiceAlpha);
   const float eased = EaseInOutCubic(focusPos_);
   underline_->SetPosition(
-      {Lerp(left, backLeft, eased), kChoiceY + kUnderlineOffset});
-  underline_->SetSize({Lerp(sortieWidth, backWidth, eased), kUnderlineHeight});
+      {Lerp(left, backLeft, eased), config.choiceY + config.underlineOffset});
+  underline_->SetSize({Lerp(sortieWidth, backWidth, eased), config.underlineHeight});
   underline_->SetColor({UiColor::kGold[0], UiColor::kGold[1],
                         UiColor::kGold[2], choiceAlpha});
   underline_->Update(kUvTransform);

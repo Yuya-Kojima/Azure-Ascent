@@ -7,8 +7,9 @@
 #include <cmath>
 #include <algorithm>
 
-BehaviorSpline::BehaviorSpline(const std::vector<Vector3>& waypoints, float duration, bool isWorldSpace, int fireInterval)
-    : waypoints_(waypoints), duration_(duration), isWorldSpace_(isWorldSpace), fireInterval_(fireInterval), fireTimer_(0) {
+BehaviorSpline::BehaviorSpline(const std::vector<Vector3>& waypoints, float duration, bool isWorldSpace, int fireInterval,
+                               const Config& config)
+    : config_(config), waypoints_(waypoints), duration_(duration), isWorldSpace_(isWorldSpace), fireInterval_(fireInterval), fireTimer_(0) {
 }
 
 void BehaviorSpline::Update(Enemy* enemy) {
@@ -99,7 +100,7 @@ void BehaviorSpline::Update(Enemy* enemy) {
                 float dist = std::sqrt(bulletDir.x*bulletDir.x + bulletDir.y*bulletDir.y + bulletDir.z*bulletDir.z);
                 if (dist > 0.001f) {
                     bulletDir.x /= dist; bulletDir.y /= dist; bulletDir.z /= dist;
-                    float bulletSpeed = 2.0f; // 弾速
+                    float bulletSpeed = config_.bulletSpeed;
                     Vector3 bulletVel = {bulletDir.x * bulletSpeed, bulletDir.y * bulletSpeed, bulletDir.z * bulletSpeed};
                     EnemyBullet::Spawn(mPos, bulletVel, player, EnemyBulletType::NormalDestructible);
                 }

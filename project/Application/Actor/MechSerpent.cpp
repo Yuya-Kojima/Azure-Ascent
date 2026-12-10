@@ -4,6 +4,7 @@
 #include "Audio/SoundManager.h"
 #include "Camera/RailCamera.h"
 #include "Effect/EffectManager.h"
+#include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include "Render/Object3d/Object3d.h"
 #include <algorithm>
@@ -11,23 +12,16 @@
 
 namespace {
 const std::string kBoxModelPath = "__builtin_box";                 // エンジン組み込みの一辺 1 の箱
-constexpr Vector4 kBodyColor = {0.03f, 0.03f, 0.035f, 1.0f};       // 体の節の色（黒に近い機械の色）
-constexpr Vector4 kCoreDimColor = {0.45f, 0.06f, 0.05f, 1.0f};     // 溜める前の核の脈のいちばん暗い色
-constexpr Vector4 kCoreIdleColor = {1.1f, 0.16f, 0.12f, 1.0f};     // 溜める前の核の脈のいちばん明るい色
-constexpr Vector4 kCoreGlowColor = {2.4f, 0.35f, 0.3f, 1.0f};      // 溜まり切った光る節の色（1 を超える明るさで光らせる赤）
-constexpr Vector4 kCoreBeatColor = {4.0f, 0.8f, 0.5f, 1.0f};       // 拍の瞬間の光る節の色
-constexpr Vector4 kCoreWhiteHotColor = {4.0f, 3.2f, 2.8f, 1.0f};   // 溜まり切る直前（鳴りっぱなしの間）の光る節の色
-constexpr Vector4 kCoreFlashColor = {4.0f, 4.0f, 4.0f, 1.0f};      // 溜め始めに光る節が光る白
-constexpr Vector4 kWarnColor = {2.5f, 0.6f, 0.25f, 1.0f};          // 前触れの灯りのいちばん明るい色
-constexpr Vector4 kSparkColor = {1.0f, 0.6f, 0.2f, 1.0f};          // 光る節を撃たれたときの火花の色
-constexpr Vector4 kElectricColor = {1.4f, 1.2f, 2.0f, 1.0f};       // 倒された体がまとう電気の火花の色（紫がかった白）
-constexpr Vector4 kExplosionColor = {1.0f, 0.55f, 0.2f, 1.0f};     // 節の爆発の色
 constexpr Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
-constexpr float kWarnPulseBase = 0.55f;                            // 前触れの灯りの明るさの真ん中（いちばん明るい色に対する割合）
-constexpr float kWarnPulseRange = 0.45f;                           // 前触れの灯りが明滅する幅（同じ割合）
-constexpr float kCoreSparkScale = 2.0f;                            // 光る節を撃たれたときの火花の大きさの倍率
-
+// 機械の大蛇の調整値のファイル
+const char *const kSerpentConfigPath = "resources/config/SerpentConfig.json";
 } // namespace
+
+MechSerpent::Config MechSerpent::config_;
+
+void MechSerpent::LoadConfig() { LoadConfigFile(kSerpentConfigPath, config_); }
+
+void MechSerpent::DrawConfigImGui() { ::DrawConfigImGui(kSerpentConfigPath, config_); }
 
 //=======================
 // 状態
@@ -141,7 +135,7 @@ public:
   using State::State;
 
   std::unique_ptr<State> Update() override {
-    if (GetSerpent().stateTimer_ >= kResultSeconds_) {
+    if (GetSerpent().stateTimer_ >= config_.resultSeconds) {
       return std::make_unique<LeaveState>(GetSerpent());
     }
     return nullptr;
@@ -239,9 +233,9 @@ void MechSerpent::Initialize(Object3dRenderer *renderer, const RailCamera *railC
     if (segment < 0 || segment >= kSegmentCount) {
       continue;
     }
-    const float half = segment == 0 ? kHeadHalf_ : kSegmentHalf_;
-    partSpecs_.push_back({segment, EnemyPart::Role::Core, {0.0f, half + kCoreHalf_ - kCoreSink_, 0.0f},
-                          {kCoreHalf_, kCoreHalf_, kCoreHalf_}, kCoreDimColor});
+    const float half = segment == 0 ? config_.headHalf : config_.segmentHalf;
+    partSpecs_.push_back({segment, EnemyPart::Role::Core, {0.0f, half + config_.coreHalf - config_.coreSink, 0.0f},
+                          {config_.coreHalf, config_.coreHalf, config_.coreHalf}, config_.coreDimColor});
   }
   parts_.assign(partSpecs_.size(), nullptr);
   cueIds_.assign(partSpecs_.size(), 0);
@@ -249,12 +243,12 @@ void MechSerpent::Initialize(Object3dRenderer *renderer, const RailCamera *railC
   aliveCores_ = 0;
 
   for (int i = 0; i < kSegmentCount; ++i) {
-    const float half = i == 0 ? kHeadHalf_ : kSegmentHalf_;
+    const float half = i == 0 ? config_.headHalf : config_.segmentHalf;
     auto obj = std::make_unique<Object3d>();
     obj->Initialize(renderer);
     obj->SetModel(kBoxModelPath);
     obj->SetScale({half * 2.0f, half * 2.0f, half * 2.0f});
-    obj->SetColor(kBodyColor);
+    obj->SetColor(config_.bodyColor);
     obj->SetSpecularScale(0.0f);
     segments_[i] = std::move(obj);
     segmentForwards_[i] = {0.0f, 0.0f, 1.0f};
@@ -267,9 +261,9 @@ void MechSerpent::Initialize(Object3dRenderer *renderer, const RailCamera *railC
     warnLamp_ = std::make_unique<Object3d>();
     warnLamp_->Initialize(renderer);
     warnLamp_->SetModel(kBoxModelPath);
-    warnLamp_->SetTranslation(spec_.warnPoint + outward * kWarnLampOut_);
+    warnLamp_->SetTranslation(spec_.warnPoint + outward * config_.warnLampOut);
     warnLamp_->SetRotation({0.0f, spec_.warnYaw, 0.0f});
-    warnLamp_->SetScale({kWarnLampHalfX_ * 2.0f, kWarnLampHalfY_ * 2.0f, kWarnLampHalfZ_ * 2.0f});
+    warnLamp_->SetScale({config_.warnLampHalfX * 2.0f, config_.warnLampHalfY * 2.0f, config_.warnLampHalfZ * 2.0f});
     warnLamp_->SetSpecularScale(0.0f);
   }
 
@@ -295,7 +289,7 @@ void MechSerpent::SetPart(int index, EnemyPart *part) {
   }
   parts_[index] = part;
   if (part) {
-    part->SetBaseColor(kCoreDimColor);
+    part->SetBaseColor(config_.coreDimColor);
   }
 }
 
@@ -406,13 +400,13 @@ void MechSerpent::StartCharge() {
   events_.push_back(Event::ChargeStarted);
   SoundManager::GetInstance()->PlaySE("boss_charge");
   // 溜め始め: 光る節が白く光り、火花が散る
-  chargeFlashTimer_ = kChargeFlashSeconds_;
+  chargeFlashTimer_ = config_.chargeFlashSeconds;
   for (size_t i = 0; i < parts_.size(); ++i) {
     if (!parts_[i]) {
       continue;
     }
     EffectManager::GetInstance()->PlayEffect(EffectType::HitSpark, CorePosition(static_cast<int>(i)),
-                                             kElectricColor, kChargeSparkScale_);
+                                             config_.electricColor, config_.chargeSparkScale);
     if (cue_) {
       cueIds_[i] = cue_->AddMark();
     }
@@ -432,7 +426,7 @@ void MechSerpent::FireZap() {
   if (spec_.wallZap) {
     // 予告: 頭から壁を伝って真下へ走る
     if (cue_) {
-      cue_->PlayZap(head, head - kWorldUp * kWallZapLength_);
+      cue_->PlayZap(head, head - kWorldUp * config_.wallZapLength);
     }
   } else if (aliveCores_ > 0 && player_) {
     // 残った光る節の数だけ自機へ電撃が走る。ダメージは決まりの上限まで
@@ -444,7 +438,7 @@ void MechSerpent::FireZap() {
         }
       }
     }
-    int damage = aliveCores_ * kDamagePerLine_;
+    int damage = aliveCores_ * config_.damagePerLine;
     if (spec_.zapMax > 0) {
       damage = (std::min)(damage, spec_.zapMax);
     }
@@ -455,7 +449,7 @@ void MechSerpent::FireZap() {
 }
 
 void MechSerpent::StartFlinch() {
-  flinchTimer_ = kFlinchSeconds_;
+  flinchTimer_ = config_.flinchSeconds;
   SoundManager::GetInstance()->PlaySE("boss_counter");
 }
 
@@ -467,9 +461,9 @@ void MechSerpent::BeginLeave() {
 
 bool MechSerpent::UpdateLeave() {
   // 道筋の残りを速く進み、尾まで道筋の終わりの先（壁の中）に入ったら終わる
-  headSeconds_ += kFrameTime_ * kLeaveRate_;
+  headSeconds_ += kFrameTime_ * config_.leaveRate;
   PlaceSegments();
-  const float tailLength = HeadLength(headSeconds_) - static_cast<float>(kSegmentCount - 1) * kSegmentSpacing_;
+  const float tailLength = HeadLength(headSeconds_) - static_cast<float>(kSegmentCount - 1) * config_.segmentSpacing;
   if (arcLength_.empty() || tailLength >= arcLength_.back()) {
     VanishParts();
     return true;
@@ -490,19 +484,19 @@ bool MechSerpent::UpdateDying() {
   // 残った節のどれかに電気の火花を出す
   sparkTimer_ -= kFrameTime_;
   if (sparkTimer_ <= 0.0f && alive > 0) {
-    sparkTimer_ = kDyingSparkInterval_;
+    sparkTimer_ = config_.dyingSparkInterval;
     const unsigned int seed = static_cast<unsigned int>(stateTimer_ / kFrameTime_);
     const int segment = static_cast<int>((HashSigned(seed, 99) * 0.5f + 0.5f) * static_cast<float>(alive)) % alive;
-    effects->PlayEffect(EffectType::HitSpark, segmentPositions_[segment], kElectricColor, kDyingSparkScale_);
+    effects->PlayEffect(EffectType::HitSpark, segmentPositions_[segment], config_.electricColor, config_.dyingSparkScale);
   }
 
   // 尾から頭へ、決まった間で 1 節ずつ爆発する
   while (explodedCount_ < kSegmentCount &&
-         stateTimer_ >= kDyingLead_ + kDyingStep_ * static_cast<float>(explodedCount_)) {
+         stateTimer_ >= config_.dyingLead + config_.dyingStep * static_cast<float>(explodedCount_)) {
     const int segment = kSegmentCount - 1 - explodedCount_;
     const bool isHead = segment == 0;
-    effects->PlayEffect(EffectType::EnemyDeath, segmentPositions_[segment], kExplosionColor,
-                        isHead ? kHeadExplosionScale_ : kExplosionScale_);
+    effects->PlayEffect(EffectType::EnemyDeath, segmentPositions_[segment], config_.explosionColor,
+                        isHead ? config_.headExplosionScale : config_.explosionScale);
     if (isHead) {
       effects->PlayShockwave(segmentPositions_[segment]);
       SoundManager::GetInstance()->PlaySE("boss_explosion");
@@ -513,7 +507,7 @@ bool MechSerpent::UpdateDying() {
     explodedCount_++;
   }
 
-  const float endSeconds = kDyingLead_ + kDyingStep_ * static_cast<float>(kSegmentCount - 1) + kDyingTail_;
+  const float endSeconds = config_.dyingLead + config_.dyingStep * static_cast<float>(kSegmentCount - 1) + config_.dyingTail;
   if (explodedCount_ >= kSegmentCount && stateTimer_ >= endSeconds) {
     events_.push_back(Event::Ended);
     return true;
@@ -526,15 +520,15 @@ void MechSerpent::UpdateWarn() {
     return;
   }
   warnClock_ += kFrameTime_;
-  const float brightness = kWarnPulseBase + kWarnPulseRange * std::sin(warnClock_ * kWarnPulseSpeed_);
-  warnLamp_->SetColor({kWarnColor.x * brightness, kWarnColor.y * brightness,
-                       kWarnColor.z * brightness, 1.0f});
+  const float brightness = config_.warnPulseBase + config_.warnPulseRange * std::sin(warnClock_ * config_.warnPulseSpeed);
+  warnLamp_->SetColor({config_.warnColor.x * brightness, config_.warnColor.y * brightness,
+                       config_.warnColor.z * brightness, 1.0f});
 
   // 出るまでの間、決まった間隔で壁が揺れたと知らせる
   if (headSeconds_ < spec_.warnSeconds && state_->RumblesWall()) {
     warnShakeTimer_ -= kFrameTime_;
     if (warnShakeTimer_ <= 0.0f) {
-      warnShakeTimer_ = kWarnShakeInterval_;
+      warnShakeTimer_ = config_.warnShakeInterval;
       events_.push_back(Event::WallRumbled);
     }
   }
@@ -552,7 +546,7 @@ void MechSerpent::PlaceSegments() {
   // 節 i は、頭から道筋の上を i × 間隔 だけ戻った所。道筋の終わりの先は、終わりの向きのまま伸ばす
   const float headLength = HeadLength(headSeconds_);
   for (int i = 0; i < kSegmentCount; ++i) {
-    const float length = headLength - static_cast<float>(i) * kSegmentSpacing_;
+    const float length = headLength - static_cast<float>(i) * config_.segmentSpacing;
     if (length > endLength) {
       segmentPositions_[i] = end + endDir * (length - endLength);
     } else {
@@ -578,7 +572,7 @@ void MechSerpent::PlaceSegments() {
 
 void MechSerpent::BuildSegments() {
   const Vector3 eye = railCamera_ ? railCamera_->GetRailPosition() : Vector3{0.0f, 0.0f, 0.0f};
-  const float flinch = flinchTimer_ / kFlinchSeconds_;
+  const float flinch = flinchTimer_ / config_.flinchSeconds;
   const unsigned int shakeSeed = static_cast<unsigned int>(stateTimer_ / kFrameTime_);
   for (int i = 0; i < kSegmentCount; ++i) {
     const Vector3 &forward = segmentForwards_[i];
@@ -593,14 +587,14 @@ void MechSerpent::BuildSegments() {
     const Vector3 right = Cross(up, forward);
 
     // 溜めを止められた間は、頭から尾へ伝わる波で外の向きに揺れる
-    const float wave = std::sin(flinchClock_ * kFlinchFrequency_ - static_cast<float>(i) * kFlinchWave_);
-    Vector3 position = segmentPositions_[i] + up * (kFlinchAmplitude_ * wave * flinch);
+    const float wave = std::sin(flinchClock_ * config_.flinchFrequency - static_cast<float>(i) * config_.flinchWave);
+    Vector3 position = segmentPositions_[i] + up * (config_.flinchAmplitude * wave * flinch);
 
     // 倒された間は、毎フレームばらばらの向きにがたがた揺れる
     if (state_->ShakesSegments()) {
       position = position + Vector3{HashSigned(shakeSeed, i * 3), HashSigned(shakeSeed, i * 3 + 1),
                                     HashSigned(shakeSeed, i * 3 + 2)} *
-                                kDyingShake_;
+                                config_.dyingShake;
     }
 
     // 行は 右・外・前・位置（行ベクトルを掛ける向き）
@@ -624,10 +618,10 @@ void MechSerpent::BuildSegments() {
 void MechSerpent::UpdateIdleGlow() {
   // 溜める前は、核がゆっくり脈打つ
   idleClock_ += kFrameTime_;
-  const float pulse = 0.5f + 0.5f * std::sin(idleClock_ * kIdlePulseSpeed_);
+  const float pulse = 0.5f + 0.5f * std::sin(idleClock_ * config_.idlePulseSpeed);
   for (EnemyPart *part : parts_) {
     if (part) {
-      part->SetBaseColor(Lerp(kCoreDimColor, kCoreIdleColor, pulse));
+      part->SetBaseColor(Lerp(config_.coreDimColor, config_.coreIdleColor, pulse));
     }
   }
 }
@@ -639,19 +633,19 @@ void MechSerpent::UpdateChargeGlow() {
   const float beat = cue_ ? cue_->GetBeat() : 0.0f;
   const bool isSteady = cue_ && cue_->IsSteady();
   chargeFlashTimer_ = (std::max)(chargeFlashTimer_ - kFrameTime_, 0.0f);
-  const float flash = chargeFlashTimer_ / kChargeFlashSeconds_;
+  const float flash = chargeFlashTimer_ / config_.chargeFlashSeconds;
   const int count = static_cast<int>(parts_.size());
   for (int i = 0; i < count; ++i) {
     if (!parts_[i]) {
       continue;
     }
-    const float start = count > 1 ? kGlowLead_ * static_cast<float>(i) / static_cast<float>(count - 1) : 0.0f;
-    const float glow = std::clamp((charge - start) / kGlowRamp_, 0.0f, 1.0f);
-    Vector4 color = isSteady ? kCoreWhiteHotColor
-                             : Lerp(Lerp(kCoreIdleColor, kCoreGlowColor, glow), kCoreBeatColor, beat);
-    color = Lerp(color, kCoreFlashColor, flash);
+    const float start = count > 1 ? config_.glowLead * static_cast<float>(i) / static_cast<float>(count - 1) : 0.0f;
+    const float glow = std::clamp((charge - start) / config_.glowRamp, 0.0f, 1.0f);
+    Vector4 color = isSteady ? config_.coreWhiteHotColor
+                             : Lerp(Lerp(config_.coreIdleColor, config_.coreGlowColor, glow), config_.coreBeatColor, beat);
+    color = Lerp(color, config_.coreFlashColor, flash);
     parts_[i]->SetBaseColor(color);
-    const float pulse = 1.0f + kCoreBeatScale_ * (isSteady ? 1.0f : beat);
+    const float pulse = 1.0f + config_.coreBeatScale * (isSteady ? 1.0f : beat);
     parts_[i]->SetPulseScale(pulse);
     if (cue_ && cueIds_[i] != 0) {
       cue_->UpdateMark(cueIds_[i], CorePosition(i), partSpecs_[i].halfSize.x * pulse, spec_.chargeSeconds - stateTimer_);
@@ -696,7 +690,7 @@ void MechSerpent::Draw() {
     segments_[i]->Draw();
   }
   // 前触れの灯りは、出るまでの間と出てから少しのあいだ点く
-  if (warnLamp_ && headSeconds_ < spec_.warnSeconds + kWarnLinger_) {
+  if (warnLamp_ && headSeconds_ < spec_.warnSeconds + config_.warnLinger) {
     warnLamp_->Draw();
   }
 }
@@ -738,7 +732,7 @@ void MechSerpent::OnPartDestroyed(int index) {
   }
   EffectManager::GetInstance()->PlayEffect(EffectType::HitSpark,
                                            CorePosition(index),
-                                           kSparkColor, kCoreSparkScale);
+                                           config_.sparkColor, config_.coreSparkScale);
 
   // 光る節を全部撃たれたら、今の状態に知らせ、次の状態が返ってきたら入れ替える
   if (aliveCores_ <= 0) {

@@ -15,6 +15,40 @@ public:
   // レールの線からカメラまでの高さ（m）
   static constexpr float kRailHeight_ = 2.5f;
 
+  /// <summary>
+  /// レールカメラの構図の調整値（resources/config/RailCameraConfig.json）
+  /// </summary>
+  struct Config {
+    float lookDistance = 10.0f; // 注視点までの距離（m）
+    float lookDown = 1.31f; // 構図の注視点を下げる量（m）。照準が真ん中のときは自機の高さへの首振りと合わせて 10m 先で約 2m 下（約 11°）を見る
+    float followWeightX = 0.40f; // 構図の上の自機の左右のずれ 1m あたりに注視点を左右へ引く量（m）
+    float followWeightY = 0.25f; // 構図の上の自機の上下のずれ 1m あたりに注視点を上下へ引く量（m）
+    float bankScale = -0.02f; // 自機の左右のずれ × bankStrength_ を、上の向きを右へ倒す量に直す値
+    float bankFollow = 0.03f; // バンクが目標へ近づく割合（1 フレーム）
+
+    template <class Visitor> void Visit(Visitor &&visit) {
+      visit("lookDistance", lookDistance);
+      visit("lookDown", lookDown);
+      visit("followWeightX", followWeightX);
+      visit("followWeightY", followWeightY);
+      visit("bankScale", bankScale);
+      visit("bankFollow", bankFollow);
+    }
+  };
+
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
+  // カメラから構図の注視点までの距離（m）
+  static float GetLookDistance() { return config_.lookDistance; }
+
   RailCamera();
   ~RailCamera() override = default;
 
@@ -129,11 +163,11 @@ public:
   const Framing& GetFraming() const { return framing_; }
 
   /// <summary>
-  /// 画面の上で、構図の前 kLookDistance_ の所から右へ x・上へ y（m）ずれて見えるように自機が立つ、構図の上の位置
+  /// 画面の上で、構図の前 config_.lookDistance の所から右へ x・上へ y（m）ずれて見えるように自機が立つ、構図の上の位置
   /// カメラは自機のずれの kFollowWeight の割合だけ首を振ってついていき、その分だけ画面の上のずれが縮むので、縮む分を足して返す
   /// </summary>
   Vector2 ToFramingOffset(const Vector2& viewOffset) const {
-    return {viewOffset.x / (1.0f - kFollowWeightX_), viewOffset.y / (1.0f - kFollowWeightY_)};
+    return {viewOffset.x / (1.0f - config_.followWeightX), viewOffset.y / (1.0f - config_.followWeightY)};
   }
 
 private:
@@ -213,12 +247,8 @@ private:
   float shakeTimer_ = 0.0f;
 
   // 構図と、自機についていく首振り・バンク用
-  static constexpr float kLookDistance_ = 10.0f;  // 注視点までの距離（m）
-  static constexpr float kLookDown_ = 1.31f;      // 構図の注視点を下げる量（m）。照準が真ん中のときは自機の高さへの首振りと合わせて 10m 先で約 2m 下（約 11°）を見る
-  static constexpr float kFollowWeightX_ = 0.40f; // 構図の上の自機の左右のずれ 1m あたりに注視点を左右へ引く量（m）
-  static constexpr float kFollowWeightY_ = 0.25f; // 構図の上の自機の上下のずれ 1m あたりに注視点を上下へ引く量（m）
-  static constexpr float kBankScale_ = -0.02f;    // 自機の左右のずれ × bankStrength_ を、上の向きを右へ倒す量に直す値
-  static constexpr float kBankFollow_ = 0.03f;    // バンクが目標へ近づく割合（1 フレーム）
+  static Config config_; // 調整値
+
   float bankStrength_ = 1.5f;      // バンクの強さ
   float currentBankAmount_ = 0.0f; // スムージング用の現在値
   Framing framing_;

@@ -1,4 +1,5 @@
 #include "EffectManager.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Camera/ICamera.h"
@@ -42,26 +43,71 @@ struct EmitterSpec {
   float scaleVelocity;  // 1 秒あたりの大きさの変化
   Vector4 color;        // 色
   bool isConverge;      // 発生位置から中心へ向かって飛ぶか
+
+  template <class Visitor> void Visit(Visitor &&visit) {
+    visit("halfSize", halfSize);
+    visit("count", count);
+    visit("baseVelocity", baseVelocity);
+    visit("velocityRandom", velocityRandom);
+    visit("lifeMin", lifeMin);
+    visit("lifeMax", lifeMax);
+    visit("baseScale", baseScale);
+    visit("scaleRandom", scaleRandom);
+    visit("scaleVelocity", scaleVelocity);
+    visit("color", color);
+    visit("isConverge", isConverge);
+  }
 };
 
-// ボス：通常弾の予兆。広い範囲から中心へ吸い込まれ、着く頃に縮んで消える赤・オレンジの光
-const EmitterSpec kBossTelegraphSpec = {40.0f, 1, 0.0f, 0.0f, 0.5f, 0.5f,
-                                        3.0f, 2.0f, -3.0f, {5.0f, 1.0f, 0.2f, 1.0f}, true};
-// ボス：攻撃時。一瞬で膨らむ白・黄色のフラッシュ
-const EmitterSpec kBossBurstSpec = {0.0f, 1, 0.0f, 0.0f, 0.3f, 0.3f,
-                                    10.0f, 0.0f, 400.0f, {4.0f, 3.0f, 1.0f, 0.8f}, false};
-// 雑魚敵：死亡時のコア
-const EmitterSpec kDeathCoreSpec = {0.0f, 1, 0.0f, 0.0f, 0.5f, 0.5f,
-                                    20.0f, 0.0f, -20.0f, {1.0f, 0.8f, 0.8f, 1.0f}, false};
-// 雑魚敵：死亡時に散る火花
-const EmitterSpec kDeathFlareSpec = {0.5f, 40, -30.0f, 30.0f, 0.4f, 0.6f,
-                                     0.8f, 0.0f, -1.0f, {2.0f, 0.6f, 0.1f, 1.0f}, false};
-// 雑魚敵：死亡時のリング衝撃波
-const EmitterSpec kDeathRingSpec = {0.0f, 1, 0.0f, 0.0f, 0.7f, 0.7f,
-                                    0.1f, 0.0f, 80.0f, {2.0f, 0.2f, 0.1f, 1.0f}, false};
-// ホーミング弾の着弾のグリント
-const EmitterSpec kHitGlintSpec = {0.0f, 1, 0.0f, 0.0f, 0.2f, 0.2f,
-                                   32.0f, 0.0f, -10.0f, {1.0f, 1.0f, 1.0f, 1.0f}, false};
+/// <summary>
+/// 粒の出し方の調整値（resources/config/ParticleConfig.json）
+/// </summary>
+struct ParticleConfig {
+  // ボス：通常弾の予兆。広い範囲から中心へ吸い込まれ、着く頃に縮んで消える赤・オレンジの光
+  EmitterSpec bossTelegraph = {40.0f, 1, 0.0f, 0.0f, 0.5f, 0.5f, 3.0f, 2.0f, -3.0f, {5.0f, 1.0f, 0.2f, 1.0f}, true};
+  // ボス：攻撃時。一瞬で膨らむ白・黄色のフラッシュ
+  EmitterSpec bossBurst = {0.0f, 1, 0.0f, 0.0f, 0.3f, 0.3f, 10.0f, 0.0f, 400.0f, {4.0f, 3.0f, 1.0f, 0.8f}, false};
+  // 雑魚敵：死亡時のコア（大きさ・寿命は着弾・撃破の演出の値で上書きする）
+  EmitterSpec deathCore = {0.0f, 1, 0.0f, 0.0f, 0.5f, 0.5f, 20.0f, 0.0f, -20.0f, {1.0f, 0.8f, 0.8f, 1.0f}, false};
+  // 雑魚敵：死亡時に散る火花（大きさ・数・寿命・速さは着弾・撃破の演出の値で上書きする）
+  EmitterSpec deathFlare = {0.5f, 40, -30.0f, 30.0f, 0.4f, 0.6f, 0.8f, 0.0f, -1.0f, {2.0f, 0.6f, 0.1f, 1.0f}, false};
+  // 雑魚敵：死亡時のリング衝撃波（大きさ・寿命は着弾・撃破の演出の値で上書きする）
+  EmitterSpec deathRing = {0.0f, 1, 0.0f, 0.0f, 0.7f, 0.7f, 0.1f, 0.0f, 80.0f, {2.0f, 0.2f, 0.1f, 1.0f}, false};
+  // ホーミング弾の着弾のグリント（大きさ・寿命は着弾・撃破の演出の値で上書きする）
+  EmitterSpec hitGlint = {0.0f, 1, 0.0f, 0.0f, 0.2f, 0.2f, 32.0f, 0.0f, -10.0f, {1.0f, 1.0f, 1.0f, 1.0f}, false};
+
+  float telegraphEmitUntil = 0.6f; // 予兆の粒を出すのをやめる溜めの割合（そこから先は吸い込まれるだけ）
+  int telegraphBaseCount = 3;      // 予兆の粒を 1 フレームに出す、溜め始めの数
+  int telegraphAddCount = 15;      // 出すのをやめる直前までに、1 フレームに出す数へ足す数
+  float flareBrightness = 1.5f;    // 火花の色に掛ける明るさの倍率
+  float ringScaleStep = 0.15f;     // リングを重ねるとき、1 枚ごとに足す始まりの大きさ
+  float ringSpeedStep = 2.0f;      // リングを重ねるとき、1 枚ごとに広がる速さから引く量
+  float ringBrightness = 1.8f;     // リングの色に掛ける明るさの倍率
+
+  template <class Visitor> void Visit(Visitor &&visit) {
+    const auto visitSpec = [&visit](const std::string &prefix, EmitterSpec &spec) {
+      spec.Visit([&visit, &prefix](const std::string &key, auto &value) { visit(prefix + key, value); });
+    };
+    visitSpec("bossTelegraph.", bossTelegraph);
+    visitSpec("bossBurst.", bossBurst);
+    visitSpec("deathCore.", deathCore);
+    visitSpec("deathFlare.", deathFlare);
+    visitSpec("deathRing.", deathRing);
+    visitSpec("hitGlint.", hitGlint);
+    visit("telegraphEmitUntil", telegraphEmitUntil);
+    visit("telegraphBaseCount", telegraphBaseCount);
+    visit("telegraphAddCount", telegraphAddCount);
+    visit("flareBrightness", flareBrightness);
+    visit("ringScaleStep", ringScaleStep);
+    visit("ringSpeedStep", ringSpeedStep);
+    visit("ringBrightness", ringBrightness);
+  }
+};
+
+// 粒の出し方の調整値のファイル
+const char *const kParticleConfigPath = "resources/config/ParticleConfig.json";
+// 粒の出し方の調整値
+ParticleConfig particleConfig;
 
 /// <summary>
 /// spec の初期値で、group へ粒を出すエミッターを作る（中心は原点、出すのは手動）
@@ -132,17 +178,22 @@ void EffectManager::Initialize() {
     ClearParticleGroups();
   }
 
+  LoadConfigFile(kParticleConfigPath, particleConfig);
+  CreateEmitters();
+}
+
+void EffectManager::CreateEmitters() {
   // ボス：通常弾の予兆・攻撃時
   bossTelegraphNormalEmitter_ =
-      CreateEmitter(bossTelegraphNormalParticleGroup_.get(), kBossTelegraphSpec);
-  bossBurstEmitter_ = CreateEmitter(bossBurstParticleGroup_.get(), kBossBurstSpec);
+      CreateEmitter(bossTelegraphNormalParticleGroup_.get(), particleConfig.bossTelegraph);
+  bossBurstEmitter_ = CreateEmitter(bossBurstParticleGroup_.get(), particleConfig.bossBurst);
 
   // 雑魚敵：着弾・死亡時（同時に出せる数だけ作る）
   for (int i = 0; i < kMaxHitEffects; ++i) {
-    deathCoreEmitters_[i] = CreateEmitter(hitCoreParticleGroups_[i].get(), kDeathCoreSpec);
-    deathFlareEmitters_[i] = CreateEmitter(hitFlareParticleGroups_[i].get(), kDeathFlareSpec);
-    deathRingEmitters_[i] = CreateEmitter(hitRingParticleGroups_[i].get(), kDeathRingSpec);
-    hitGlintEmitters_[i] = CreateEmitter(hitGlintParticleGroups_[i].get(), kHitGlintSpec);
+    deathCoreEmitters_[i] = CreateEmitter(hitCoreParticleGroups_[i].get(), particleConfig.deathCore);
+    deathFlareEmitters_[i] = CreateEmitter(hitFlareParticleGroups_[i].get(), particleConfig.deathFlare);
+    deathRingEmitters_[i] = CreateEmitter(hitRingParticleGroups_[i].get(), particleConfig.deathRing);
+    hitGlintEmitters_[i] = CreateEmitter(hitGlintParticleGroups_[i].get(), particleConfig.hitGlint);
   }
 }
 
@@ -363,9 +414,11 @@ void EffectManager::PlayBossTelegraphEffect(const Vector3 &center,
       bossTelegraphNormalEmitter_->SetCenter(center);
 
       // 発射直前に発生を止め、粒子がすべて中心に吸い込まれるタメを作る
-      if (chargeRatio <= 0.6f) {
+      const float emitUntil = particleConfig.telegraphEmitUntil;
+      if (chargeRatio <= emitUntil) {
         // チャージ進行度に応じて1フレームあたりの発生数を増やす
-        int emitCount = 3 + (int)(15.0f * (chargeRatio / 0.6f));
+        int emitCount = particleConfig.telegraphBaseCount +
+                        (int)(particleConfig.telegraphAddCount * (chargeRatio / emitUntil));
         bossTelegraphNormalEmitter_->SetCount(emitCount);
         bossTelegraphNormalEmitter_->Emit();
       }
@@ -431,7 +484,8 @@ void EffectManager::PlayEffect(EffectType type, const Vector3 &worldPos,
     deathFlareEmitters_[i]->SetCenter(worldPos);
 
     // 火花は少し高輝度に発光
-    Vector4 flareColor = {color.x * 1.5f, color.y * 1.5f, color.z * 1.5f, color.w};
+    const float flareBrightness = particleConfig.flareBrightness;
+    Vector4 flareColor = {color.x * flareBrightness, color.y * flareBrightness, color.z * flareBrightness, color.w};
     deathFlareEmitters_[i]->Emit(flareColor);
 
     nextHitEffectIndex_ = (nextHitEffectIndex_ + 1) % kMaxHitEffects;
@@ -441,15 +495,16 @@ void EffectManager::PlayEffect(EffectType type, const Vector3 &worldPos,
   if (preset.ring.enable && preset.ring.count > 0) {
     for (int j = 0; j < preset.ring.count; ++j) {
       int i = nextHitEffectIndex_;
-      float startScale = (preset.ring.startScale + j * 0.15f) * scaleMultiplier;
-      float expandSpeed = (preset.ring.expandSpeed - j * 2.0f) * scaleMultiplier;
+      float startScale = (preset.ring.startScale + j * particleConfig.ringScaleStep) * scaleMultiplier;
+      float expandSpeed = (preset.ring.expandSpeed - j * particleConfig.ringSpeedStep) * scaleMultiplier;
 
       deathRingEmitters_[i]->SetBaseScale({startScale, startScale, startScale});
       deathRingEmitters_[i]->SetScaleVelocity({expandSpeed, expandSpeed, expandSpeed});
       deathRingEmitters_[i]->SetLifeRange(preset.ring.life, preset.ring.life);
       deathRingEmitters_[i]->SetCenter(worldPos);
 
-      Vector4 ringColor = {color.x * 1.8f, color.y * 1.8f, color.z * 1.8f, color.w};
+      const float ringBrightness = particleConfig.ringBrightness;
+      Vector4 ringColor = {color.x * ringBrightness, color.y * ringBrightness, color.z * ringBrightness, color.w};
       deathRingEmitters_[i]->Emit(ringColor);
 
       nextHitEffectIndex_ = (nextHitEffectIndex_ + 1) % kMaxHitEffects;
@@ -609,6 +664,16 @@ void EffectManager::DrawEditorUI(RailCamera *railCamera) {
 
     if (changed) {
       isShockwaveConfigDirty_ = true;
+    }
+    ImGui::TreePop();
+  }
+
+  ImGui::Separator();
+  if (ImGui::TreeNode((const char *)u8"粒の出し方 (Particle Config)")) {
+    DrawConfigImGui(kParticleConfigPath, particleConfig);
+    // 値はエミッターを作るときに入るので、作り直して今の値を当てる
+    if (ImGui::Button((const char *)u8"今の値でエミッターを作り直す")) {
+      CreateEmitters();
     }
     ImGui::TreePop();
   }

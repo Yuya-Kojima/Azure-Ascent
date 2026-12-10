@@ -26,19 +26,11 @@ const float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 const char *const kBandTextureName = "StageSelectLightning.band";
 const int kBandTextureWidth = 64;
 const int kBandTextureHeight = 4;
-// 帯の横の端での不透明度が exp(-kBandFalloff) になる
-const float kBandFalloff = 4.0f;
 
 // 区間を半分に割る回数（幹: 2^5 + 1 = 33 点、枝: 2^4 + 1 = 17 点）
 const int kTrunkLevels = 5;
 const int kBranchLevels = 4;
 const int kMaxBranches = 4;
-// 枝の根元を置く、幹の上の範囲（幹の長さに対する割合）
-const float kBranchRootMin = 0.15f;
-const float kBranchRootMax = 0.75f;
-// 幹の両端の太さ（真ん中に対する割合）と、枝の先の太さ（根元に対する割合）
-const float kTrunkEndWidth = 0.3f;
-const float kBranchTipWidth = 0.15f;
 
 // 稲妻の線をこれより暗いときは描かない
 const float kMinBoltBrightness = 1e-3f;
@@ -122,7 +114,7 @@ void StageSelectLightning::Initialize() {
     for (int x = 0; x < kBandTextureWidth; ++x) {
       const float u = (static_cast<float>(x) + 0.5f) / kBandTextureWidth;
       const float fromCenter = u * 2.0f - 1.0f;
-      const float alpha = std::exp(-fromCenter * fromCenter * kBandFalloff);
+      const float alpha = std::exp(-fromCenter * fromCenter * bandFalloff_);
       uint8_t *pixel = &pixels[(y * kBandTextureWidth + x) * 4];
       pixel[0] = 255;
       pixel[1] = 255;
@@ -160,7 +152,7 @@ StageSelectLightning::GenerateBolt(uint32_t seed, float length,
   for (int i = 0; i < branchCount; ++i) {
     // 根元は幹の上に均等に散らし、少しずらす
     const float rootRatio =
-        Lerp(kBranchRootMin, kBranchRootMax,
+        Lerp(branchRootMin_, branchRootMax_,
              (static_cast<float>(i) + unit(rng)) / branchCount);
     const size_t rootIndex = static_cast<size_t>(
         std::lround(rootRatio * static_cast<float>(trunkPoints.size() - 1)));
@@ -359,8 +351,8 @@ void StageSelectLightning::AddBoltTrails(const std::vector<BoltPath> &paths,
       // 幹は両端、枝は先へ向けて細くする
       const float taper =
           path.isBranch
-              ? Lerp(1.0f, kBranchTipWidth, s)
-              : Lerp(kTrunkEndWidth, 1.0f,
+              ? Lerp(1.0f, branchTipWidth_, s)
+              : Lerp(trunkEndWidth_, 1.0f,
                      std::sin(s * std::numbers::pi_v<float>));
       const Vector3 &p = path.points[i];
       const Vector3 position = placement.center + placement.axis * p.x +
@@ -447,6 +439,11 @@ void StageSelectLightning::DrawImGui() {
   isShapeChanged |= ImGui::DragFloat("Branch Angle Max", &branchAngleMax_, 0.5f, 0.0f, 90.0f);
   isShapeChanged |= ImGui::DragFloat("Branch Width", &branchWidth_, 0.01f, 0.0f, 2.0f);
   isShapeChanged |= ImGui::DragFloat("Branch Brightness", &branchBrightness_, 0.01f, 0.0f, 2.0f);
+  isShapeChanged |= ImGui::DragFloat("Branch Root Min", &branchRootMin_, 0.01f, 0.0f, 1.0f);
+  isShapeChanged |= ImGui::DragFloat("Branch Root Max", &branchRootMax_, 0.01f, 0.0f, 1.0f);
+  isShapeChanged |= ImGui::DragFloat("Trunk End Width", &trunkEndWidth_, 0.01f, 0.0f, 1.0f);
+  isShapeChanged |= ImGui::DragFloat("Branch Tip Width", &branchTipWidth_, 0.01f, 0.0f, 1.0f);
+  ImGui::DragFloat("Band Falloff (applies on Initialize)", &bandFalloff_, 0.1f, 0.0f, 20.0f);
   isShapeChanged |= ImGui::DragFloat("Seed", &seed_, 1.0f, 0.0f, 10000.0f, "%.0f");
 
   ImGui::SeparatorText("Weak Bolt");

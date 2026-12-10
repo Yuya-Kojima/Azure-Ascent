@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/ActorRef.h"
+#include "Actor/PlayerConfig.h"
 #include "Framework/BaseActor.h"
 #include "Math/Vector3.h"
 #include <functional>
@@ -29,8 +30,10 @@ public:
   /// <param name="localBulge">ふくらみ P1 の、構図から見た位置（右・上・前の m）</param>
   /// <param name="target">狙う敵（いなければ、P0 から P1 の向きへ同じだけ進んだ所で散る）</param>
   /// <param name="flightSeconds">撃ってから届くまでの秒</param>
+  /// <param name="config">ダメージ・見た目（撃つ自機が持つ値）</param>
   void Initialize(Object3dRenderer* renderer, const RailCamera* camera, const Vector3& localStart,
-                  const Vector3& localBulge, BaseActor* target, float flightSeconds);
+                  const Vector3& localBulge, BaseActor* target, float flightSeconds,
+                  const HomingShotConfig& config);
 
   // 弾が消えたとき（着弾・散ったとき）のコールバックを設定
   void SetOnDestroyCallback(std::function<void(BaseActor*)> callback) {
@@ -55,8 +58,7 @@ private:
   std::unique_ptr<SphereCollider> collider_;
   ActorRef<BaseActor> target_;
   ActorRef<BaseActor> originalTarget_;
-  int damage_ = 5;
-  static constexpr int kEnemyBulletDamage_ = 1; // 狙いを失った後に敵の弾へ当たったときに与えるダメージ
+  HomingShotConfig config_; // ダメージ・見た目
 
   // ベジェの点と進み具合
   const RailCamera* camera_ = nullptr;

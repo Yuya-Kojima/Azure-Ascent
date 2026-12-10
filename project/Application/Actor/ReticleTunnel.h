@@ -38,6 +38,14 @@ public:
 
     float lineThickness = 2.5f;        // 枠線の太さ（ピクセル）
     float targetDistance = 1000.0f;    // 射撃目標までの基本距離
+
+    // 枠の見た目
+    float spinReturnRate = 0.2f; // ロックオン解除後、枠が正位置へ戻る速さ（毎フレームの補間率）
+    float bracketRatio = 0.3f; // 手前枠の角かぎの長さ（辺の長さに対する割合）
+    float connectorNearAlpha = 0.7f; // 手前→中の接続線の不透明度
+    float connectorFarAlpha = 0.45f; // 中→奥の接続線の不透明度
+    float connectorThickness = 2.0f; // 接続線の太さ（ピクセル）
+    float centerDotSize = 4.0f; // 奥枠の中心点の大きさ（ピクセル）
   };
 
   ReticleTunnel() = default;
@@ -101,14 +109,8 @@ private:
 
   float spinRot_ = 0.0f; // トンネル全体（3つの枠共通）の累積回転角
 
-  static constexpr float kSpinReturnRate_ = 0.2f;  // ロックオン解除後、枠が正位置へ戻る速さ（毎フレームの補間率）
   static constexpr float kQuarterTurn_ = std::numbers::pi_v<float> * 0.5f; // 正方形は90度ごとに同じ形になる
 
-  static constexpr float kBracketRatio_ = 0.3f;        // 手前枠の角かぎの長さ（辺の長さに対する割合）
-  static constexpr float kConnectorNearAlpha_ = 0.7f;  // 手前→中の接続線の不透明度
-  static constexpr float kConnectorFarAlpha_ = 0.45f;  // 中→奥の接続線の不透明度
-  static constexpr float kConnectorThickness_ = 2.0f;  // 接続線の太さ（ピクセル）
-  static constexpr float kCenterDotSize_ = 4.0f;       // 奥枠の中心点の大きさ（ピクセル）
 
   // トンネル構造を描画するための直線スプライト群（アウトライン+本体の2重で描く線は2本ずつ）
   // 接続線：手前→中 4本 + 中→奥 4本 = 8本（アウトラインなし）

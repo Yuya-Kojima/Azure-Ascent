@@ -1,5 +1,6 @@
 #include "Actor/InterceptCue.h"
 #include "Audio/SoundManager.h"
+#include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include "Math/Transform.h"
 #include "Render/Sprite/Sprite.h"
@@ -11,12 +12,18 @@ const char *const kWhiteTexturePath = "resources/white1x1.png"; // 線を描く�
 constexpr float kTwoPi = 6.2831853f;                             // 1 周の角度（ラジアン）
 const char *const kBeatSoundKey = "intercept_warn";              // 拍ごとに鳴らす警告音
 const char *const kSteadySoundKey = "intercept_lock";            // 鳴りっぱなしになったときに 1 回鳴らす長い警告音
-constexpr Vector4 kZapColor = {1.6f, 1.3f, 2.2f, 1.0f};          // 電撃と放電の色（紫がかった白）
 constexpr Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
-constexpr float kArcBend = 0.6f;                                 // 放電の先を、出る所の向きから振る最大の角度（ラジアン）
 // UV は画像全体をそのまま使う
 const Transform kUvTransform = {{1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+// 迎撃の合図の調整値のファイル
+const char *const kInterceptCueConfigPath = "resources/config/InterceptCueConfig.json";
 } // namespace
+
+InterceptCue::Config InterceptCue::config_;
+
+void InterceptCue::LoadConfig() { LoadConfigFile(kInterceptCueConfigPath, config_); }
+
+void InterceptCue::DrawConfigImGui() { ::DrawConfigImGui(kInterceptCueConfigPath, config_); }
 
 InterceptCue::InterceptCue() { viewProjection_ = MakeIdentity4x4(); }
 InterceptCue::~InterceptCue() = default;
@@ -73,7 +80,7 @@ void InterceptCue::Clear() {
   zaps_.clear();
   beatPhase_ = 1.0f;
   sinceBeat_ = 0.0f;
-  beatPeriod_ = kSlowBeatPeriod_;
+  beatPeriod_ = config_.slowBeatPeriod;
   beat_ = 0.0f;
   strength_ = 0.0f;
   isSteady_ = false;
@@ -87,7 +94,7 @@ void InterceptCue::Update(const Matrix4x4 &viewProjection) {
     zap.timer += kFrameTime_;
   }
   zaps_.erase(std::remove_if(zaps_.begin(), zaps_.end(),
-                             [](const Zap &zap) { return zap.timer >= kZapSeconds_; }),
+                             [](const Zap &zap) { return zap.timer >= config_.zapSeconds; }),
               zaps_.end());
 
   UpdateBeat();
@@ -117,14 +124,14 @@ void InterceptCue::UpdateBeat() {
     return;
   }
 
-  // 強さ: 全部残っていれば 1。1 つ撃つごとに同じ幅で下がり、最後の 1 つで kWeakestStrength_
+  // 強さ: 全部残っていれば 1。1 つ撃つごとに同じ幅で下がり、最後の 1 つで config_.weakestStrength
   const int total = static_cast<int>(marks_.size());
   strength_ = total <= 1 ? 1.0f
-                         : kWeakestStrength_ + (1.0f - kWeakestStrength_) * static_cast<float>(live - 1) /
+                         : config_.weakestStrength + (1.0f - config_.weakestStrength) * static_cast<float>(live - 1) /
                                                    static_cast<float>(total - 1);
 
-  // 残りが kSteadyStart_ 秒を切ったら鳴りっぱなし。切った瞬間に長い警告音を 1 回鳴らす
-  if (remaining >= 0.0f && remaining <= kSteadyStart_) {
+  // 残りが config_.steadyStart 秒を切ったら鳴りっぱなし。切った瞬間に長い警告音を 1 回鳴らす
+  if (remaining >= 0.0f && remaining <= config_.steadyStart) {
     if (!isSteady_) {
       SoundManager::GetInstance()->PlaySE(kSteadySoundKey);
     }
@@ -134,11 +141,11 @@ void InterceptCue::UpdateBeat() {
   }
   isSteady_ = false;
 
-  // 拍の間: 残り kSlowBeatUntil_ 秒までは遅いまま、そこから鳴りっぱなしの直前まで縮める
+  // 拍の間: 残り config_.slowBeatUntil 秒までは遅いまま、そこから鳴りっぱなしの直前まで縮める
   const float k = remaining < 0.0f ? 1.0f
-                                   : std::clamp((remaining - kSteadyStart_) / (kSlowBeatUntil_ - kSteadyStart_),
+                                   : std::clamp((remaining - config_.steadyStart) / (config_.slowBeatUntil - config_.steadyStart),
                                                 0.0f, 1.0f);
-  beatPeriod_ = kFastBeatPeriod_ + (kSlowBeatPeriod_ - kFastBeatPeriod_) * k;
+  beatPeriod_ = config_.fastBeatPeriod + (config_.slowBeatPeriod - config_.fastBeatPeriod) * k;
 
   // 拍の進みが 1 に届いたら拍を打ち、警告音を鳴らす
   sinceBeat_ += kFrameTime_;
@@ -149,7 +156,7 @@ void InterceptCue::UpdateBeat() {
     SoundManager::GetInstance()->PlaySE(kBeatSoundKey);
   }
   // 拍の光: 拍の瞬間に 1、拍の間に比例した速さで下がる
-  beat_ = std::exp(-sinceBeat_ / (beatPeriod_ * kBeatDecayRatio_));
+  beat_ = std::exp(-sinceBeat_ / (beatPeriod_ * config_.beatDecayRatio));
 }
 
 bool InterceptCue::ToScreen(const Vector3 &world, Vector2 &screen) const {
@@ -236,27 +243,27 @@ void InterceptCue::DrawArcs(const Mark &mark) {
   // 印の元の画面の上の半径から、放電の大きさを決める
   const float radius = (std::max)(std::sqrt((edge.x - center.x) * (edge.x - center.x) +
                                             (edge.y - center.y) * (edge.y - center.y)),
-                                  kMinSourcePixels_);
+                                  config_.minSourcePixels);
 
   // 本数・長さ・濃さ: 拍の瞬間に増えて伸び、拍の合間は 1 本だけ薄く残る。鳴りっぱなしの間はいちばん強いまま
   const float strength = isSteady_ ? 1.0f : beat_;
-  const int count = isSteady_ ? kArcSteady_
-                              : kArcBase_ + static_cast<int>(std::lround(static_cast<float>(kArcOnBeat_ - kArcBase_) * beat_));
-  const float reach = kArcReach_ + (kArcReachOnBeat_ - kArcReach_) * strength;
-  const Vector4 color = {kZapColor.x, kZapColor.y, kZapColor.z, kArcBaseAlpha_ + (1.0f - kArcBaseAlpha_) * strength};
+  const int count = isSteady_ ? config_.arcSteady
+                              : config_.arcBase + static_cast<int>(std::lround(static_cast<float>(config_.arcOnBeat - config_.arcBase) * beat_));
+  const float reach = config_.arcReach + (config_.arcReachOnBeat - config_.arcReach) * strength;
+  const Vector4 color = {config_.zapColor.x, config_.zapColor.y, config_.zapColor.z, config_.arcBaseAlpha + (1.0f - config_.arcBaseAlpha) * strength};
 
   // 形は一定の間隔で変える。印ごとに違う形にする
-  const unsigned int frame = static_cast<unsigned int>(clock_ * kArcFlickerRate_);
+  const unsigned int frame = static_cast<unsigned int>(clock_ * config_.arcFlickerRate);
   for (int j = 0; j < count; ++j) {
     const unsigned int seed = static_cast<unsigned int>(mark.id) * 977u + frame * 31u + static_cast<unsigned int>(j);
     const float angle = (HashSigned(seed, 0) * 0.5f + 0.5f) * kTwoPi;
-    const float endAngle = angle + HashSigned(seed, 1) * kArcBend;
-    const Vector2 start = {center.x + std::cos(angle) * radius * kArcInner_,
-                           center.y + std::sin(angle) * radius * kArcInner_};
-    const float endRadius = radius * (kArcInner_ + reach);
+    const float endAngle = angle + HashSigned(seed, 1) * config_.arcBend;
+    const Vector2 start = {center.x + std::cos(angle) * radius * config_.arcInner,
+                           center.y + std::sin(angle) * radius * config_.arcInner};
+    const float endRadius = radius * (config_.arcInner + reach);
     const Vector2 end = {center.x + std::cos(endAngle) * endRadius, center.y + std::sin(endAngle) * endRadius};
     const float length = radius * reach;
-    DrawJagged(start, end, kArcJoints_, length * kArcJitterRatio_, seed, kArcThickness_, color);
+    DrawJagged(start, end, config_.arcJoints, length * config_.arcJitterRatio, seed, config_.arcThickness, color);
   }
 }
 
@@ -267,11 +274,11 @@ void InterceptCue::DrawZap(const Zap &zap) {
     return;
   }
   // 先が元から行き先へ走り、走り切ったあとは全体が薄くなる
-  const float reach = std::clamp(zap.timer / kZapTravelSeconds_, 0.0f, 1.0f);
-  const float fade = 1.0f - EaseSmoothStep((zap.timer - kZapTravelSeconds_) / (kZapSeconds_ - kZapTravelSeconds_));
+  const float reach = std::clamp(zap.timer / config_.zapTravelSeconds, 0.0f, 1.0f);
+  const float fade = 1.0f - EaseSmoothStep((zap.timer - config_.zapTravelSeconds) / (config_.zapSeconds - config_.zapTravelSeconds));
   const Vector2 tip = Lerp(from, to, reach);
   // ぎざぎざの折れ目は、一定の間隔で形を変える。走っている間は、先までの分だけ描く
-  const unsigned int frameSeed = zap.seed * 131u + static_cast<unsigned int>(zap.timer * kZapFlickerRate_);
-  const int joints = (std::max)(static_cast<int>(std::ceil(static_cast<float>(kZapJoints_) * reach)), 1);
-  DrawJagged(from, tip, joints, kZapJitter_, frameSeed, kZapThickness_, {kZapColor.x, kZapColor.y, kZapColor.z, fade});
+  const unsigned int frameSeed = zap.seed * 131u + static_cast<unsigned int>(zap.timer * config_.zapFlickerRate);
+  const int joints = (std::max)(static_cast<int>(std::ceil(static_cast<float>(config_.zapJoints) * reach)), 1);
+  DrawJagged(from, tip, joints, config_.zapJitter, frameSeed, config_.zapThickness, {config_.zapColor.x, config_.zapColor.y, config_.zapColor.z, fade});
 }

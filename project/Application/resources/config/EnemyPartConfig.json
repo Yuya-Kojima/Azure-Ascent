@@ -1,0 +1,8 @@
+{
+    "bulletSpeed": 1.3,
+    "fireInterval": 2.0,
+    "firstShotDelay": 1.0,
+    "hp": 1,
+    "maxShotDistance": 280.0,
+    "minFairDistance": 60.0
+}

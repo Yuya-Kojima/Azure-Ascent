@@ -1,0 +1,45 @@
+{
+    "trackHeight": 2.0,
+    "coreHeight": 2.0,
+    "glowHeight": 18.0,
+    "diamondSize": 34.0,
+    "dotSize": 16.0,
+    "markPopScale": 0.7,
+    "bossPopWhiten": 0.6,
+    "underlineHeight": 2.0,
+    "plateEdgeWidth": 1.0,
+    "goldColor": [
+        0.91,
+        0.78,
+        0.51
+    ],
+    "cyanColor": [
+        0.5,
+        0.88,
+        0.94
+    ],
+    "cyanCoreColor": [
+        0.86,
+        0.98,
+        1.0
+    ],
+    "bossRedColor": [
+        1.0,
+        0.2,
+        0.27
+    ],
+    "trackGrayColor": [
+        0.75,
+        0.77,
+        0.8
+    ],
+    "plateColor": [
+        0.03,
+        0.04,
+        0.07
+    ],
+    "plateEdgeAlpha": 0.6,
+    "trackAlpha": 0.35,
+    "glowAlpha": 0.75,
+    "startMarkAlpha": 0.7
+}

@@ -147,6 +147,11 @@ public:
   void LoadConfig();
   void SaveConfig();
 
+  /// <summary>
+  /// 調整値のカードの時刻と置き場所を、カードへ渡す
+  /// </summary>
+  void ApplyCardConfig();
+
 private:
   // 調整値の float を、JSON のキーと一緒に1つずつ visit に渡す（読み込み・保存で共通）
   void VisitConfigValues(
@@ -362,6 +367,10 @@ private:
   float windRiseSec_ = 0.8f;    // 抜ける時刻から、風を受ける強さが加速しながら 1 になるまでの時間（秒）
   float wobbleRoll_ = 0.07f;    // 風の強さ 1 のときの、左右のぐらつきの角度（ラジアン）
   float wobbleYaw_ = 0.05f;     // 風の強さ 1 のときの、ひねりのぐらつきの角度（ラジアン）
+  float wobbleRollFrequency_ = 0.7f; // 左右のぐらつきの 1 秒あたりの回数
+  float wobbleYawFrequency_ = 0.5f;  // ひねりのぐらつきの 1 秒あたりの回数
+  float wobbleRollOffset_ = 0.0f;    // 左右のぐらつきの揺れの位置（IrregularWave の offset、ラジアン）
+  float wobbleYawOffset_ = 1.0f;     // ひねりのぐらつきの揺れの位置（IrregularWave の offset、ラジアン）
 
   //---- カメラ（オフセットはドラゴンからの右・上・前）----
   float sideMoveStartTime_ = 0.1f; // 横へ回り込み始める時刻（秒）
@@ -386,4 +395,13 @@ private:
   std::array<float, kMaxBeatCount_> woundBeatGlow_ = {0.8f, 0.6f, 0.9f, 0.5f};
   float woundRestRatio_ = 0.35f;  // 打ち上げで弱まったときの強さ（その一打ちの山に対する割合）
   float woundGlowScale_ = 15.0f;  // 強さ 1 のときの、傷の光の明るさ
+
+  //---- 「GAME OVER」のカード（時刻は被弾からの秒、置き場所は 1280x720 の px） ----
+  float cardInTime_ = 3.1f;     // 横線が伸び始める時刻
+  float cardOutTime_ = 5.9f;    // 消し始める時刻
+  float cardLineY_ = 240.0f;    // 横線の高さ
+  float cardLineWidth_ = 590.0f; // 横線の長さ
+  float cardUpperY_ = 186.0f;   // 線の上の文字の中心の高さ
+  float cardLowerY_ = 280.0f;   // 線の下の文字の中心の高さ
+  Vector4 cardLineColor_ = {0.71f, 0.65f, 0.51f, 1.0f}; // 横線の色（下の言葉と同じ、くすんだ金色）
 };

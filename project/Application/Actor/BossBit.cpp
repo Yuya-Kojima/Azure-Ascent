@@ -1,5 +1,6 @@
 #include "Actor/BossBit.h"
 #include "Actor/Boss.h"
+#include "Actor/BossConfig.h"
 #include "Collision/SphereCollider.h"
 
 BossBit::BossBit() {}
@@ -8,7 +9,9 @@ BossBit::~BossBit() {}
 void BossBit::Initialize() {
     Enemy::Initialize();
 
-    SetColliderRadius(1.2f); // 装甲板として少し大きめの当たり判定
+    if (boss_) {
+        SetColliderRadius(boss_->GetConfig().bitColliderRadius);
+    }
 }
 
 void BossBit::SetOffset(const Vector3& offset) {
@@ -18,7 +21,9 @@ void BossBit::SetOffset(const Vector3& offset) {
 
 void BossBit::SpreadOut() {
     isSpreadingOut_ = true; // ロックオン不可にする
-    SetBaseColor({0.3f, 0.3f, 0.3f, 1.0f}); // 退避中の色（暗い灰色）
+    if (boss_) {
+        SetBaseColor(boss_->GetConfig().bitSpreadColor); // 退避中の色
+    }
 }
 
 void BossBit::ResetPosition() {
@@ -48,9 +53,10 @@ void BossBit::Update() {
         Vector3 targetOffset = baseOffset_;
         
         // 滑らかに移動させる
-        offset_.x += (targetOffset.x - offset_.x) * 0.1f;
-        offset_.y += (targetOffset.y - offset_.y) * 0.1f;
-        offset_.z += (targetOffset.z - offset_.z) * 0.1f;
+        const BossConfig &config = boss_->GetConfig();
+        offset_.x += (targetOffset.x - offset_.x) * config.bitFollowRate;
+        offset_.y += (targetOffset.y - offset_.y) * config.bitFollowRate;
+        offset_.z += (targetOffset.z - offset_.z) * config.bitFollowRate;
 
         // ボスの大きさと向きに合わせて付ける
         transform_.translate = boss_->ToPartWorldPosition(offset_);
@@ -59,9 +65,9 @@ void BossBit::Update() {
         transform_.rotate = bossRot;
         
         // 自身のスケールもボスの大きさに合わせる
-        transform_.scale.x = bossScale.x * 0.6f;
-        transform_.scale.y = bossScale.y * 0.6f;
-        transform_.scale.z = bossScale.z * 0.6f;
+        transform_.scale.x = bossScale.x * config.bitScaleRate;
+        transform_.scale.y = bossScale.y * config.bitScaleRate;
+        transform_.scale.z = bossScale.z * config.bitScaleRate;
     }
 
     Enemy::Update();

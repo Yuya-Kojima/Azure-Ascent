@@ -8,5 +8,11 @@
     "punchFovScale": 0.85,
     "punchHoldSeconds": 0.5,
     "punchInSeconds": 0.25,
-    "punchOutSeconds": 0.6
+    "punchOutSeconds": 0.6,
+    "segmentShakeIntensity": 0.35,
+    "segmentShakeSeconds": 0.3,
+    "headShakeIntensity": 0.8,
+    "headShakeSeconds": 0.3,
+    "wallShakeIntensity": 0.2,
+    "wallShakeSeconds": 0.3
 }

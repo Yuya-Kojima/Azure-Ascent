@@ -238,6 +238,7 @@ private:
   float reachRadius_ = 6.0f;  // 点に着いたとみなす距離
   float targetTimeout_ = 7.0f; // 点に着けなくても次の点へ移るまで（秒）
   float floorOffset_ = -6.0f;  // 床の高さ（カメラの高さから。雲海へ潜らない）
+  float floorMargin_ = 5.0f;   // 床の少し上から、下を向く舵を止める高さ
 
   //---- 舵 ----
   float turnGain_ = 1.5f;     // 向きのずれに掛けて、曲がりたい速さにする割合

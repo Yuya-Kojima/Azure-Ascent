@@ -102,5 +102,10 @@
     "lightning.weakBolt.brightness": 0.5,
     "lightning.weakBolt.length": 14.0,
     "lightning.weakBolt.width": 0.699999988079071,
-    "lightning.weakBolt.yawJitter": 20.0
+    "lightning.weakBolt.yawJitter": 20.0,
+    "lightning.bolt.branchRootMin": 0.15,
+    "lightning.bolt.branchRootMax": 0.75,
+    "lightning.bolt.trunkEndWidth": 0.3,
+    "lightning.bolt.branchTipWidth": 0.15,
+    "lightning.bolt.bandFalloff": 4.0
 }

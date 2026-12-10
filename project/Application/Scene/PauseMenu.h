@@ -24,6 +24,16 @@ public:
     Base,   // 拠点へ戻る（確認ではいを選んだ）
   };
 
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   PauseMenu();
   ~PauseMenu();
 

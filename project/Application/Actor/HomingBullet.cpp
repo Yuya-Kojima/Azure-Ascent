@@ -26,9 +26,6 @@ Vector3 FramingToWorld(const RailCamera::Framing &frame, const Vector3 &local) {
          frame.forward * local.z;
 }
 
-// ロックオン弾の着弾・散る演出の色（シアン）
-const Vector4 kHomingHitColor = {0.6f, 2.5f, 4.0f, 1.0f};
-
 } // namespace
 
 HomingBullet::HomingBullet() {}
@@ -45,7 +42,9 @@ void HomingBullet::Initialize(Object3dRenderer *renderer,
                               const RailCamera *camera,
                               const Vector3 &localStart,
                               const Vector3 &localBulge, BaseActor *target,
-                              float flightSeconds) {
+                              float flightSeconds,
+                              const HomingShotConfig &config) {
+  config_ = config;
   renderer_ = renderer;
   camera_ = camera;
   localStart_ = localStart;
@@ -74,10 +73,10 @@ void HomingBullet::Initialize(Object3dRenderer *renderer,
   trailHistory_.clear();
 
   object3d_->SetModel("__builtin_capsule");
-  // 弾頭モデル：トレイル先端と繋げるためのコア（直径0.5m、長さ4m）
-  object3d_->SetScale({0.5f, 4.0f, 0.5f});
+  // 弾頭モデル：トレイル先端と繋げるためのコア
+  object3d_->SetScale(config_.scale);
   object3d_->SetEnableLighting(false);
-  object3d_->SetColor({0.3f, 3.5f, 5.0f, 1.0f}); // シアン（自己発光）
+  object3d_->SetColor(config_.color);
   object3d_->SetTranslation(startPos);
   transform_.translate = startPos;
 
@@ -85,7 +84,7 @@ void HomingBullet::Initialize(Object3dRenderer *renderer,
   if (!collider_) {
     collider_ = std::make_unique<SphereCollider>(this);
   }
-  collider_->SetRadius(1.0f);
+  collider_->SetRadius(config_.colliderRadius);
   collider_->SetAttribute(kCollisionAttributePlayerBullet);
   collider_->SetMask(kCollisionAttributeEnemy | kCollisionAttributeEnemyBullet);
   CollisionManager::GetInstance()->Register(collider_.get());
@@ -184,12 +183,12 @@ void HomingBullet::Arrive() {
   // 射撃の券を返すとその射撃の点が決まるので、先にダメージを与えて倒した数を射撃に足しておく
   auto *hittable = dynamic_cast<IPlayerBulletHittable *>(target);
   if (hittable && !target->IsDead()) {
-    hittable->OnPlayerBulletHit(damage_, volleyTicket_.GetVolleyId());
+    hittable->OnPlayerBulletHit(config_.damage, volleyTicket_.GetVolleyId());
     volleyTicket_.Finish();
 
     // ホーミング専用着弾演出（太く鋭い十字グリント＋高速プラズマリング）
     EffectManager::GetInstance()->PlayEffect(
-        EffectType::HomingHit, object3d_->GetTranslation(), kHomingHitColor);
+        EffectType::HomingHit, object3d_->GetTranslation(), config_.hitColor);
 
     Logger::Log("Homing Bullet Hit Target!\n");
     return;
@@ -198,7 +197,7 @@ void HomingBullet::Arrive() {
   // 狙った敵がいないときは、終わりの点で小さく散る
   volleyTicket_.Finish();
   EffectManager::GetInstance()->PlayEffect(
-      EffectType::HitSpark, object3d_->GetTranslation(), kHomingHitColor);
+      EffectType::HitSpark, object3d_->GetTranslation(), config_.hitColor);
 }
 
 void HomingBullet::OnCollision(Collider *other) {
@@ -219,26 +218,26 @@ void HomingBullet::OnCollision(Collider *other) {
   if (other->GetAttribute() & kCollisionAttributeEnemy) {
     auto *hittable = dynamic_cast<IPlayerBulletHittable *>(owner);
     if (hittable && !owner->IsDead()) {
-      hittable->OnPlayerBulletHit(damage_, volleyTicket_.GetVolleyId());
+      hittable->OnPlayerBulletHit(config_.damage, volleyTicket_.GetVolleyId());
       isDead_ = true;
       volleyTicket_.Finish();
 
       // ホーミング専用着弾演出（太く鋭い十字グリント＋高速プラズマリング）
       EffectManager::GetInstance()->PlayEffect(
-          EffectType::HomingHit, object3d_->GetTranslation(), kHomingHitColor);
+          EffectType::HomingHit, object3d_->GetTranslation(), config_.hitColor);
 
       Logger::Log("Homing Bullet Hit Enemy!\n");
     }
   } else if (other->GetAttribute() & kCollisionAttributeEnemyBullet) {
     if (auto *hittable = dynamic_cast<IPlayerBulletHittable *>(owner)) {
-      hittable->OnPlayerBulletHit(kEnemyBulletDamage_, volleyTicket_.GetVolleyId());
+      hittable->OnPlayerBulletHit(config_.enemyBulletDamage, volleyTicket_.GetVolleyId());
     }
     isDead_ = true;
     volleyTicket_.Finish();
 
     // ホーミング専用着弾演出（迎撃時）
     EffectManager::GetInstance()->PlayEffect(
-        EffectType::HomingHit, object3d_->GetTranslation(), kHomingHitColor);
+        EffectType::HomingHit, object3d_->GetTranslation(), config_.hitColor);
 
     Logger::Log("Homing Bullet Intercepted EnemyBullet!\n");
   }
@@ -295,12 +294,13 @@ void HomingBullet::Draw3D() {
     size_t count = trailHistory_.size();
     for (size_t i = 0; i < count; ++i) {
       float t = static_cast<float>(i) / static_cast<float>(count - 1); // 0.0(弾頭) 〜 1.0(末尾)
-      // 太さ：弾頭直後（0.8m）から末尾（0.05m）へ線形補間
-      float width = Lerp(0.8f, 0.05f, t);
+      // 太さ：弾頭直後から末尾へ線形補間
+      float width = Lerp(config_.trailHeadWidth, config_.trailTailWidth, t);
       // アルファ：末尾に向かって滑らかに減衰
       float alpha = 1.0f - t;
-      // シアン（末尾フェードアウト）
-      Vector4 color = {0.2f * alpha, 3.5f * alpha, 4.5f * alpha, alpha};
+      // 末尾へ向かって薄くする
+      const Vector3 &trailColor = config_.trailColor;
+      Vector4 color = {trailColor.x * alpha, trailColor.y * alpha, trailColor.z * alpha, alpha};
 
       nodes.push_back({trailHistory_[i], width, color});
     }

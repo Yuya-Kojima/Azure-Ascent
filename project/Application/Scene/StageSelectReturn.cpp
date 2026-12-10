@@ -1,4 +1,5 @@
 #include "StageSelectReturn.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "Math/MathUtil.h"
 #include "../../externals/nlohmann/json.hpp"
@@ -34,30 +35,63 @@ const Transform kUvTransform = {
 const float kTitlePad = 15.0f;  // 空域名（ぼかし 5）
 const float kChoicePad = 15.0f; // 選択肢（ぼかし 5）
 const float kLabelPad = 12.0f;  // 線の下の名前（ぼかし 4）
-// 空路の線と印の大きさ（px）
-const float kTrackHeight = 2.0f;     // 暗い線の太さ
-const float kCoreHeight = 2.0f;      // 水色の線の芯の太さ
-const float kGlowHeight = 18.0f;     // 水色の線のまわりの光の高さ
-const float kDiamondSize = 34.0f;    // ひし形の画像の大きさ（光の余白を含む）
-const float kDotSize = 16.0f;        // 点の画像の大きさ
-const float kMarkPopScale = 0.7f;    // 線が着いた所の印が、着いた瞬間に大きくなる量（1 に足す倍率）
-const float kBossPopWhiten = 0.6f;   // ボスの印が光る瞬間に、白へ寄せる割合
-const float kUnderlineHeight = 2.0f; // 選んでいる方の下線の太さ
 // UI の後ろの板
 const float kScreenWidth = 1280.0f;  // 画面の幅（px）。板の右端
-const float kPlateEdgeWidth = 1.0f;  // 板の縁の線の太さ（px）
-// 色（敵の赤・竜の水色・空域名と同じ金）
-const Vector3 kGold = {0.91f, 0.78f, 0.51f};
-const Vector3 kCyan = {0.5f, 0.88f, 0.94f};
-const Vector3 kCyanCore = {0.86f, 0.98f, 1.0f};
-const Vector3 kBossRed = {1.0f, 0.2f, 0.27f};
-const Vector3 kTrackGray = {0.75f, 0.77f, 0.8f};
-const Vector3 kPlateColor = {0.03f, 0.04f, 0.07f}; // UI の後ろの板（暗い空に寄せた黒）
-// 不透明度
-const float kPlateEdgeAlpha = 0.6f;  // 板の縁の線
-const float kTrackAlpha = 0.35f;     // 出撃 〜 ボスの暗い線
-const float kGlowAlpha = 0.75f;      // 水色の線のまわりの光
-const float kStartMarkAlpha = 0.7f;  // 出撃の点
+
+/// <summary>
+/// 拠点への帰還の画面の見た目の調整値（resources/config/StageSelectReturnUiConfig.json）
+/// </summary>
+struct ReturnUiConfig {
+  // 空路の線と印の大きさ（px）
+  float trackHeight = 2.0f; // 暗い線の太さ
+  float coreHeight = 2.0f; // 水色の線の芯の太さ
+  float glowHeight = 18.0f; // 水色の線のまわりの光の高さ
+  float diamondSize = 34.0f; // ひし形の画像の大きさ（光の余白を含む）
+  float dotSize = 16.0f; // 点の画像の大きさ
+  float markPopScale = 0.7f; // 線が着いた所の印が、着いた瞬間に大きくなる量（1 に足す倍率）
+  float bossPopWhiten = 0.6f; // ボスの印が光る瞬間に、白へ寄せる割合
+  float underlineHeight = 2.0f; // 選んでいる方の下線の太さ
+  float plateEdgeWidth = 1.0f; // 板の縁の線の太さ（px）
+  // 色（敵の赤・竜の水色・空域名と同じ金）
+  Vector3 goldColor = {0.91f, 0.78f, 0.51f};
+  Vector3 cyanColor = {0.5f, 0.88f, 0.94f};
+  Vector3 cyanCoreColor = {0.86f, 0.98f, 1.0f};
+  Vector3 bossRedColor = {1.0f, 0.2f, 0.27f};
+  Vector3 trackGrayColor = {0.75f, 0.77f, 0.8f};
+  Vector3 plateColor = {0.03f, 0.04f, 0.07f}; // UI の後ろの板（暗い空に寄せた黒）
+  // 不透明度
+  float plateEdgeAlpha = 0.6f; // 板の縁の線
+  float trackAlpha = 0.35f; // 出撃 〜 ボスの暗い線
+  float glowAlpha = 0.75f; // 水色の線のまわりの光
+  float startMarkAlpha = 0.7f; // 出撃の点
+
+  template <class Visitor> void Visit(Visitor &&visit) {
+    visit("trackHeight", trackHeight);
+    visit("coreHeight", coreHeight);
+    visit("glowHeight", glowHeight);
+    visit("diamondSize", diamondSize);
+    visit("dotSize", dotSize);
+    visit("markPopScale", markPopScale);
+    visit("bossPopWhiten", bossPopWhiten);
+    visit("underlineHeight", underlineHeight);
+    visit("plateEdgeWidth", plateEdgeWidth);
+    visit("goldColor", goldColor);
+    visit("cyanColor", cyanColor);
+    visit("cyanCoreColor", cyanCoreColor);
+    visit("bossRedColor", bossRedColor);
+    visit("trackGrayColor", trackGrayColor);
+    visit("plateColor", plateColor);
+    visit("plateEdgeAlpha", plateEdgeAlpha);
+    visit("trackAlpha", trackAlpha);
+    visit("glowAlpha", glowAlpha);
+    visit("startMarkAlpha", startMarkAlpha);
+  }
+};
+
+// 拠点への帰還の画面の見た目の調整値のファイル
+const char *const kUiConfigPath = "resources/config/StageSelectReturnUiConfig.json";
+// 拠点への帰還の画面の見た目の調整値
+ReturnUiConfig config;
 
 /// <summary>
 /// 前の区間の傾き a と次の区間の傾き b から、節目での傾きを決める
@@ -84,6 +118,10 @@ float Hermite(float p0, float p1, float m0, float m1, float span, float t) {
 // 区間の長さの下限（秒）。節目の時刻が同じでも 0 で割らないため
 const float kMinKeySpan = 0.01f;
 } // namespace
+
+void StageSelectReturn::LoadUiConfig() { LoadConfigFile(kUiConfigPath, config); }
+
+void StageSelectReturn::DrawUiConfigImGui() { ::DrawConfigImGui(kUiConfigPath, config); }
 
 //=======================
 // 段階
@@ -305,6 +343,7 @@ void StageSelectReturn::VisitConfigValues(Visitor &&visit) {
 }
 
 void StageSelectReturn::LoadConfig() {
+  LoadUiConfig();
   nlohmann::json root;
   if (!LoadJsonFile(kConfigPath, root)) {
     return;
@@ -644,42 +683,42 @@ void StageSelectReturn::UpdateSprites() {
 
   // 後ろの板と縁の線は、空域名と同時に現れる
   const float plateWidth = kScreenWidth - plateLeft_;
-  const float plateBottom = plateTop_ + plateHeight_ - kPlateEdgeWidth;
-  const float edgeAlpha = kPlateEdgeAlpha * routeAlpha;
+  const float plateBottom = plateTop_ + plateHeight_ - config.plateEdgeWidth;
+  const float edgeAlpha = config.plateEdgeAlpha * routeAlpha;
   place(*plate_, {plateLeft_, plateTop_}, {plateWidth, plateHeight_},
-        kPlateColor, plateAlpha_ * routeAlpha);
+        config.plateColor, plateAlpha_ * routeAlpha);
   place(*plateEdges_[0], {plateLeft_, plateTop_},
-        {plateWidth, kPlateEdgeWidth}, kGold, edgeAlpha);
+        {plateWidth, config.plateEdgeWidth}, config.goldColor, edgeAlpha);
   place(*plateEdges_[1], {plateLeft_, plateTop_},
-        {kPlateEdgeWidth, plateHeight_}, kGold, edgeAlpha);
+        {config.plateEdgeWidth, plateHeight_}, config.goldColor, edgeAlpha);
   place(*plateEdges_[2], {plateLeft_, plateBottom},
-        {plateWidth, kPlateEdgeWidth}, kGold, edgeAlpha);
+        {plateWidth, config.plateEdgeWidth}, config.goldColor, edgeAlpha);
 
   // 空域名と暗い線
   placeImage(*title_, {textLeft - kTitlePad, titleY_}, kWhite, routeAlpha);
-  place(*routeTrack_, {startX, routeY_}, {bossX - startX, kTrackHeight},
-        kTrackGray, kTrackAlpha * routeAlpha);
+  place(*routeTrack_, {startX, routeY_}, {bossX - startX, config.trackHeight},
+        config.trackGrayColor, config.trackAlpha * routeAlpha);
 
   // 水色の線（光と芯）
-  place(*routeGlow_, {startX, routeY_}, {fillWidth, kGlowHeight}, kCyan,
-        kGlowAlpha * routeAlpha);
-  place(*routeCore_, {startX, routeY_}, {fillWidth, kCoreHeight}, kCyanCore,
+  place(*routeGlow_, {startX, routeY_}, {fillWidth, config.glowHeight}, config.cyanColor,
+        config.glowAlpha * routeAlpha);
+  place(*routeCore_, {startX, routeY_}, {fillWidth, config.coreHeight}, config.cyanCoreColor,
         routeAlpha);
 
   // 印と、その下の名前
-  place(*startMark_, {startX, routeY_}, {kDotSize, kDotSize}, kTrackGray,
-        kStartMarkAlpha * routeAlpha);
+  place(*startMark_, {startX, routeY_}, {config.dotSize, config.dotSize}, config.trackGrayColor,
+        config.startMarkAlpha * routeAlpha);
   // ボスの印：ボス戦まで来ていたら、線が着いた瞬間に大きく白く光る
   const float bossPop = isBossReached ? pop : 0.0f;
-  const float bossSize = kDiamondSize * (1.0f + kMarkPopScale * bossPop);
+  const float bossSize = config.diamondSize * (1.0f + config.markPopScale * bossPop);
   place(*bossMark_, {bossX, routeY_}, {bossSize, bossSize},
-        Lerp(kBossRed, kWhite, bossPop * kBossPopWhiten), routeAlpha);
+        Lerp(config.bossRedColor, kWhite, bossPop * config.bossPopWhiten), routeAlpha);
   // 落ちた所の印：道中で落ちたときだけ、線が着いてから現れる
   const float reachAlpha =
       (!isBossReached && isShown && t >= fillEnd) ? leaveAlpha_ : 0.0f;
-  const float reachSize = kDiamondSize * (1.0f + kMarkPopScale * pop);
+  const float reachSize = config.diamondSize * (1.0f + config.markPopScale * pop);
   place(*reachMark_, {reachX, routeY_}, {reachSize, reachSize},
-        Lerp(kCyan, kCyanCore, pop), reachAlpha);
+        Lerp(config.cyanColor, config.cyanCoreColor, pop), reachAlpha);
   placeImage(*startLabel_, {startX, routeLabelY_}, kWhite, routeAlpha);
   placeImage(*bossLabel_, {bossX, routeLabelY_}, kWhite, routeAlpha);
 
@@ -701,7 +740,7 @@ void StageSelectReturn::UpdateSprites() {
   const float easedFocus = EaseInOutCubic(focusPos_);
   place(*underline_,
         {textLeft, Lerp(retryY_, stayY_, easedFocus) + underlineOffset_},
-        {Lerp(retryWidth, stayWidth, easedFocus), kUnderlineHeight}, kGold,
+        {Lerp(retryWidth, stayWidth, easedFocus), config.underlineHeight}, config.goldColor,
         choiceAlpha);
 }
 
@@ -739,6 +778,9 @@ void StageSelectReturn::DrawImGui() {
   ImGui::SameLine();
   if (ImGui::Button("Load Return Config")) {
     LoadConfig();
+  }
+  if (ImGui::CollapsingHeader("Return UI Look Config")) {
+    DrawUiConfigImGui();
   }
   ImGui::Text("Time %.2f (phase %s)", timer_, state_->GetName());
   // 止めて、つまみで時刻を動かし、その時刻の構図を見る（選ぶ前だけ）
