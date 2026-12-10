@@ -28,9 +28,9 @@ enum class PostEffectType : int32_t {
 class PostProcess {
 public:
   // 描画先の数（[0] 画面、[1] 次のフレームで使う前のフレームの絵）
-  static constexpr UINT kRenderTargetCount_ = 2;
+  static constexpr UINT kRenderTargetCount = 2;
   // 一度に出せる衝撃波の数（PostProcess.PS.hlsl の kMaxShockwaves と同じ）
-  static constexpr size_t kMaxShockwaves_ = 5;
+  static constexpr size_t kMaxShockwaves = 5;
 
   void Initialize(Engine::Dx12Core *dx12Core);
   void Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
@@ -290,13 +290,13 @@ public:
 private:
   // ルートシグネチャの番号
   enum RootParameter : uint32_t {
-    kRootParams_ = 0,  // ポストエフェクトの値（b0）
-    kRootRender_ = 1,  // 描いた絵（t0、表）
-    kRootDepth_ = 2,   // 深度（t1、表）
-    kRootMask_ = 3,    // マスク（t2、表）
-    kRootBloom_ = 4,   // ブルーム（t3、表）
-    kRootHistory_ = 5, // 前のフレームの絵（t4、表）
-    kRootParameterCount_ = 6,
+    kRootParams = 0,  // ポストエフェクトの値（b0）
+    kRootRender = 1,  // 描いた絵（t0、表）
+    kRootDepth = 2,   // 深度（t1、表）
+    kRootMask = 3,    // マスク（t2、表）
+    kRootBloom = 4,   // ブルーム（t3、表）
+    kRootHistory = 5, // 前のフレームの絵（t4、表）
+    kRootParameterCount = 6,
   };
 
   Engine::Dx12Core *dx12Core_ = nullptr;
@@ -363,7 +363,7 @@ private:
       float center[2];  // 衝撃波の中心座標
       float aberration; // 衝撃波の色ずれ
       float padding;
-    } shockwaves[kMaxShockwaves_];
+    } shockwaves[kMaxShockwaves];
   };
 
   PostProcessData *mappedData_ = nullptr;

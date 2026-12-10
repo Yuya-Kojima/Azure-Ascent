@@ -374,8 +374,8 @@ void GamePlayScene::Initialize(Engine::EngineBase *engine) {
   player_->SetInput(engine_->GetInputManager());
   // 自機の被弾: ヒットストップをかけてカメラを揺らす
   player_->SetOnDamagedCallback([this]() {
-    RequestHitStop(kPlayerDamagedHitStopFrames_);
-    railCamera_->Shake(kPlayerDamagedShakeIntensity_, kPlayerDamagedShakeSeconds_);
+    RequestHitStop(kPlayerDamagedHitStopFrames);
+    railCamera_->Shake(kPlayerDamagedShakeIntensity, kPlayerDamagedShakeSeconds);
   });
   player_->SetScoreKeeper(scoreKeeper_.get());
 
@@ -667,7 +667,7 @@ void GamePlayScene::Update() {
       if (event == FloatingFortress::Event::Killed) {
         RequestHitStop(hitStopBossPartFrames_);
       } else if (event == FloatingFortress::Event::Exploded) {
-        railCamera_->Shake(kFortressDestroyedShakeIntensity_, kFortressDestroyedShakeSeconds_);
+        railCamera_->Shake(kFortressDestroyedShakeIntensity, kFortressDestroyedShakeSeconds);
       }
     }
   }
@@ -737,8 +737,8 @@ void GamePlayScene::Update() {
                           bounds.max.y - bounds.min.y,
                           bounds.max.z - bounds.min.z};
     // 厚みのないモデル（板など）は逆行列が作れないので外す
-    if (size.x < kMinOccluderSize_ || size.y < kMinOccluderSize_ ||
-        size.z < kMinOccluderSize_) {
+    if (size.x < kMinOccluderSize || size.y < kMinOccluderSize ||
+        size.z < kMinOccluderSize) {
       continue;
     }
     const Engine::Vector3 center = {(bounds.min.x + bounds.max.x) * 0.5f,
@@ -830,7 +830,7 @@ void GamePlayScene::Update() {
     // 羽ばたきを進めるかは今の状態が決める
     const bool isSequenceMoving = isPlayMode_ && !isPaused_;
     const float wingDeltaTime =
-        state_->MovesWing(shouldUpdateWorld, isSequenceMoving) ? kWingDeltaTime_ : 0.0f;
+        state_->MovesWing(shouldUpdateWorld, isSequenceMoving) ? kWingDeltaTime : 0.0f;
     // 竜の力の光（模様の光と傷）。ゲームオーバーの間は演出が強さを決める
     if (DragonModel *dragonModel = player_->GetDragonModel()) {
       dragonModel->SetGlow(gameOverSequence_->GetDragonGlow());
@@ -1695,13 +1695,13 @@ void GamePlayScene::DrawEditorUI() {
     if (ImGui::Button("Play Clear (No Boss)")) {
       const Engine::Vector3 railForward = railCamera_->GetRailForward();
       const Engine::Vector3 bossPos =
-          railCamera_->GetRailPosition() + railForward * kDebugBossDistance_;
+          railCamera_->GetRailPosition() + railForward * kDebugBossDistance;
       // ボス戦と同じく、モデルの後ろ（-Z）をカメラへ向ける
       const Engine::Vector3 rotation = {
           0.0f,
           std::atan2(-railForward.x, -railForward.z) + std::numbers::pi_v<float>,
           0.0f};
-      NotifyBossLastHit({bossPos, kDebugBossSize_, rotation});
+      NotifyBossLastHit({bossPos, kDebugBossSize, rotation});
     }
   }
   if (ImGui::CollapsingHeader("Boss Config")) {
@@ -2087,7 +2087,7 @@ void GamePlayScene::UpdateIntro() {
 
   // 開始の合図：ドラゴンの吠え声
   if (stageIntro_->ConsumeRoarCue()) {
-    Engine::SoundManager::GetInstance()->PlaySE("dragon_roar", kRoarSeVolume_);
+    Engine::SoundManager::GetInstance()->PlaySE("dragon_roar", kRoarSeVolume);
   }
 
   // 溜め → 吠える → 飛び出しの姿勢
@@ -2456,7 +2456,7 @@ bool GamePlayScene::UpdatePauseMenu(Engine::Input *input) {
         MenuInput::IsPauseTriggered(input)) {
       pauseMenu_->Open();
       Engine::SoundManager::GetInstance()->StopAllSE();
-      Engine::SoundManager::GetInstance()->SetBGMVolume(kPauseBgmVolume_);
+      Engine::SoundManager::GetInstance()->SetBGMVolume(kPauseBgmVolume);
     }
     return pauseMenu_->IsOpen();
   }
@@ -2482,7 +2482,7 @@ bool GamePlayScene::UpdatePauseMenu(Engine::Input *input) {
 void GamePlayScene::RetryStage() {
   // 拠点へ降りずに、雲を抜けてもう一度ステージの開始演出から
   Engine::SceneManager::GetInstance()->SetNextTransitionFade(
-      kCloudTransitionSec_, Engine::Fade::FadeType::Cloud, kCloudTransitionColor_,
+      kCloudTransitionSec, Engine::Fade::FadeType::Cloud, kCloudTransitionColor,
       Engine::Fade::EasingType::Linear);
   Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
 }
@@ -2490,7 +2490,7 @@ void GamePlayScene::RetryStage() {
 void GamePlayScene::ReturnToBase() {
   // ステージセレクト（雲の下の拠点）へ戻るので、雲を抜けて降下する
   Engine::SceneManager::GetInstance()->SetNextTransitionFade(
-      kCloudTransitionSec_, Engine::Fade::FadeType::CloudDescend, kCloudTransitionColor_,
+      kCloudTransitionSec, Engine::Fade::FadeType::CloudDescend, kCloudTransitionColor,
       Engine::Fade::EasingType::Linear);
   Engine::SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
 }
@@ -2540,7 +2540,7 @@ void GamePlayScene::SaveLevel(const std::string &filename) {
     evJson["moveType"] = static_cast<int>(ev.moveType);
     evJson["moveDirection"] = {ev.moveDirection.x, ev.moveDirection.y,
                                ev.moveDirection.z};
-    if (ev.prefabName == kSerpentPrefabName_) {
+    if (ev.prefabName == kSerpentPrefabName) {
       const SerpentSpec &s = ev.serpent;
       nlohmann::json serpentJson;
       serpentJson["cores"] = s.coreSegments;
@@ -2797,9 +2797,9 @@ EnemySpawner &GamePlayScene::SelectSpawner(const std::string &prefabName) {
     EnemySpawner &spawner;         // その名前の敵を出す出し手
   };
   const std::array<NamedSpawner, 3> namedSpawners = {{
-      {kBossPrefabName_, *bossSpawner_},
-      {kFortressPrefabName_, *fortressSpawner_},
-      {kSerpentPrefabName_, *serpentSpawner_},
+      {kBossPrefabName, *bossSpawner_},
+      {kFortressPrefabName, *fortressSpawner_},
+      {kSerpentPrefabName, *serpentSpawner_},
   }};
   for (const NamedSpawner &entry : namedSpawners) {
     if (prefabName == entry.prefabName) {
@@ -2847,7 +2847,7 @@ void GamePlayScene::OnBossSpawned(Boss *boss) {
   boss->SetOnDyingStartedCallback([this](const Engine::Vector3 &pos) {
     const Boss *dyingBoss = boss_.Get();
     const float size =
-        dyingBoss ? dyingBoss->GetTransform().scale.x : kDebugBossSize_;
+        dyingBoss ? dyingBoss->GetTransform().scale.x : kDebugBossSize;
     const Engine::Vector3 rotation =
         dyingBoss ? dyingBoss->GetTransform().rotate : Engine::Vector3{};
     NotifyBossLastHit({pos, size, rotation});

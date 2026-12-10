@@ -7,7 +7,7 @@ SpawnResult ZakoSpawner::Spawn(const SpawnEvent &ev,
                                const SpawnContext &context) {
   auto enemy = PrefabManager::GetInstance()->InstantiateEnemy(
       ev.prefabName,
-      Engine::Transform{{kSpawnScale_, kSpawnScale_, kSpawnScale_},
+      Engine::Transform{{kSpawnScale, kSpawnScale, kSpawnScale},
                 {0.0f, 0.0f, 0.0f},
                 CalcSpawnPosition(ev, *context.camera)});
 

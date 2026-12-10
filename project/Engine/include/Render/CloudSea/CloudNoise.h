@@ -28,9 +28,9 @@ public:
 private:
   // ルートシグネチャの番号
   enum RootParameter : uint32_t {
-    kRootParams_ = 0, // ノイズの値（b0、32 ビット定数）
-    kRootOutput_ = 1, // 書き込む先のテクスチャ（u0、表）
-    kRootParameterCount_ = 2,
+    kRootParams = 0, // ノイズの値（b0、32 ビット定数）
+    kRootOutput = 1, // 書き込む先のテクスチャ（u0、表）
+    kRootParameterCount = 2,
   };
 
   // 1 枚分のテクスチャと、読む・書く用のディスクリプタの番号
@@ -59,14 +59,14 @@ private:
 
 private:
   // 大きなノイズの一辺の画素数
-  static constexpr uint32_t kBaseSize_ = 128;
+  static constexpr uint32_t kBaseSize = 128;
   // 細かいノイズの一辺の画素数
-  static constexpr uint32_t kDetailSize_ = 32;
+  static constexpr uint32_t kDetailSize = 32;
   // 上の面の起伏のノイズの一辺の画素数
-  static constexpr uint32_t kTopSize_ = 1024;
+  static constexpr uint32_t kTopSize = 1024;
   // 計算シェーダーの 1 グループの一辺のスレッド数（シェーダーの numthreads と同じ）
-  static constexpr uint32_t kVolumeThreadGroupSize_ = 4;
-  static constexpr uint32_t kTopThreadGroupSize_ = 8;
+  static constexpr uint32_t kVolumeThreadGroupSize = 4;
+  static constexpr uint32_t kTopThreadGroupSize = 8;
 
   Engine::Dx12Core *dx12Core_ = nullptr;
   Engine::SrvManager *srvManager_ = nullptr;

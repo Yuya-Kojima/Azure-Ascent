@@ -83,19 +83,19 @@ private:
   // 1回の描画でサポートする最大文字数
   static const int kMaxCharacters = 256;
 
-  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource = nullptr;
-  Microsoft::WRL::ComPtr<ID3D12Resource> indexResource = nullptr;
-  VertexData *vertexData = nullptr;
-  uint32_t *indexData = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_ = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_ = nullptr;
+  VertexData *vertexData_ = nullptr;
+  uint32_t *indexData_ = nullptr;
 
   D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
   D3D12_INDEX_BUFFER_VIEW indexBufferView{};
 
-  Microsoft::WRL::ComPtr<ID3D12Resource> materialResource = nullptr;
-  Material *materialData = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_ = nullptr;
+  Material *materialData_ = nullptr;
 
-  Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource = nullptr;
-  TransformationMatrix *transformationMatrixData = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource_ = nullptr;
+  TransformationMatrix *transformationMatrixData_ = nullptr;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> uiEffectParamsResource_ = nullptr;
   UIEffectParams *uiEffectParamsData_ = nullptr;

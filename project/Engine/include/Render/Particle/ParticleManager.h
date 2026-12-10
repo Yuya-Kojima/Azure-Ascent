@@ -20,11 +20,11 @@ class ParticleManager {
 public:
 	// 描画のルートシグネチャの番号
 	enum RootParameter : uint32_t {
-		kRootMaterial_ = 0,   // マテリアル（b1）
-		kRootInstancing_ = 1, // 粒の一覧（VS t0、表）
-		kRootTexture_ = 2,    // テクスチャ（PS t0、表）
-		kRootPerView_ = 3,    // カメラごとの値（b0）
-		kRootParameterCount_ = 4,
+		kRootMaterial = 0,   // マテリアル（b1）
+		kRootInstancing = 1, // 粒の一覧（VS t0、表）
+		kRootTexture = 2,    // テクスチャ（PS t0、表）
+		kRootPerView = 3,    // カメラごとの値（b0）
+		kRootParameterCount = 4,
 	};
 
 
@@ -47,30 +47,30 @@ public:
 private:
 	// 粒の初期化の計算シェーダーのルートシグネチャの番号
 	enum InitializeRootParameter : uint32_t {
-		kInitRootParticles_ = 0,     // 粒（u0、表）
-		kInitRootFreeListIndex_ = 1, // 空き番号の位置（u1）
-		kInitRootFreeList_ = 2,      // 空き番号の一覧（u2）
-		kInitRootParameterCount_ = 3,
+		kInitRootParticles = 0,     // 粒（u0、表）
+		kInitRootFreeListIndex = 1, // 空き番号の位置（u1）
+		kInitRootFreeList = 2,      // 空き番号の一覧（u2）
+		kInitRootParameterCount = 3,
 	};
 
 	// 粒を出す計算シェーダーのルートシグネチャの番号
 	enum EmitRootParameter : uint32_t {
-		kEmitRootParticles_ = 0,     // 粒（u0、表）
-		kEmitRootRequests_ = 1,      // 出す要求の一覧（t0）
-		kEmitRootPerFrame_ = 2,      // フレームごとの値（b1）
-		kEmitRootFreeListIndex_ = 3, // 空き番号の位置（u1）
-		kEmitRootFreeList_ = 4,      // 空き番号の一覧（u2）
-		kEmitRootParameterCount_ = 5,
+		kEmitRootParticles = 0,     // 粒（u0、表）
+		kEmitRootRequests = 1,      // 出す要求の一覧（t0）
+		kEmitRootPerFrame = 2,      // フレームごとの値（b1）
+		kEmitRootFreeListIndex = 3, // 空き番号の位置（u1）
+		kEmitRootFreeList = 4,      // 空き番号の一覧（u2）
+		kEmitRootParameterCount = 5,
 	};
 
 	// 粒の更新の計算シェーダーのルートシグネチャの番号
 	enum UpdateRootParameter : uint32_t {
-		kUpdateRootParticles_ = 0,     // 粒（u0、表）
-		kUpdateRootPerFrame_ = 1,      // フレームごとの値（b0）
-		kUpdateRootFreeListIndex_ = 2, // 空き番号の位置（u1）
-		kUpdateRootFreeList_ = 3,      // 空き番号の一覧（u2）
-		kUpdateRootMotion_ = 4,        // 動きの設定（b1）
-		kUpdateRootParameterCount_ = 5,
+		kUpdateRootParticles = 0,     // 粒（u0、表）
+		kUpdateRootPerFrame = 1,      // フレームごとの値（b0）
+		kUpdateRootFreeListIndex = 2, // 空き番号の位置（u1）
+		kUpdateRootFreeList = 3,      // 空き番号の一覧（u2）
+		kUpdateRootMotion = 4,        // 動きの設定（b1）
+		kUpdateRootParameterCount = 5,
 	};
 
 
@@ -128,9 +128,9 @@ private:
 	PerFrame* perFrameData_ = nullptr;
 
 	// 初期化・更新の CS の 1 グループのスレッド数（InitializeParticle・UpdateParticle の numthreads）
-	static constexpr uint32_t kParticleGroupSize_ = 1024;
+	static constexpr uint32_t kParticleGroupSize = 1024;
 	// 出す CS の 1 グループのスレッド数（EmitParticle の numthreads）
-	static constexpr uint32_t kEmitGroupSize_ = 256;
+	static constexpr uint32_t kEmitGroupSize = 256;
 
 public:
 	Engine::Dx12Core* GetDx12Core() const { return dx12Core_; }

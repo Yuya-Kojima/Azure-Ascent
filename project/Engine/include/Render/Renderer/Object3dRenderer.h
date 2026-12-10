@@ -15,29 +15,29 @@ class Object3dRenderer {
 public:
   // 描画のルートシグネチャの番号
   enum RootParameter : uint32_t {
-    kRootMaterial_ = 0,         // マテリアル（PS b0）
-    kRootTransform_ = 1,        // 座標変換行列（VS b0）
-    kRootTexture_ = 2,          // テクスチャ（PS t0、表）
-    kRootDirectionalLight_ = 3, // 平行光源（PS b1）
-    kRootCamera_ = 4,           // カメラ（PS b2）
-    kRootLightCounts_ = 5,      // ライトの数（PS b3）
-    kRootPointLights_ = 6,      // 点光源の一覧（PS t3）
-    kRootEnvironmentMap_ = 7,   // 環境マップ（PS t1、表）
-    kRootMaskMap_ = 8,          // マスク（PS t2、表）
-    kRootFog_ = 9,              // 霧（PS b5）
-    kRootSpotLights_ = 10,      // スポットライトの一覧（PS t4）
-    kRootTileLights_ = 11,      // マスごとのライトの一覧（PS t5）
-    kRootParameterCount_ = 12,
+    kRootMaterial = 0,         // マテリアル（PS b0）
+    kRootTransform = 1,        // 座標変換行列（VS b0）
+    kRootTexture = 2,          // テクスチャ（PS t0、表）
+    kRootDirectionalLight = 3, // 平行光源（PS b1）
+    kRootCamera = 4,           // カメラ（PS b2）
+    kRootLightCounts = 5,      // ライトの数（PS b3）
+    kRootPointLights = 6,      // 点光源の一覧（PS t3）
+    kRootEnvironmentMap = 7,   // 環境マップ（PS t1、表）
+    kRootMaskMap = 8,          // マスク（PS t2、表）
+    kRootFog = 9,              // 霧（PS b5）
+    kRootSpotLights = 10,      // スポットライトの一覧（PS t4）
+    kRootTileLights = 11,      // マスごとのライトの一覧（PS t5）
+    kRootParameterCount = 12,
   };
 
   // スキニングの計算シェーダーのルートシグネチャの番号
   enum SkinningRootParameter : uint32_t {
-    kSkinningRootPalette_ = 0,        // 骨の行列（t0、表）
-    kSkinningRootInputVertices_ = 1,  // スキニング前の頂点（t1、表）
-    kSkinningRootInfluences_ = 2,     // 骨の影響（t2、表）
-    kSkinningRootOutputVertices_ = 3, // スキニング後の頂点（u0、表）
-    kSkinningRootInformation_ = 4,    // 頂点の数（b0）
-    kSkinningRootParameterCount_ = 5,
+    kSkinningRootPalette = 0,        // 骨の行列（t0、表）
+    kSkinningRootInputVertices = 1,  // スキニング前の頂点（t1、表）
+    kSkinningRootInfluences = 2,     // 骨の影響（t2、表）
+    kSkinningRootOutputVertices = 3, // スキニング後の頂点（u0、表）
+    kSkinningRootInformation = 4,    // 頂点の数（b0）
+    kSkinningRootParameterCount = 5,
   };
 
   /// <summary>
@@ -107,11 +107,11 @@ public:
   void CreateSkinningComputePSO();
 
 private:
-  const ICamera *defaultCamera = nullptr;
+  const ICamera *defaultCamera_ = nullptr;
 
 public:
-  void SetDefaultCamera(const ICamera *camera) { defaultCamera = camera; }
-  const ICamera *GetDefaultCamera() const { return defaultCamera; }
+  void SetDefaultCamera(const ICamera *camera) { defaultCamera_ = camera; }
+  const ICamera *GetDefaultCamera() const { return defaultCamera_; }
 
 public:
   struct DirectionalLight {

@@ -171,7 +171,7 @@ public:
     /// <summary>
     /// カメラへ向けた板の中で、粒の回転（rotate）もかけるか。かけないときは回転を無視して真正面を向く
     /// </summary>
-    void SetBillboardSpin(bool enable) { materialData_->isBillboard = enable ? kBillboardSpin_ : kBillboardFlat_; }
+    void SetBillboardSpin(bool enable) { materialData_->isBillboard = enable ? kBillboardSpin : kBillboardFlat; }
 
     /// <summary>
     /// 粒を、画面の上で飛ぶ向きへ速さに合わせて伸ばした線にする。頭は粒の位置で、尾は飛んできた側へ伸びる
@@ -180,7 +180,7 @@ public:
     /// <param name="seconds">線の長さを「画面に沿った速さ × この秒数」にする</param>
     /// <param name="widthRate">線の半分の太さを「粒の大きさ × この倍率」にする</param>
     void SetVelocityStreak(float seconds, float widthRate) {
-        materialData_->isBillboard = kBillboardStreak_;
+        materialData_->isBillboard = kBillboardStreak;
         materialData_->streakSeconds = seconds;
         materialData_->streakWidthRate = widthRate;
     }
@@ -254,9 +254,9 @@ protected:
     static std::vector<Engine::VertexData> MakeQuadVertices();
 
     // isBillboard の値（Particle.hlsli の同じ名前の値と同じ）
-    static constexpr int32_t kBillboardFlat_ = 1; // カメラへ向け、粒の回転は無視する
-    static constexpr int32_t kBillboardSpin_ = 2; // カメラへ向けた板の中で、粒の回転をかける
-    static constexpr int32_t kBillboardStreak_ = 3; // 画面の上で、飛ぶ向きへ速さに合わせて伸ばした線にする（Particle.hlsli の kBillboardStreak と同じ）
+    static constexpr int32_t kBillboardFlat = 1; // カメラへ向け、粒の回転は無視する
+    static constexpr int32_t kBillboardSpin = 2; // カメラへ向けた板の中で、粒の回転をかける
+    static constexpr int32_t kBillboardStreak = 3; // 画面の上で、飛ぶ向きへ速さに合わせて伸ばした線にする（Particle.hlsli の kBillboardStreak と同じ）
 
     std::string textureFilePath_;
     uint32_t textureSrvIndex_ = 0;

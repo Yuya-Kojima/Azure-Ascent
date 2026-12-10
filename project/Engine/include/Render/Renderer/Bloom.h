@@ -30,9 +30,9 @@ public:
 private:
   // 抜き出し・ぼかしで共通のルートシグネチャの番号
   enum RootParameter : uint32_t {
-    kRootParams_ = 0, // ブルームの値（b0）
-    kRootSource_ = 1, // 元の絵（t0、表）
-    kRootParameterCount_ = 2,
+    kRootParams = 0, // ブルームの値（b0）
+    kRootSource = 1, // 元の絵（t0、表）
+    kRootParameterCount = 2,
   };
 
   // 中間テクスチャ

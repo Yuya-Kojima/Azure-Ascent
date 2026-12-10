@@ -73,7 +73,7 @@ void BigEnemyDeath::Update(const Engine::Matrix4x4 &ownerFrame, const std::vecto
     return;
   }
   const Config &config = EffectManager::GetInstance()->GetDeathConfig();
-  timer_ += kFrameTime_;
+  timer_ += kFrameTime;
   // 炎の模様を持ち主と一緒に動かす
   EffectManager::GetInstance()->SetDeathFireOrigin(
       {ownerFrame.m[3][0], ownerFrame.m[3][1], ownerFrame.m[3][2]});
@@ -113,8 +113,8 @@ void BigEnemyDeath::UpdateDamage(const std::vector<Box> &boxes, const Engine::Ve
   const Config &config = EffectManager::GetInstance()->GetDeathConfig();
   // 耐え始めの最初のフレームは、間隔を待たずに 1 発出す
   const bool isFirst = damageElapsed_ <= 0.0f;
-  damageElapsed_ += kFrameTime_;
-  damageTimer_ += kFrameTime_;
+  damageElapsed_ += kFrameTime;
+  damageTimer_ += kFrameTime;
 
   // 耐えた時間の割合で、間隔と大きさを始めの値から激しくなりきった値へ寄せる
   const float ramp =
@@ -209,8 +209,8 @@ void BigEnemyDeath::UpdateCrack(const Config &config, const std::vector<Box> &bo
   }
 
   // 開いた割れ目から、決めた数（1 秒あたり）の火花と煙を噴く
-  sparkCarry_ += config.crackSparkRate * kFrameTime_;
-  smokeCarry_ += config.crackSmokeRate * kFrameTime_;
+  sparkCarry_ += config.crackSparkRate * kFrameTime;
+  smokeCarry_ += config.crackSmokeRate * kFrameTime;
   for (; sparkCarry_ >= 1.0f; sparkCarry_ -= 1.0f) {
     EmitCrackJet(Layer::Spark, boxes, ownerVelocity, config.crackSparkSpeed,
                  config.crackSparkSpread, 1.0f);

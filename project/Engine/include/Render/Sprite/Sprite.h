@@ -115,12 +115,12 @@ private:
   -----------------------*/
 
   // バッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource = nullptr;
-  Microsoft::WRL::ComPtr<ID3D12Resource> indexResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_ = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  VertexData *vertexData = nullptr;
-  uint32_t *indexData = nullptr;
+  VertexData *vertexData_ = nullptr;
+  uint32_t *indexData_ = nullptr;
 
   // バッファリソースの使い道を補足するバッファビュー
   D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
@@ -130,19 +130,19 @@ private:
   ----------------------------*/
 
   // マテリアルバッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> materialResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  Material *materialData = nullptr;
+  Material *materialData_ = nullptr;
 
   /* 座標変換行列データ
   -----------------------------*/
 
   // バッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  TransformationMatrix *transformationMatrixData = nullptr;
+  TransformationMatrix *transformationMatrixData_ = nullptr;
 
   /// <summary>
   /// 頂点データを作成
@@ -176,7 +176,7 @@ private:
   };
 
   // アンカーポイント
-  Engine::Vector2 anchorPoint = {0.0f, 0.0f};
+  Engine::Vector2 anchorPoint_ = {0.0f, 0.0f};
 
   Engine::Vector2 size_{100.0f, 100.0f};
 
@@ -227,7 +227,7 @@ public:
   /// </summary>
   /// <param name="rotation"></param>
   Engine::Vector4 GetColor() const {
-    return materialData ? materialData->color : Engine::Vector4(1, 1, 1, 1);
+    return materialData_ ? materialData_->color : Engine::Vector4(1, 1, 1, 1);
   }
 
   /// <summary>
@@ -235,8 +235,8 @@ public:
   /// </summary>
   /// <param name="rotation"></param>
   void SetColor(const Engine::Vector4 &color) {
-    assert(materialData);
-    materialData->color = color;
+    assert(materialData_);
+    materialData_->color = color;
   }
 
   ///// <summary>
@@ -262,13 +262,13 @@ public:
   /// アンカーポイントのゲッター
   /// </summary>
   /// <returns></returns>
-  Engine::Vector2 GetAnchorPoint() const { return anchorPoint; }
+  Engine::Vector2 GetAnchorPoint() const { return anchorPoint_; }
 
   /// <summary>
   /// アンカーポイントのセッター
   /// </summary>
   /// <param name="anchorPoint"></param>
-  void SetAnchorPoint(Engine::Vector2 anchorPoint) { this->anchorPoint = anchorPoint; }
+  void SetAnchorPoint(Engine::Vector2 anchorPoint) { anchorPoint_ = anchorPoint; }
 
   /// <summary>
   /// 任意のタイミングでテクスチャを変更する
@@ -277,12 +277,12 @@ public:
   void ChangeTexture(const std::string &textureFilePath);
 
   // フリップのゲッター
-  bool GetIsFlipX() const { return isFlipX; }
-  bool GetIsFlipY() const { return isFlipY; }
+  bool GetIsFlipX() const { return isFlipX_; }
+  bool GetIsFlipY() const { return isFlipY_; }
 
   // フリップのセッター
-  void SetIsFlipX(const bool isFlipX) { this->isFlipX = isFlipX; }
-  void SetIsFlipY(const bool isFlipY) { this->isFlipY = isFlipY; }
+  void SetIsFlipX(const bool isFlipX) { isFlipX_ = isFlipX; }
+  void SetIsFlipY(const bool isFlipY) { isFlipY_ = isFlipY; }
 
   /// <summary>
   /// テクスチャ左上座標ゲッター
@@ -312,10 +312,10 @@ public:
 
 private:
   // 左右フリップ
-  bool isFlipX = false;
+  bool isFlipX_ = false;
 
   // 上下フリップ
-  bool isFlipY = false;
+  bool isFlipY_ = false;
 
 private:
   // テクスチャ左上座標

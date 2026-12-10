@@ -223,17 +223,17 @@ void MechSerpent::Initialize(Engine::Object3dRenderer *renderer, const RailCamer
   explodedCount_ = 0;
   flinchTimer_ = 0.0f;
   lastRailT_ = railCamera_ ? railCamera_->GetT() : spawnT;
-  headSeconds_ = (std::max)(lastRailT_ - spawnT, 0.0f) / kPathTPerSecond_;
+  headSeconds_ = (std::max)(lastRailT_ - spawnT, 0.0f) / kPathTPerSecond;
 
   // 道筋の長さの表: 点の番号を細かく区切り、区切りごとの初めからの長さを足していく
   arcIndex_.clear();
   arcLength_.clear();
   const int pointCount = static_cast<int>(path_.size()) - 1;
-  const int samples = (std::max)(pointCount, 1) * kArcSamplesPerPoint_;
+  const int samples = (std::max)(pointCount, 1) * kArcSamplesPerPoint;
   float length = 0.0f;
   Engine::Vector3 previous = PathPoint(0.0f);
   for (int k = 0; k <= samples; ++k) {
-    const float u = static_cast<float>(k) / static_cast<float>(kArcSamplesPerPoint_);
+    const float u = static_cast<float>(k) / static_cast<float>(kArcSamplesPerPoint);
     const Engine::Vector3 p = PathPoint(u);
     length += Engine::Length(p - previous);
     previous = p;
@@ -349,7 +349,7 @@ float MechSerpent::HeadLength(float seconds) const {
   const int pointCount = static_cast<int>(path_.size()) - 1;
   // 秒数を点の番号に直し、長さの表の区切りの間を割る
   auto lengthAtIndex = [this](float u) {
-    const float k = std::clamp(u * kArcSamplesPerPoint_, 0.0f, static_cast<float>(arcLength_.size() - 1));
+    const float k = std::clamp(u * kArcSamplesPerPoint, 0.0f, static_cast<float>(arcLength_.size() - 1));
     const size_t lo = (std::min)(static_cast<size_t>(k), arcLength_.size() - 2);
     const float f = k - static_cast<float>(lo);
     return arcLength_[lo] + (arcLength_[lo + 1] - arcLength_[lo]) * f;
@@ -368,7 +368,7 @@ void MechSerpent::Update() {
   if (state_->IsFinished()) {
     return;
   }
-  stateTimer_ += kFrameTime_;
+  stateTimer_ += kFrameTime;
   if (std::unique_ptr<State> next = state_->Update()) {
     ChangeState(std::move(next));
   }
@@ -376,8 +376,8 @@ void MechSerpent::Update() {
     return;
   }
   if (flinchTimer_ > 0.0f) {
-    flinchTimer_ = (std::max)(flinchTimer_ - kFrameTime_, 0.0f);
-    flinchClock_ += kFrameTime_;
+    flinchTimer_ = (std::max)(flinchTimer_ - kFrameTime, 0.0f);
+    flinchClock_ += kFrameTime;
   }
   if (!hasAppeared_ && headSeconds_ >= spec_.appearSeconds) {
     hasAppeared_ = true;
@@ -399,7 +399,7 @@ bool MechSerpent::IsFinished() const { return state_->IsFinished(); }
 bool MechSerpent::UpdateApproach() {
   // レールが進んだ分だけ道筋を進む（巻き戻しはそのまま戻る）
   const float railT = railCamera_ ? railCamera_->GetT() : lastRailT_;
-  headSeconds_ = (std::max)(headSeconds_ + (railT - lastRailT_) / kPathTPerSecond_, 0.0f);
+  headSeconds_ = (std::max)(headSeconds_ + (railT - lastRailT_) / kPathTPerSecond, 0.0f);
   lastRailT_ = railT;
   if (headSeconds_ >= spec_.stopSeconds) {
     headSeconds_ = spec_.stopSeconds;
@@ -475,7 +475,7 @@ void MechSerpent::BeginLeave() {
 
 bool MechSerpent::UpdateLeave() {
   // 道筋の残りを速く進み、尾まで道筋の終わりの先（壁の中）に入ったら終わる
-  headSeconds_ += kFrameTime_ * config_.leaveRate;
+  headSeconds_ += kFrameTime * config_.leaveRate;
   PlaceSegments();
   const float tailLength = HeadLength(headSeconds_) - static_cast<float>(kSegmentCount - 1) * config_.segmentSpacing;
   if (arcLength_.empty() || tailLength >= arcLength_.back()) {
@@ -496,10 +496,10 @@ bool MechSerpent::UpdateDying() {
   const int alive = kSegmentCount - explodedCount_;
 
   // 残った節のどれかに電気の火花を出す
-  sparkTimer_ -= kFrameTime_;
+  sparkTimer_ -= kFrameTime;
   if (sparkTimer_ <= 0.0f && alive > 0) {
     sparkTimer_ = config_.dyingSparkInterval;
-    const unsigned int seed = static_cast<unsigned int>(stateTimer_ / kFrameTime_);
+    const unsigned int seed = static_cast<unsigned int>(stateTimer_ / kFrameTime);
     const int segment = static_cast<int>((Engine::HashSigned(seed, kDyingSparkHashSalt) * 0.5f + 0.5f) * static_cast<float>(alive)) % alive;
     effects->PlayEffect(EffectType::HitSpark, segmentPositions_[segment], config_.electricColor, config_.dyingSparkScale);
   }
@@ -533,14 +533,14 @@ void MechSerpent::UpdateWarn() {
   if (!warnLamp_) {
     return;
   }
-  warnClock_ += kFrameTime_;
+  warnClock_ += kFrameTime;
   const float brightness = config_.warnPulseBase + config_.warnPulseRange * std::sin(warnClock_ * config_.warnPulseSpeed);
   warnLamp_->SetColor({config_.warnColor.x * brightness, config_.warnColor.y * brightness,
                        config_.warnColor.z * brightness, 1.0f});
 
   // 出るまでの間、決まった間隔で壁が揺れたと知らせる
   if (headSeconds_ < spec_.warnSeconds && state_->RumblesWall()) {
-    warnShakeTimer_ -= kFrameTime_;
+    warnShakeTimer_ -= kFrameTime;
     if (warnShakeTimer_ <= 0.0f) {
       warnShakeTimer_ = config_.warnShakeInterval;
       events_.push_back(Event::WallRumbled);
@@ -573,7 +573,7 @@ void MechSerpent::PlaceSegments() {
     segmentForwards_[0] = endDir;
   } else {
     const float headIndex = IndexAtLength(headLength);
-    const Engine::Vector3 headDir = PathPoint(headIndex + kHeadingStep_) - PathPoint(headIndex - kHeadingStep_);
+    const Engine::Vector3 headDir = PathPoint(headIndex + kHeadingStep) - PathPoint(headIndex - kHeadingStep);
     if (Engine::Length(headDir) > kHeadingEpsilon) {
       segmentForwards_[0] = Engine::Normalize(headDir);
     }
@@ -587,7 +587,7 @@ void MechSerpent::PlaceSegments() {
 void MechSerpent::BuildSegments() {
   const Engine::Vector3 eye = railCamera_ ? railCamera_->GetRailPosition() : Engine::Vector3{0.0f, 0.0f, 0.0f};
   const float flinch = flinchTimer_ / config_.flinchSeconds;
-  const unsigned int shakeSeed = static_cast<unsigned int>(stateTimer_ / kFrameTime_);
+  const unsigned int shakeSeed = static_cast<unsigned int>(stateTimer_ / kFrameTime);
   for (int i = 0; i < kSegmentCount; ++i) {
     const Engine::Vector3 &forward = segmentForwards_[i];
 
@@ -632,7 +632,7 @@ void MechSerpent::BuildSegments() {
 
 void MechSerpent::UpdateIdleGlow() {
   // 溜める前は、核がゆっくり脈打つ
-  idleClock_ += kFrameTime_;
+  idleClock_ += kFrameTime;
   const float pulse = 0.5f + 0.5f * std::sin(idleClock_ * config_.idlePulseSpeed);
   for (EnemyPart *part : parts_) {
     if (part) {
@@ -647,7 +647,7 @@ void MechSerpent::UpdateChargeGlow() {
   const float charge = spec_.chargeSeconds > 0.0f ? std::clamp(stateTimer_ / spec_.chargeSeconds, 0.0f, 1.0f) : 1.0f;
   const float beat = cue_ ? cue_->GetBeat() : 0.0f;
   const bool isSteady = cue_ && cue_->IsSteady();
-  chargeFlashTimer_ = (std::max)(chargeFlashTimer_ - kFrameTime_, 0.0f);
+  chargeFlashTimer_ = (std::max)(chargeFlashTimer_ - kFrameTime, 0.0f);
   const float flash = chargeFlashTimer_ / config_.chargeFlashSeconds;
   const int count = static_cast<int>(parts_.size());
   for (int i = 0; i < count; ++i) {

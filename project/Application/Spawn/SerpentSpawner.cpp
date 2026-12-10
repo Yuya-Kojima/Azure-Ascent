@@ -17,7 +17,7 @@ SpawnResult SerpentSpawner::Spawn(const SpawnEvent &ev,
                       context.interceptCue, spline->second, ev.spawnTime,
                       ev.splineDuration, ev.serpent);
 
-  for (auto &part : BuildEnemyParts(*serpent, kPartModelPath_, context)) {
+  for (auto &part : BuildEnemyParts(*serpent, kPartModelPath, context)) {
     // ふだんの敵と同じに、出た敵として数え、自機の弾で倒したときだけ撃破に数える
     context.countForScore(part.get(), ev.spawnTime);
     result.enemies.push_back(std::move(part));

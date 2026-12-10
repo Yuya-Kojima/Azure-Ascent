@@ -305,14 +305,14 @@ private:
   bool hasFramingOffset_ = false; // false なら次の Update で今の位置から測り直す
   Engine::Vector2 framingVelocity2D_ = {0.0f, 0.0f}; // 構図の中の自機の速さ（右・上、m/秒）
   // ばねの固有角振動数 = この値 / playerFollowTime（減衰 0.7 のとき、目標の 9 割に着く秒が playerFollowTime になる）
-  static constexpr float kFollowSettleFactor_ = 2.6f;
+  static constexpr float kFollowSettleFactor = 2.6f;
   // レールの曲がる速さ（度/秒、右が正）と登りの角度（度、上が正）。どちらもなめらかにした値
   float railTurnRate_ = 0.0f;
   float railClimb_ = 0.0f;
   Engine::Vector3 prevRailForward_ = {0.0f, 0.0f, 1.0f};
   bool hasPrevRailForward_ = false;
   // 1 フレームで測る曲がる速さの上限（度/秒）。t を飛ばしたときの向きの跳びを数えない
-  static constexpr float kMaxRailTurnRate_ = 30.0f;
+  static constexpr float kMaxRailTurnRate = 30.0f;
 
   // 自機の動きから決めた羽ばたきの状態と、外から決める状態
   DragonWingAnimator::State flightWingState_;

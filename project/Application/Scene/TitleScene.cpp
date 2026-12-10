@@ -546,8 +546,8 @@ void TitleScene::Initialize(Engine::EngineBase *engine) {
   // パーティクル関係の初期化
   //===========================
   windStreaks_.clear();
-  windStreaks_.reserve(kMaxWindStreaks_);
-  for (size_t i = 0; i < kMaxWindStreaks_; ++i) {
+  windStreaks_.reserve(kMaxWindStreaks);
+  for (size_t i = 0; i < kMaxWindStreaks; ++i) {
     WindStreak streak{};
     // ドラゴンとカメラの視界内（幅±4.5m、高さ±1.5m、奥行き-4m〜22m）に集中配置
     float rx = Engine::RandomFloat(-kWindStreakSpawnHalfWidth, kWindStreakSpawnHalfWidth);
@@ -1209,7 +1209,7 @@ void TitleScene::Update3DObjects(const Engine::ICamera *activeCamera) {
     dragonObject_->SetTranslation(dragonTransform_.translate);
     dragonObject_->SetRotation(dragonTransform_.rotate);
     dragonModel_->SetWingState(dragonWingState_);
-    dragonModel_->Update(kWingDeltaTime_);
+    dragonModel_->Update(kWingDeltaTime);
   }
 
   if (cloudsObject_) {
@@ -1282,7 +1282,7 @@ void TitleScene::UpdateWingTrails(const Engine::ICamera *activeCamera, float lau
   AppendTrailNode(rightTrailHistory_, currentRightPos);
   AppendTrailNode(leftTrailHistory_, currentLeftPos);
 
-  size_t maxHistory = isStarting_ ? kMaxLaunchTrailHistory : kMaxTrailHistory_;
+  size_t maxHistory = isStarting_ ? kMaxLaunchTrailHistory : kMaxTrailHistory;
   while (rightTrailHistory_.size() > maxHistory) {
     rightTrailHistory_.pop_back();
   }

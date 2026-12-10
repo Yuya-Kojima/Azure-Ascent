@@ -313,14 +313,14 @@ void DragonWingAnimator::Initialize(Engine::SkinnedObject *skinned,
     spine_.push_back(MakeJoint(name));
   }
   body_ = MakeJoint(kBodyJoint);
-  for (int leg = 0; leg < kLegCount_; ++leg) {
+  for (int leg = 0; leg < kLegCount; ++leg) {
     legJoints_[leg].root = MakeJoint(kLegPaddleJoints[leg][0]);
     legJoints_[leg].bend = MakeJoint(kLegPaddleJoints[leg][1]);
   }
 
   tailSpring_.Initialize(skinned_, kTailSpringJoints);
   legSpringJoints_.clear();
-  for (int leg = 0; leg < kLegCount_; ++leg) {
+  for (int leg = 0; leg < kLegCount; ++leg) {
     legSprings_[leg].Initialize(skinned_, kLegSpringJoints[leg]);
     const std::vector<int32_t> &joints = legSprings_[leg].GetJointIndices();
     legSpringJoints_.insert(legSpringJoints_.end(), joints.begin(),
@@ -427,8 +427,8 @@ DragonWingAnimator::MakeWing(const char *sidePrefix, float side) const {
   wing.root = MakeJoint((prefix + "Root").c_str());
   wing.arm = MakeJoint((prefix + "Arm").c_str());
   wing.hand = MakeJoint((prefix + "Hand").c_str());
-  for (int finger = 0; finger < kFingerCount_; ++finger) {
-    for (int joint = 0; joint < kFingerJointCount_; ++joint) {
+  for (int finger = 0; finger < kFingerCount; ++finger) {
+    for (int joint = 0; joint < kFingerJointCount; ++joint) {
       const std::string name = prefix + "Finger" + std::to_string(finger + 1) +
                                "_" + std::to_string(joint);
       wing.fingers[finger][joint] = MakeJoint(name.c_str());
@@ -771,16 +771,16 @@ float DragonWingAnimator::UpdateWing(const Wing &wing, float gain,
         twist(handLag));
 
   // 指: 先の節ほど遅れて打ち、根元より先の節は打ち上げと畳みで下へ曲げる
-  for (int finger = 0; finger < kFingerCount_; ++finger) {
+  for (int finger = 0; finger < kFingerCount; ++finger) {
     // 翼端側の指ほど大きく後ろへ回す（0: 後ろ寄りの指 〜 1: 翼端の指）
-    const float fanWeight = float(finger) / float(kFingerCount_ - 1);
+    const float fanWeight = float(finger) / float(kFingerCount - 1);
     // 重ねる姿勢で指を開く向き（-1: 根元側の指を前へ 〜 1: 翼端側の指を後ろへ）
     const float spreadSign = fanWeight * 2.0f - 1.0f;
-    for (int joint = 0; joint < kFingerJointCount_; ++joint) {
+    for (int joint = 0; joint < kFingerJointCount; ++joint) {
       const float lag =
           lagOf(config_.fingerLag + config_.fingerJointLag * joint);
       // 震えとはためきは指と節ごとに位相をずらして足す
-      const float jointOffset = float(finger * kFingerJointCount_ + joint);
+      const float jointOffset = float(finger * kFingerJointCount + joint);
       float up = config_.fingerAmplitude * strength * stroke(lag) +
                  config_.fingerTremble * TrembleWave(jointOffset) +
                  flutter(1.0f + jointOffset);
@@ -811,7 +811,7 @@ void DragonWingAnimator::UpdateTail() const {
                (1.0f + config_.flailTailGain * currentState_.flail) *
                StrokeStrength() * flapScale_ * MeanStroke(lag) *
                (1.0f - hang);
-    if (i < kGestureTailJointCount_) {
+    if (i < kGestureTailJointCount) {
       up += GestureAngle(&GesturePose::tail) -
             config_.hangTailDroop * hang * (1.0f - wind) +
             config_.windTailLift * wind;
@@ -863,7 +863,7 @@ void DragonWingAnimator::UpdateLegs() const {
   // 脚の骨は左右の軸まわりの正の回転で、骨の先が後ろへ動く（前脚の肘は曲がり、後脚の膝は伸びる向きが負）
   // 掻く周期の前半で前の端から後ろの端へ振り（前脚は手前へ引き、後脚は後ろへ蹴る）、後半で前へ戻す
   const float paddle = std::clamp(gesture_.paddle, 0.0f, 1.0f);
-  for (int leg = 0; leg < kLegCount_; ++leg) {
+  for (int leg = 0; leg < kLegCount; ++leg) {
     const bool isFront = leg < kFrontLegCount;
     const float amplitude =
         isFront ? config_.frontLegPaddle : config_.hindLegPaddle;

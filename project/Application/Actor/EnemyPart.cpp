@@ -99,7 +99,7 @@ void EnemyPart::UpdateFire() {
     return;
   }
 
-  fireTimer_ += kFrameTime_;
+  fireTimer_ += kFrameTime;
   if (fireTimer_ < config_.fireInterval) {
     return;
   }

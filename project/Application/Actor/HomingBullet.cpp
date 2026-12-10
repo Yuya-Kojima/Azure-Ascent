@@ -55,7 +55,7 @@ void HomingBullet::Initialize(Engine::Object3dRenderer *renderer,
   target_ = target;
   originalTarget_ = target;
   // 0 秒で割らないよう、届く秒は 1 フレーム以上にする
-  flightSeconds_ = (std::max)(flightSeconds, kFrameTime_);
+  flightSeconds_ = (std::max)(flightSeconds, kFrameTime);
   elapsedSeconds_ = 0.0f;
 
   const RailCamera::Framing &frame = camera_->GetFraming();
@@ -125,8 +125,8 @@ void HomingBullet::Update() {
 
   // 撃ってからの秒を進め、ベジェの上の今の位置へ動かす
   // 届く秒にいちばん近いフレームで s=1 にする
-  elapsedSeconds_ += kFrameTime_;
-  const bool arrived = elapsedSeconds_ + kFrameTime_ * 0.5f >= flightSeconds_;
+  elapsedSeconds_ += kFrameTime;
+  const bool arrived = elapsedSeconds_ + kFrameTime * 0.5f >= flightSeconds_;
   const float s = arrived ? 1.0f : elapsedSeconds_ / flightSeconds_;
 
   const Engine::Vector3 prevPos = object3d_->GetTranslation();
@@ -268,25 +268,25 @@ void HomingBullet::Draw3D() {
         float angle2 = (i + 1) * angleStep;
 
         // XY plane
-        Engine::Vector3 p1_xy = {pos.x + std::cos(angle1) * radius,
+        Engine::Vector3 p1XY = {pos.x + std::cos(angle1) * radius,
                          pos.y + std::sin(angle1) * radius, pos.z};
-        Engine::Vector3 p2_xy = {pos.x + std::cos(angle2) * radius,
+        Engine::Vector3 p2XY = {pos.x + std::cos(angle2) * radius,
                          pos.y + std::sin(angle2) * radius, pos.z};
-        lineRenderer->DrawLine(p1_xy, p2_xy, color);
+        lineRenderer->DrawLine(p1XY, p2XY, color);
 
         // XZ plane
-        Engine::Vector3 p1_xz = {pos.x + std::cos(angle1) * radius, pos.y,
+        Engine::Vector3 p1XZ = {pos.x + std::cos(angle1) * radius, pos.y,
                          pos.z + std::sin(angle1) * radius};
-        Engine::Vector3 p2_xz = {pos.x + std::cos(angle2) * radius, pos.y,
+        Engine::Vector3 p2XZ = {pos.x + std::cos(angle2) * radius, pos.y,
                          pos.z + std::sin(angle2) * radius};
-        lineRenderer->DrawLine(p1_xz, p2_xz, color);
+        lineRenderer->DrawLine(p1XZ, p2XZ, color);
 
         // YZ plane
-        Engine::Vector3 p1_yz = {pos.x, pos.y + std::cos(angle1) * radius,
+        Engine::Vector3 p1YZ = {pos.x, pos.y + std::cos(angle1) * radius,
                          pos.z + std::sin(angle1) * radius};
-        Engine::Vector3 p2_yz = {pos.x, pos.y + std::cos(angle2) * radius,
+        Engine::Vector3 p2YZ = {pos.x, pos.y + std::cos(angle2) * radius,
                          pos.z + std::sin(angle2) * radius};
-        lineRenderer->DrawLine(p1_yz, p2_yz, color);
+        lineRenderer->DrawLine(p1YZ, p2YZ, color);
       }
     }
 #endif

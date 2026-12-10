@@ -69,7 +69,7 @@ private:
   Engine::Vector3 endPoint_ = {0.0f, 0.0f, 0.0f};   // P2（ワールド。敵がいる間は毎フレーム敵の位置で読み直す）
   float flightSeconds_ = 0.45f;             // 撃ってから届くまでの秒
   float elapsedSeconds_ = 0.0f;             // 撃ってからの秒
-  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime; // 1 フレームの秒数
+  static constexpr float kFrameTime = Engine::kFixedDeltaTime; // 1 フレームの秒数
 
   Engine::Object3dRenderer* renderer_ = nullptr;
 

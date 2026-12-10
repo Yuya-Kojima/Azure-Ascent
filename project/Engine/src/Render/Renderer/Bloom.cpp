@@ -51,15 +51,15 @@ void Bloom::CreateFullscreenPipeline(
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount_] = {};
-  rootParameter[kRootParams_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[kRootParams_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootParams_].Descriptor.ShaderRegister = 0; // b0
+  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount] = {};
+  rootParameter[kRootParams].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootParams].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootParams].Descriptor.ShaderRegister = 0; // b0
 
-  rootParameter[kRootSource_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[kRootSource_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootSource_].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameter[kRootSource_].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootSource].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootSource].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootSource].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameter[kRootSource].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   D3D12_STATIC_SAMPLER_DESC staticSampler = {};
@@ -132,8 +132,8 @@ uint32_t Bloom::Draw(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager,
   commandList->SetPipelineState(extractPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   commandList->SetGraphicsRootConstantBufferView(
-      kRootParams_, extractConstBuffer_->GetGPUVirtualAddress());
-  srvManager->SetGraphicsRootDescriptorTable(kRootSource_, srcSrvIndex);
+      kRootParams, extractConstBuffer_->GetGPUVirtualAddress());
+  srvManager->SetGraphicsRootDescriptorTable(kRootSource, srcSrvIndex);
 
   commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
   luminanceTexture_->TransitionToShaderResource(dx12Core);
@@ -156,8 +156,8 @@ uint32_t Bloom::Draw(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager,
   commandList->SetPipelineState(blurPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   commandList->SetGraphicsRootConstantBufferView(
-      kRootParams_, blurConstBuffer_->GetGPUVirtualAddress());
-  srvManager->SetGraphicsRootDescriptorTable(kRootSource_,
+      kRootParams, blurConstBuffer_->GetGPUVirtualAddress());
+  srvManager->SetGraphicsRootDescriptorTable(kRootSource,
                                              luminanceTexture_->GetSrvIndex());
 
   commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
@@ -176,7 +176,7 @@ uint32_t Bloom::Draw(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager,
   bData->sigma = sigma_;
   blurConstBuffer_->Unmap(0, nullptr);
 
-  srvManager->SetGraphicsRootDescriptorTable(kRootSource_, blurXTexture_->GetSrvIndex());
+  srvManager->SetGraphicsRootDescriptorTable(kRootSource, blurXTexture_->GetSrvIndex());
   commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
   blurYTexture_->TransitionToShaderResource(dx12Core);
 

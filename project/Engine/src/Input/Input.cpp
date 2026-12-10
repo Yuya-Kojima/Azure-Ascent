@@ -130,9 +130,9 @@ void Input::Initialize(WindowSystem *windowSystem) {
 
 void Input::Update() {
   assert(windowSystem_);
-  UpdateKeyboard_();
-  UpdateMouse_();
-  UpdatePad_();
+  UpdateKeyboard();
+  UpdateMouse();
+  UpdatePad();
 }
 
 const InputPadState &Input::Pad(int index) const {
@@ -166,7 +166,7 @@ bool Input::IsPadRelease(PadButton button, int index) const {
   return pads_[index].IsRelease(button);
 }
 
-void Input::UpdateKeyboard_() {
+void Input::UpdateKeyboard() {
 
   keyboard_.Update();
 
@@ -185,7 +185,7 @@ void Input::UpdateKeyboard_() {
   // }
 }
 
-void Input::UpdateMouse_() {
+void Input::UpdateMouse() {
   char buttons[std::size(kMouseVirtualKeys)];
   for (size_t i = 0; i < std::size(kMouseVirtualKeys); ++i) {
     buttons[i] = (GetAsyncKeyState(kMouseVirtualKeys[i]) & kKeyDownBit) ? 1 : 0;
@@ -197,7 +197,7 @@ void Input::UpdateMouse_() {
   mouse_.Update(buttons, p.x, p.y);
 }
 
-void Input::UpdatePad_() {
+void Input::UpdatePad() {
   using B = InputPadState::PadButton;
   constexpr SHORT kDeadL = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
   constexpr SHORT kDeadR = XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE;

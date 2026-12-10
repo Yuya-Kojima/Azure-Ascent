@@ -115,27 +115,27 @@ private: // メンバ変数(ゲーム用)
 
   // ポーズ画面（プレイ中に開き、開いている間は世界の時間を止める）
   std::unique_ptr<PauseMenu> pauseMenu_;
-  static constexpr float kPauseBgmVolume_ = 0.35f; // ポーズ中の BGM の音量（0〜1）
+  static constexpr float kPauseBgmVolume = 0.35f; // ポーズ中の BGM の音量（0〜1）
   // リトライ・拠点へ戻るときの白い雲の遷移
-  static constexpr float kCloudTransitionSec_ = 1.0f; // 秒
-  static constexpr Engine::Vector4 kCloudTransitionColor_ = {1.0f, 1.0f, 1.0f, 1.0f};
+  static constexpr float kCloudTransitionSec = 1.0f; // 秒
+  static constexpr Engine::Vector4 kCloudTransitionColor = {1.0f, 1.0f, 1.0f, 1.0f};
 
   // ステージ開始演出
   std::unique_ptr<StageIntro> stageIntro_;
   // Play 開始時に開始演出を再生するか
   bool playIntroOnStart_ = true;
   // 開始の合図（操作開始の瞬間に鳴らすドラゴンの吠え声）の音量
-  static constexpr float kRoarSeVolume_ = 1.0f;
+  static constexpr float kRoarSeVolume = 1.0f;
   // 羽ばたきを進める1フレームの時間（秒）
-  static constexpr float kWingDeltaTime_ = Engine::kFixedDeltaTime;
+  static constexpr float kWingDeltaTime = Engine::kFixedDeltaTime;
 
   // ゲームオーバーの空中の演出
   std::unique_ptr<GameOverSequence> gameOverSequence_;
   // クリア演出（ボスへの最後の一撃からリザルトの直前まで）
   std::unique_ptr<ClearSequence> clearSequence_;
   // デバッグでボスなしにクリア演出を始めるときの、仮のボスの位置（レールカメラの前への距離）と大きさ
-  static constexpr float kDebugBossDistance_ = 60.0f;
-  static constexpr float kDebugBossSize_ = 10.0f;
+  static constexpr float kDebugBossDistance = 60.0f;
+  static constexpr float kDebugBossSize = 10.0f;
   // 開始演出・ゲームオーバー演出・クリア演出を飛ばす長押し
   std::unique_ptr<SkipHold> skipHold_;
   // ゲームオーバーとクリア演出の間、世界の時間の速さを足していき、1 を超えたフレームだけ世界を進める
@@ -162,20 +162,20 @@ private: // メンバ変数(ゲーム用)
   int hitStopCooldown_ = 4;           // 連続着弾による多重停止を防ぐクールダウン
   int hitStopCooldownTimer_ = 0;
   // 自機の被弾
-  static constexpr int kPlayerDamagedHitStopFrames_ = 5;        // ヒットストップのフレーム数
-  static constexpr float kPlayerDamagedShakeIntensity_ = 0.5f;  // カメラの揺れの強さ
-  static constexpr float kPlayerDamagedShakeSeconds_ = 0.2f;    // カメラの揺れの秒数
+  static constexpr int kPlayerDamagedHitStopFrames = 5;        // ヒットストップのフレーム数
+  static constexpr float kPlayerDamagedShakeIntensity = 0.5f;  // カメラの揺れの強さ
+  static constexpr float kPlayerDamagedShakeSeconds = 0.2f;    // カメラの揺れの秒数
 
   // ダミー敵管理
   std::vector<std::unique_ptr<Enemy>> runtimeEnemies_;
   // 浮かぶ砦（部品は runtimeEnemies_ に入る）
   std::vector<std::unique_ptr<FloatingFortress>> fortresses_;
-  static inline const std::string kFortressPrefabName_ = "FloatingFortress"; // 砦を出す出し方の名前
-  static constexpr float kFortressDestroyedShakeIntensity_ = 0.8f;              // 砦の爆発でカメラを揺らす強さ
-  static constexpr float kFortressDestroyedShakeSeconds_ = 0.5f;                // 砦の爆発でカメラを揺らす秒数
+  static inline const std::string kFortressPrefabName = "FloatingFortress"; // 砦を出す出し方の名前
+  static constexpr float kFortressDestroyedShakeIntensity = 0.8f;              // 砦の爆発でカメラを揺らす強さ
+  static constexpr float kFortressDestroyedShakeSeconds = 0.5f;                // 砦の爆発でカメラを揺らす秒数
   // 区間 3 の大蛇の出番（部品は runtimeEnemies_ に入る）
   std::vector<std::unique_ptr<MechSerpent>> serpents_;
-  static inline const std::string kSerpentPrefabName_ = "MechSerpent"; // 大蛇を出す出し方の名前
+  static inline const std::string kSerpentPrefabName = "MechSerpent"; // 大蛇を出す出し方の名前
   // 迎撃の印（大蛇の光る節のまわりの放電と、自機へ走る電撃）
   std::unique_ptr<InterceptCue> interceptCue_;
   // 大蛇の出来事でカメラとレールを動かす
@@ -197,13 +197,13 @@ private: // メンバ変数(ゲーム用)
   std::unique_ptr<EnemySpawner> bossSpawner_;
   std::unique_ptr<EnemySpawner> fortressSpawner_;
   std::unique_ptr<EnemySpawner> serpentSpawner_;
-  static inline const std::string kBossPrefabName_ = "Boss"; // ボスを出す出し方の名前
+  static inline const std::string kBossPrefabName = "Boss"; // ボスを出す出し方の名前
 
   // 動的配置オブジェクト (ドラッグ＆ドロップで追加された背景・モデル等)
   std::vector<std::unique_ptr<Engine::Object3d>> sceneObjects_;
   // 配置オブジェクトのうち、敵を隠す箱（ワールド → 箱の中の座標の行列。毎フレーム作り直す）
   std::vector<Engine::Matrix4x4> lockOnOccluders_;
-  static constexpr float kMinOccluderSize_ = 1.0e-4f; // 敵を隠す箱にする、モデルの各辺の長さの下限（モデルの座標の単位）
+  static constexpr float kMinOccluderSize = 1.0e-4f; // 敵を隠す箱にする、モデルの各辺の長さの下限（モデルの座標の単位）
 
   // ドラッグ中のプレビュー用オブジェクト
   std::unique_ptr<Engine::Object3d> previewObject_ = nullptr;

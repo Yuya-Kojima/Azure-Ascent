@@ -103,7 +103,7 @@ public:
 private:
   Engine::SrvManager *srvManager_ = nullptr;
 
-  std::unordered_map<std::string, TextureData> textureDatas;
+  std::unordered_map<std::string, TextureData> textureDatas_;
 
   std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> intermediateResources_;
 };

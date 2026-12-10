@@ -119,7 +119,7 @@ void ReticleTunnel::Update(Engine::Input* input, const Engine::ICamera* camera, 
   if (isLockOn) {
     spinRot_ += config_.lockOnSpinSpeed * lockOnLerp_ * Engine::kFixedDeltaTime;
   } else {
-    float uprightRot = std::round(spinRot_ / kQuarterTurn_) * kQuarterTurn_;
+    float uprightRot = std::round(spinRot_ / kQuarterTurn) * kQuarterTurn;
     spinRot_ = Engine::Lerp(spinRot_, uprightRot, config_.spinReturnRate);
   }
 

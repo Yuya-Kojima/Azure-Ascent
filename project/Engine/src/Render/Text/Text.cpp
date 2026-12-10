@@ -28,39 +28,39 @@ void Text::Initialize(SpriteRenderer *spriteRenderer,
 }
 
 void Text::CreateBuffers() {
-  vertexResource =
+  vertexResource_ =
       dx12Core_->CreateBufferResource(sizeof(VertexData) * kMaxCharacters * kQuadVertexCount);
-  vertexResource->Map(0, nullptr, reinterpret_cast<void **>(&vertexData));
+  vertexResource_->Map(0, nullptr, reinterpret_cast<void **>(&vertexData_));
 
-  indexResource =
+  indexResource_ =
       dx12Core_->CreateBufferResource(sizeof(uint32_t) * kMaxCharacters * kQuadIndexCount);
-  indexResource->Map(0, nullptr, reinterpret_cast<void **>(&indexData));
+  indexResource_->Map(0, nullptr, reinterpret_cast<void **>(&indexData_));
 
   // 1 文字の四角形の中の頂点の番号（0 左下・1 左上・2 右下・3 右上）。三角形 2 枚ぶん
   constexpr std::array<uint32_t, kQuadIndexCount> kQuadIndices = {0, 1, 2, 1, 3, 2};
   for (int i = 0; i < kMaxCharacters; ++i) {
     for (size_t j = 0; j < kQuadIndices.size(); ++j) {
-      indexData[i * kQuadIndexCount + j] = static_cast<uint32_t>(i * kQuadVertexCount) + kQuadIndices[j];
+      indexData_[i * kQuadIndexCount + j] = static_cast<uint32_t>(i * kQuadVertexCount) + kQuadIndices[j];
     }
   }
 
-  vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+  vertexBufferView.BufferLocation = vertexResource_->GetGPUVirtualAddress();
   vertexBufferView.SizeInBytes = sizeof(VertexData) * kMaxCharacters * kQuadVertexCount;
   vertexBufferView.StrideInBytes = sizeof(VertexData);
 
-  indexBufferView.BufferLocation = indexResource->GetGPUVirtualAddress();
+  indexBufferView.BufferLocation = indexResource_->GetGPUVirtualAddress();
   indexBufferView.SizeInBytes = sizeof(uint32_t) * kMaxCharacters * kQuadIndexCount;
   indexBufferView.Format = DXGI_FORMAT_R32_UINT;
 
-  materialResource = dx12Core_->CreateBufferResource(sizeof(Material));
-  materialResource->Map(0, nullptr, reinterpret_cast<void **>(&materialData));
-  materialData->color = color_;
-  materialData->uvTransform = Engine::MakeIdentity4x4();
+  materialResource_ = dx12Core_->CreateBufferResource(sizeof(Material));
+  materialResource_->Map(0, nullptr, reinterpret_cast<void **>(&materialData_));
+  materialData_->color = color_;
+  materialData_->uvTransform = Engine::MakeIdentity4x4();
 
-  transformationMatrixResource =
+  transformationMatrixResource_ =
       dx12Core_->CreateBufferResource(sizeof(TransformationMatrix));
-  transformationMatrixResource->Map(
-      0, nullptr, reinterpret_cast<void **>(&transformationMatrixData));
+  transformationMatrixResource_->Map(
+      0, nullptr, reinterpret_cast<void **>(&transformationMatrixData_));
 
   uiEffectParamsResource_ =
       dx12Core_->CreateBufferResource(sizeof(UIEffectParams));
@@ -90,25 +90,25 @@ void Text::UpdateVertices() {
       int vIdx = i * static_cast<int>(kQuadVertexCount);
 
       // Bottom-Left
-      vertexData[vIdx + 0].position = {q.x0, q.y1, 0.0f, 1.0f};
-      vertexData[vIdx + 0].texcoord = {q.s0, q.t1};
+      vertexData_[vIdx + 0].position = {q.x0, q.y1, 0.0f, 1.0f};
+      vertexData_[vIdx + 0].texcoord = {q.s0, q.t1};
 
       // Top-Left
-      vertexData[vIdx + 1].position = {q.x0, q.y0, 0.0f, 1.0f};
-      vertexData[vIdx + 1].texcoord = {q.s0, q.t0};
+      vertexData_[vIdx + 1].position = {q.x0, q.y0, 0.0f, 1.0f};
+      vertexData_[vIdx + 1].texcoord = {q.s0, q.t0};
 
       // Bottom-Right
-      vertexData[vIdx + 2].position = {q.x1, q.y1, 0.0f, 1.0f};
-      vertexData[vIdx + 2].texcoord = {q.s1, q.t1};
+      vertexData_[vIdx + 2].position = {q.x1, q.y1, 0.0f, 1.0f};
+      vertexData_[vIdx + 2].texcoord = {q.s1, q.t1};
 
       // Top-Right
-      vertexData[vIdx + 3].position = {q.x1, q.y0, 0.0f, 1.0f};
-      vertexData[vIdx + 3].texcoord = {q.s1, q.t0};
+      vertexData_[vIdx + 3].position = {q.x1, q.y0, 0.0f, 1.0f};
+      vertexData_[vIdx + 3].texcoord = {q.s1, q.t0};
     } else {
       int vIdx = i * static_cast<int>(kQuadVertexCount);
       for (int j = 0; j < static_cast<int>(kQuadVertexCount); ++j) {
-        vertexData[vIdx + j].position = {0, 0, 0, 1};
-        vertexData[vIdx + j].texcoord = {0, 0};
+        vertexData_[vIdx + j].position = {0, 0, 0, 1};
+        vertexData_[vIdx + j].texcoord = {0, 0};
       }
     }
   }
@@ -118,27 +118,27 @@ void Text::UpdateVertices() {
   float offsetX = size_.x * anchorPoint_.x;
   float offsetY = size_.y * anchorPoint_.y;
   for (int i = 0; i < charCount * static_cast<int>(kQuadVertexCount); ++i) {
-    vertexData[i].position.x -= offsetX;
-    vertexData[i].position.y -= offsetY;
+    vertexData_[i].position.x -= offsetX;
+    vertexData_[i].position.y -= offsetY;
   }
 }
 
 void Text::Update() {
   UpdateVertices();
 
-  materialData->color = color_;
-  materialData->uvTransform = Engine::MakeIdentity4x4();
+  materialData_->color = color_;
+  materialData_->uvTransform = Engine::MakeIdentity4x4();
 
   Engine::Matrix4x4 worldMatrix = Engine::MakeAffineMatrix(transform_.scale, transform_.rotate,
                                            transform_.translate);
   Engine::Matrix4x4 viewMatrix = Engine::MakeIdentity4x4();
   Engine::Matrix4x4 projectionMatrix =
       Engine::MakeOrthographicMatrix(0.0f, 0.0f, (float)Engine::WindowSystem::kClientWidth,
-                             (float)Engine::WindowSystem::kClientHeight, SpriteRenderer::kOrthoNear_, SpriteRenderer::kOrthoFar_);
+                             (float)Engine::WindowSystem::kClientHeight, SpriteRenderer::kOrthoNear, SpriteRenderer::kOrthoFar);
   Engine::Matrix4x4 wvpMatrix =
       Engine::Multiply(worldMatrix, Engine::Multiply(viewMatrix, projectionMatrix));
 
-  transformationMatrixData->WVP = wvpMatrix;
+  transformationMatrixData_->WVP = wvpMatrix;
 }
 
 void Text::Draw() {
@@ -151,12 +151,12 @@ void Text::Draw() {
   commandList->IASetIndexBuffer(&indexBufferView);
 
   commandList->SetGraphicsRootConstantBufferView(
-      SpriteRenderer::kRootMaterial_, materialResource->GetGPUVirtualAddress());
+      SpriteRenderer::kRootMaterial, materialResource_->GetGPUVirtualAddress());
   commandList->SetGraphicsRootConstantBufferView(
-      SpriteRenderer::kRootTransform_, transformationMatrixResource->GetGPUVirtualAddress());
+      SpriteRenderer::kRootTransform, transformationMatrixResource_->GetGPUVirtualAddress());
 
   commandList->SetGraphicsRootDescriptorTable(
-      SpriteRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(fontName_));
+      SpriteRenderer::kRootTexture, TextureManager::GetInstance()->GetSrvHandleGPU(fontName_));
 
   int charCount = (std::min)((int)text_.size(), kMaxCharacters);
   commandList->DrawIndexedInstanced(charCount * static_cast<int>(kQuadIndexCount), 1, 0, 0, 0);

@@ -74,8 +74,8 @@ void FontManager::LoadFont(const std::string &fontName,
   std::streamsize size = file.tellg();
   file.seekg(0, std::ios::beg);
 
-  std::vector<unsigned char> ttf_buffer(size);
-  if (!file.read(reinterpret_cast<char *>(ttf_buffer.data()), size)) {
+  std::vector<unsigned char> ttfBuffer(size);
+  if (!file.read(reinterpret_cast<char *>(ttfBuffer.data()), size)) {
     std::ofstream out("font_debug.txt");
     out << "Failed to read font file: " << filePath << std::endl;
     out.close();
@@ -86,7 +86,7 @@ void FontManager::LoadFont(const std::string &fontName,
   // テクスチャサイズの決定（解像度と文字数によるが、一旦固定で十分大きく取る）
   int texWidth = kFontAtlasSize;
   int texHeight = kFontAtlasSize;
-  std::vector<unsigned char> temp_bitmap(texWidth * texHeight);
+  std::vector<unsigned char> tempBitmap(texWidth * texHeight);
 
   // ベイク処理（ASCII文字 32～126 の96文字分）
   FontData fontData;
@@ -96,8 +96,8 @@ void FontManager::LoadFont(const std::string &fontName,
   fontData.textureHeight = texHeight;
   fontData.pixelHeight = pixelHeight;
 
-  int result = stbtt_BakeFontBitmap(ttf_buffer.data(), 0, pixelHeight,
-                                    temp_bitmap.data(), texWidth, texHeight, kAsciiFirstChar,
+  int result = stbtt_BakeFontBitmap(ttfBuffer.data(), 0, pixelHeight,
+                                    tempBitmap.data(), texWidth, texHeight, kAsciiFirstChar,
                                     kAsciiCharCount, fontData.cdata.data());
   if (result <= 0) {
     std::ofstream out("font_debug.txt");
@@ -113,17 +113,17 @@ void FontManager::LoadFont(const std::string &fontName,
 
   // stb_truetypeは1ピクセル1バイト（アルファ値のみ）のビットマップを返すため、
   // DXGI_FORMAT_R8G8B8A8_UNORM用の4バイト（RGBA）配列に変換する
-  std::vector<uint8_t> rgba_bitmap(texWidth * texHeight * kRgbaChannels);
+  std::vector<uint8_t> rgbaBitmap(texWidth * texHeight * kRgbaChannels);
   for (int i = 0; i < texWidth * texHeight; ++i) {
-    rgba_bitmap[i * kRgbaChannels + 0] = kWhiteRgb;      // R
-    rgba_bitmap[i * kRgbaChannels + 1] = kWhiteRgb;      // G
-    rgba_bitmap[i * kRgbaChannels + 2] = kWhiteRgb;      // B
-    rgba_bitmap[i * kRgbaChannels + 3] = temp_bitmap[i]; // A
+    rgbaBitmap[i * kRgbaChannels + 0] = kWhiteRgb;      // R
+    rgbaBitmap[i * kRgbaChannels + 1] = kWhiteRgb;      // G
+    rgbaBitmap[i * kRgbaChannels + 2] = kWhiteRgb;      // B
+    rgbaBitmap[i * kRgbaChannels + 3] = tempBitmap[i];  // A
   }
 
   // TextureManagerに「メモリからロードしたテクスチャ」として登録
   TextureManager::GetInstance()->LoadTextureFromMemory(
-      fontName, rgba_bitmap.data(), texWidth, texHeight);
+      fontName, rgbaBitmap.data(), texWidth, texHeight);
   Engine::Logger::Log("LoadTextureFromMemory called for: " + fontName + "\n");
 
   fontDatas_[fontName] = fontData;

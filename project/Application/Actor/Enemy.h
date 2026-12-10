@@ -68,7 +68,7 @@ public:
   // 画面内に映っているかどうかの判定（マージン付き）
   bool IsInScreen(float margin = 0.0f) const;
   // 画面の外（余白 kLeaveScreenMargin_ の外）に kLeaveScreenTime_ 秒以上続けているか
-  bool HasLeftScreen() const { return offScreenTime_ >= kLeaveScreenTime_; }
+  bool HasLeftScreen() const { return offScreenTime_ >= kLeaveScreenTime; }
 
   // 表示用の3Dモデルを外から渡してセットする
   virtual void SetModel(std::unique_ptr<Engine::Object3d> model) {
@@ -169,7 +169,7 @@ private:
   // 体の前（+Z）を自機の位置へ向ける（左右の向きと上下の傾き）
   void FacePlayer();
 
-  static constexpr int kHitFlashFrames_ = 5; // 被弾したときに点滅するフレーム数
+  static constexpr int kHitFlashFrames = 5; // 被弾したときに点滅するフレーム数
 
   std::unique_ptr<Engine::Object3d> model_;
   std::unique_ptr<Engine::SphereCollider> collider_;
@@ -186,8 +186,8 @@ private:
   const RailCamera *camera_ = nullptr;
   const Player *player_ = nullptr;
   bool facePlayer_ = false; // 動き方の向きの後で、自機へ向け直すか
-  static constexpr float kLeaveScreenMargin_ = 50.0f; // 画面の外とみなす余白（ピクセル）
-  static constexpr float kLeaveScreenTime_ = 1.0f;    // 画面から去ったとみなす、画面の外に続けている時間（秒）
+  static constexpr float kLeaveScreenMargin = 50.0f; // 画面の外とみなす余白（ピクセル）
+  static constexpr float kLeaveScreenTime = 1.0f;    // 画面から去ったとみなす、画面の外に続けている時間（秒）
   float offScreenTime_ = 0.0f;                        // 画面の外に続けている時間（秒）
   Engine::Vector3 spawnOffset_ = {0.0f, 0.0f, 0.0f};
   float aliveTime_ = 0.0f;

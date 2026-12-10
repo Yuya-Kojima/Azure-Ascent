@@ -53,9 +53,9 @@ public:
 private:
   // ルートシグネチャの番号
   enum RootParameter : uint32_t {
-    kRootTransform_ = 0, // ビュー射影行列（b0）
-    kRootTexture_ = 1,   // テクスチャ（t0、表）
-    kRootParameterCount_ = 2,
+    kRootTransform = 0, // ビュー射影行列（b0）
+    kRootTexture = 1,   // テクスチャ（t0、表）
+    kRootParameterCount = 2,
   };
 
     TrailRenderer() = default;

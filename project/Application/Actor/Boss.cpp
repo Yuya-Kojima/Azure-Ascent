@@ -1099,7 +1099,7 @@ void Boss::ChangePhase(std::unique_ptr<PhaseState> next) {
 }
 
 void Boss::UpdateAction() {
-  stateTimer_ += kFrameSeconds_;
+  stateTimer_ += kFrameSeconds;
   if (std::unique_ptr<ActionState> next = action_->Update()) {
     ChangeAction(std::move(next));
   }
@@ -1134,7 +1134,7 @@ void Boss::EnterPhase2() {
   Engine::Logger::Log("Boss entering Phase 2!\n");
   // パターン変化の初期化など
   ChangeAction(std::make_unique<Phase2CooldownAction>(*this)); // 形態変化直後はスキを作る（カメラ引き戻し用）
-  attackStep_ = kAttackStepBeforeFirst_;
+  attackStep_ = kAttackStepBeforeFirst;
   startPos_ = transform_.translate;
   targetPos_ = transform_.translate;
 }
@@ -1403,7 +1403,7 @@ void Boss::FirePhase2Missiles() {
 
 bool Boss::UpdatePhase2Cooldown() {
   // 形態変化直後は長めに待つ
-  const float waitTime = (attackStep_ == kAttackStepBeforeFirst_) ? GetConfig().phase2FirstCooldownSeconds : GetConfig().phase2CooldownSeconds;
+  const float waitTime = (attackStep_ == kAttackStepBeforeFirst) ? GetConfig().phase2FirstCooldownSeconds : GetConfig().phase2CooldownSeconds;
   if (stateTimer_ >= waitTime) {
     attackStep_++;
     

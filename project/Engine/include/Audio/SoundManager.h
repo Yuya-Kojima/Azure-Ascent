@@ -70,7 +70,7 @@ public:
   void Unload(const std::string &key);
 
   void PlaySE(const std::string &key, float volume = 1.0f, float pitchRatio = 1.0f);
-  void PlaySE_Once(const std::string &key);
+  void PlaySEOnce(const std::string &key);
 
   void PlayBGM(const std::string &key);
   void StopBGM();

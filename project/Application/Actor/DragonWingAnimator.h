@@ -332,15 +332,15 @@ private:
   // 1回ごとに揺らす量の種類
   enum BeatJitterKind { kBeatAmplitude, kBeatFrequency, kBeatAsymmetry, kBeatBias, kBeatJitterCount };
 
-  static constexpr int kFingerCount_ = 3;
-  static constexpr int kFingerJointCount_ = 3;
+  static constexpr int kFingerCount = 3;
+  static constexpr int kFingerJointCount = 3;
 
   struct Wing {
     float side = 0.0f; // 左 -1・右 +1。「上げる」「後ろへ畳む」の回転の向きをそろえる
     DrivenJoint root;
     DrivenJoint arm;
     DrivenJoint hand;
-    std::array<std::array<DrivenJoint, kFingerJointCount_>, kFingerCount_>
+    std::array<std::array<DrivenJoint, kFingerJointCount>, kFingerCount>
         fingers;
   };
 
@@ -454,19 +454,19 @@ private:
   float faceAngle_ = 0.0f;        // 顔の向き（度。GetFaceAngle と同じ測り方）
   std::vector<DrivenJoint> tail_;
   std::vector<DrivenJoint> spine_;
-  static constexpr size_t kGestureTailJointCount_ = 6; // 重ねる姿勢で曲げる尾の骨の数（根元から）
+  static constexpr size_t kGestureTailJointCount = 6; // 重ねる姿勢で曲げる尾の骨の数（根元から）
   DrivenJoint body_;
-  static constexpr int kLegCount_ = 4; // 前脚・後脚の左右
+  static constexpr int kLegCount = 4; // 前脚・後脚の左右
 
   // 脚で掻くときに回す骨（付け根と、前脚は肘・後脚は膝）
   struct LegJoints {
     DrivenJoint root;
     DrivenJoint bend;
   };
-  std::array<LegJoints, kLegCount_> legJoints_;
+  std::array<LegJoints, kLegCount> legJoints_;
 
   SpringBoneChain tailSpring_;                        // 尾の先
-  std::array<SpringBoneChain, kLegCount_> legSprings_; // 前脚・後脚
+  std::array<SpringBoneChain, kLegCount> legSprings_; // 前脚・後脚
   std::vector<int32_t> legSpringJoints_;              // 脚の揺れものの骨（毎フレーム姿勢に戻す）
   Engine::Quaternion restBodyRotation_{0.0f, 0.0f, 0.0f, 1.0f}; // 元の姿勢での体のモデル空間の回転
   Engine::Vector3 restBodyPosition_{};                          // 元の姿勢での体のモデル空間の位置

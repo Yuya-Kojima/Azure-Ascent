@@ -95,7 +95,7 @@ void Enemy::Update() {
   AdvanceAliveTime();
 
   // 画面の外に続けている時間を数える（画面に戻ったら 0 に戻す）
-  if (camera_ && !IsInScreen(kLeaveScreenMargin_)) {
+  if (camera_ && !IsInScreen(kLeaveScreenMargin)) {
     offScreenTime_ += Engine::kFixedDeltaTime;
   } else {
     offScreenTime_ = 0.0f;
@@ -274,13 +274,13 @@ void Enemy::TakeDamage(int damage, bool isSelfDestruct) {
     NotifyDestroyed(isSelfDestruct);
     Destroy();
   } else {
-    Engine::SoundManager::GetInstance()->PlaySE_Once("enemy_hit");
+    Engine::SoundManager::GetInstance()->PlaySEOnce("enemy_hit");
   }
 }
 
 void Enemy::ApplyDamage(int damage) {
   hp_ -= damage;
-  StartHitFlash(kHitFlashFrames_);
+  StartHitFlash(kHitFlashFrames);
 }
 
 bool Enemy::TickHitFlash() {

@@ -28,65 +28,65 @@ CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, 
 class Dx12Core {
 private:
   // DirectX12デバイス
-  Microsoft::WRL::ComPtr<ID3D12Device> device;
+  Microsoft::WRL::ComPtr<ID3D12Device> device_;
 
   // DXGIファクトリー
-  Microsoft::WRL::ComPtr<IDXGIFactory7> dxgiFactory;
+  Microsoft::WRL::ComPtr<IDXGIFactory7> dxgiFactory_;
 
   // 命令の列の役目。GPU では A → P → B の順に動く
   enum CommandListSlot : uint32_t {
-    kCommandListA_ = 0,       // フレームの始め〜Update で積む物
-    kCommandListPrepass_ = 1, // 深度だけの描画とマス分けの CS
-    kCommandListB_ = 2,       // 3D の描画から後
-    kCommandListCount_ = 3,
+    kCommandListA = 0,       // フレームの始め〜Update で積む物
+    kCommandListPrepass = 1, // 深度だけの描画とマス分けの CS
+    kCommandListB = 2,       // 3D の描画から後
+    kCommandListCount = 3,
   };
 
   // コマンドアロケータ（命令の列ごとに 1 つ）
-  std::array<Microsoft::WRL::ComPtr<ID3D12CommandAllocator>, kCommandListCount_> commandAllocators_;
+  std::array<Microsoft::WRL::ComPtr<ID3D12CommandAllocator>, kCommandListCount> commandAllocators_;
 
   // コマンドキュー
-  Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue;
+  Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue_;
 
   // コマンドリスト（A・P・B の 3 本）
-  std::array<Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList>, kCommandListCount_> commandLists_;
+  std::array<Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList>, kCommandListCount> commandLists_;
 
   // GetCommandList が返す、今積んでいる列（A か B）
-  ID3D12GraphicsCommandList *commandList = nullptr;
+  ID3D12GraphicsCommandList *commandList_ = nullptr;
 
   // このフレームで A を閉じて P・B を使い始めたか
   bool isSceneSplit_ = false;
 
   // WindowAPI
-  WindowSystem *windowSystem = nullptr;
+  WindowSystem *windowSystem_ = nullptr;
 
   // スワップチェーン
-  Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain = nullptr;
+  Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain_ = nullptr;
 
   DXGI_SWAP_CHAIN_DESC1 swapChainDesc{};
 
   // 深度バッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource_ = nullptr;
 
   // RTV用ヒープ
-  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvDescriptorHeap;
-  uint32_t descriptorSizeRTV;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvDescriptorHeap_;
+  uint32_t descriptorSizeRTV_;
 
   // SRV用ヒープ
   // Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap;
   // uint32_t descriptorSizeSRV;
 
   // DSV用ヒープ
-  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvDescriptorHeap;
-  uint32_t descriptorSizeDSV;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvDescriptorHeap_;
+  uint32_t descriptorSizeDSV_;
 
   // スワップチェーンからRTVに引っ張ってくるリソース(バックバッファ)
-  static constexpr uint32_t kSwapChainBufferCount_ = 2; // バックバッファの数（ダブルバッファ）
-  static constexpr UINT kMaxRtvCount_ = 64;              // RTV のヒープに入る数
-  static constexpr UINT kMaxDsvCount_ = 1;               // DSV のヒープに入る数
-  std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kSwapChainBufferCount_> swapChainResources;
+  static constexpr uint32_t kSwapChainBufferCount = 2; // バックバッファの数（ダブルバッファ）
+  static constexpr UINT kMaxRtvCount = 64;              // RTV のヒープに入る数
+  static constexpr UINT kMaxDsvCount = 1;               // DSV のヒープに入る数
+  std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kSwapChainBufferCount> swapChainResources_;
 
   // 取得したRTVハンドル
-  D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[kSwapChainBufferCount_];
+  D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles_[kSwapChainBufferCount];
 
   D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 
@@ -94,13 +94,13 @@ private:
   uint32_t useRtvIndex_ = 0;
 
   // フェンスカウント
-  uint64_t fenceValue;
+  uint64_t fenceValue_;
 
   // フェンス
-  Microsoft::WRL::ComPtr<ID3D12Fence> fence = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Fence> fence_ = nullptr;
 
   // フェンスイベント
-  HANDLE fenceEvent;
+  HANDLE fenceEvent_;
 
   // ビューポート
   D3D12_VIEWPORT viewport{};
@@ -109,13 +109,13 @@ private:
   D3D12_RECT scissorRect{};
 
   // dxcユーティリティ
-  Microsoft::WRL::ComPtr<IDxcUtils> dxcUtils = nullptr;
+  Microsoft::WRL::ComPtr<IDxcUtils> dxcUtils_ = nullptr;
 
   // dxcコンパイラ
-  Microsoft::WRL::ComPtr<IDxcCompiler3> dxcCompiler = nullptr;
+  Microsoft::WRL::ComPtr<IDxcCompiler3> dxcCompiler_ = nullptr;
 
   // インクルードハンドラ
-  Microsoft::WRL::ComPtr<IDxcIncludeHandler> includeHandler = nullptr;
+  Microsoft::WRL::ComPtr<IDxcIncludeHandler> includeHandler_ = nullptr;
 
   // リソースバリア
   D3D12_RESOURCE_BARRIER barrier{};
@@ -281,7 +281,7 @@ public:
   /// 指定インデックスのRTV CPUハンドルを取得
   /// </summary>
   D3D12_CPU_DESCRIPTOR_HANDLE GetRtvCpuDescriptorHandle(uint32_t index) {
-      return GetCPUDescriptorHandle(rtvDescriptorHeap, descriptorSizeRTV, index);
+      return GetCPUDescriptorHandle(rtvDescriptorHeap_, descriptorSizeRTV_, index);
   }
 
   /// <summary>
@@ -289,20 +289,20 @@ public:
   /// </summary>
   /// <returns></returns>
   /// <returns></returns>
-  ID3D12Device *GetDevice() const { return device.Get(); }
+  ID3D12Device *GetDevice() const { return device_.Get(); }
 
   /// <summary>
   /// 今積んでいる命令の列（BeginScene3DCommandLists より前は A、後は B）
   /// </summary>
   ID3D12GraphicsCommandList *GetCommandList() const {
-    return commandList;
+    return commandList_;
   }
 
   /// <summary>
   /// 深度だけの描画とマス分けの CS を積む命令の列（P）。GPU では A の後、B の前に動く
   /// </summary>
   ID3D12GraphicsCommandList *GetPrepassCommandList() const {
-    return commandLists_[kCommandListPrepass_].Get();
+    return commandLists_[kCommandListPrepass].Get();
   }
 
   /// <summary>
@@ -312,26 +312,26 @@ public:
   void BeginScene3DCommandLists();
 
   ID3D12CommandQueue *GetCommandQueue() const {
-    return commandQueue.Get();
+    return commandQueue_.Get();
   }
 
   ID3D12Resource *GetDepthStencilResource() const {
-    return depthStencilResource.Get();
+    return depthStencilResource_.Get();
   }
 
   /// <summary>
   /// バックバッファのRTVハンドルを取得
   /// </summary>
   D3D12_CPU_DESCRIPTOR_HANDLE GetBackBufferRtvHandle() const {
-      UINT backBufferIndex = swapChain->GetCurrentBackBufferIndex();
-      return rtvHandles[backBufferIndex];
+      UINT backBufferIndex = swapChain_->GetCurrentBackBufferIndex();
+      return rtvHandles_[backBufferIndex];
   }
 
   /// <summary>
   /// DSVハンドルの取得
   /// </summary>
   D3D12_CPU_DESCRIPTOR_HANDLE GetDsvCpuDescriptorHandle() {
-      return GetCPUDescriptorHandle(dsvDescriptorHeap, descriptorSizeDSV, 0);
+      return GetCPUDescriptorHandle(dsvDescriptorHeap_, descriptorSizeDSV_, 0);
   }
 
   /// <summary>
@@ -404,9 +404,9 @@ public:
   /// <param name="FPS"></param>
   void SetFPS(bool isLockFPS) {
     if (isLockFPS) {
-      set60FPS = true;
+      set60FPS_ = true;
     } else {
-      set60FPS = false;
+      set60FPS_ = false;
     }
   };
 
@@ -427,7 +427,7 @@ private:
   // 記録時間
   std::chrono::steady_clock::time_point reference_;
 
-  bool set60FPS = false;
+  bool set60FPS_ = false;
 
   // 3D を描く先（HDR の画面）の RTV
   D3D12_CPU_DESCRIPTOR_HANDLE sceneRtvHandle_{};
@@ -440,7 +440,7 @@ public:
   // static const uint32_t kMaxSRVCount;
 
 public:
-  size_t GetSwapChainResourceNum() const { return swapChainResources.size(); }
+  size_t GetSwapChainResourceNum() const { return swapChainResources_.size(); }
 };
 
 } // namespace Engine

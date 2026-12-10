@@ -23,14 +23,14 @@ static_assert(sizeof(LightManager::SpotLight) == 64, "SpotLight はシェーダ�
 void LightManager::Initialize(Engine::Dx12Core *dx12Core) {
 	dx12Core_ = dx12Core;
 
-	pointLights_.reserve(kMaxPointLights_);
-	spotLights_.reserve(kMaxSpotLights_);
+	pointLights_.reserve(kMaxPointLights);
+	spotLights_.reserve(kMaxSpotLights);
 
 	// 名簿のバッファは上限の大きさで最初に 1 回だけ作る
-	pointLightResource_ = dx12Core_->CreateBufferResource(sizeof(PointLight) * kMaxPointLights_);
+	pointLightResource_ = dx12Core_->CreateBufferResource(sizeof(PointLight) * kMaxPointLights);
 	pointLightResource_->Map(0, nullptr, reinterpret_cast<void **>(&pointLightData_));
 
-	spotLightResource_ = dx12Core_->CreateBufferResource(sizeof(SpotLight) * kMaxSpotLights_);
+	spotLightResource_ = dx12Core_->CreateBufferResource(sizeof(SpotLight) * kMaxSpotLights);
 	spotLightResource_->Map(0, nullptr, reinterpret_cast<void **>(&spotLightData_));
 
 	// 定数バッファは 256 バイト単位で作る
@@ -46,9 +46,9 @@ void LightManager::Clear() {
 }
 
 void LightManager::AddPointLight(const PointLight &light) {
-	if (pointLights_.size() >= kMaxPointLights_) {
+	if (pointLights_.size() >= kMaxPointLights) {
 		if (!hasReportedOverflow_) {
-			Engine::Logger::Log("[LightManager] 点の光が上限 " + std::to_string(kMaxPointLights_) + " を超えた\n");
+			Engine::Logger::Log("[LightManager] 点の光が上限 " + std::to_string(kMaxPointLights) + " を超えた\n");
 			hasReportedOverflow_ = true;
 		}
 		assert(false && "LightManager: 点の光が上限を超えた");
@@ -58,9 +58,9 @@ void LightManager::AddPointLight(const PointLight &light) {
 }
 
 void LightManager::AddSpotLight(const SpotLight &light) {
-	if (spotLights_.size() >= kMaxSpotLights_) {
+	if (spotLights_.size() >= kMaxSpotLights) {
 		if (!hasReportedOverflow_) {
-			Engine::Logger::Log("[LightManager] スポットライトが上限 " + std::to_string(kMaxSpotLights_) + " を超えた\n");
+			Engine::Logger::Log("[LightManager] スポットライトが上限 " + std::to_string(kMaxSpotLights) + " を超えた\n");
 			hasReportedOverflow_ = true;
 		}
 		assert(false && "LightManager: スポットライトが上限を超えた");
@@ -88,12 +88,12 @@ void LightManager::DrawRanges() const {
 		return;
 	}
 	LineRenderer *lineRenderer = LineRenderer::GetInstance();
-	const float step = 2.0f * std::numbers::pi_v<float> / kRangeCircleSegments_;
+	const float step = 2.0f * std::numbers::pi_v<float> / kRangeCircleSegments;
 
 	// 中心 center、半径 radius の円を、互いに直交する 2 本の軸 axisA・axisB が張る面に描く
 	auto drawCircle = [&](const Engine::Vector3 &center, const Engine::Vector3 &axisA, const Engine::Vector3 &axisB, float radius,
 	                      const Engine::Vector4 &color) {
-		for (int i = 0; i < kRangeCircleSegments_; ++i) {
+		for (int i = 0; i < kRangeCircleSegments; ++i) {
 			const float a0 = step * i;
 			const float a1 = step * (i + 1);
 			const Engine::Vector3 p0 = center + axisA * (std::cos(a0) * radius) + axisB * (std::sin(a0) * radius);
@@ -139,8 +139,8 @@ void LightManager::DrawRanges() const {
 
 void LightManager::DrawImGui() {
 #ifdef USE_IMGUI
-	ImGui::Text("Point Lights %u / %u", GetPointLightCount(), kMaxPointLights_);
-	ImGui::Text("Spot Lights  %u / %u", GetSpotLightCount(), kMaxSpotLights_);
+	ImGui::Text("Point Lights %u / %u", GetPointLightCount(), kMaxPointLights);
+	ImGui::Text("Spot Lights  %u / %u", GetSpotLightCount(), kMaxSpotLights);
 	ImGui::Checkbox("Show Light Ranges", &showRanges_);
 	ImGui::SameLine();
 	ImGui::TextDisabled("(scenes that draw lines)");

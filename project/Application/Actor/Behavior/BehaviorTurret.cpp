@@ -118,11 +118,11 @@ Engine::Vector3 BehaviorTurret::PredictPlayerPos(const RailCamera* rail, const E
   // 弾が自機より速いので、くり返すと届く時間は 1 つの値に近づく
   Engine::Vector3 future = playerPos;
   float frames = Length(playerPos - myPos) / bulletSpeed;
-  for (int i = 0; i < kPredictIterations_; ++i) {
+  for (int i = 0; i < kPredictIterations; ++i) {
     const float t = (std::min)(nowT + tPerFrame * frames, maxT);
     // RailCamera::Update と同じ作り方で、その t のレールの位置と向きを出す
     Engine::Vector3 railPos = rail->CalcPosition(t);
-    railPos.y += RailCamera::kRailHeight_;
+    railPos.y += RailCamera::kRailHeight;
     const Engine::Vector3 forward = rail->CalcTangent(t);
     const Engine::Vector3 right = SafeNormalize(Cross(worldUp, forward));
     const Engine::Vector3 up = SafeNormalize(Cross(forward, right));

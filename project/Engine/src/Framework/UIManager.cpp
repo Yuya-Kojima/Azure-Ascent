@@ -292,13 +292,13 @@ void UIManager::DrawNodeProperties(UINode *node) {
         Engine::FontManager::GetInstance()->GetLoadedFontNames();
     if (ImGui::BeginCombo("Font", node->fontName.c_str())) {
       for (const auto &f : loadedFonts) {
-        bool is_selected = (node->fontName == f);
-        if (ImGui::Selectable(f.c_str(), is_selected)) {
+        bool isSelected = (node->fontName == f);
+        if (ImGui::Selectable(f.c_str(), isSelected)) {
           node->fontName = f;
           if (node->textObject)
             node->textObject->Initialize(renderer_, node->fontName);
         }
-        if (is_selected)
+        if (isSelected)
           ImGui::SetItemDefaultFocus();
       }
       ImGui::EndCombo();

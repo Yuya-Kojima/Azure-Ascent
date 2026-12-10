@@ -40,7 +40,7 @@ namespace {
 // 自機の調整値のファイル
 const char *const kPlayerConfigPath = "resources/config/PlayerConfig.json";
 // 1 フレームの秒数
-const float kFrameTime_ = Engine::kFixedDeltaTime;
+const float kFrameTime = Engine::kFixedDeltaTime;
 // 照準の奥の目標地点までの距離（m）
 constexpr float kAimRayDistance = 1000.0f;
 // 姿勢基底の軸数（右・上・前）
@@ -177,18 +177,18 @@ void Player::Update() {
   // 速さを持つので、照準より遅れて加速し、少し滑ってから止まる
   {
     const float omega =
-        kFollowSettleFactor_ / (std::max)(actionConfig_.playerFollowTime, kFrameTime_);
+        kFollowSettleFactor / (std::max)(actionConfig_.playerFollowTime, kFrameTime);
     const float damping = 2.0f * actionConfig_.playerFollowDamping * omega;
     const Engine::Vector2 accel = {
         omega * omega * (targetLocal.x - framingOffset_.x) - damping * framingVelocity2D_.x,
         omega * omega * (targetLocal.y - framingOffset_.y) - damping * framingVelocity2D_.y};
-    framingVelocity2D_.x += accel.x * kFrameTime_;
-    framingVelocity2D_.y += accel.y * kFrameTime_;
+    framingVelocity2D_.x += accel.x * kFrameTime;
+    framingVelocity2D_.y += accel.y * kFrameTime;
   }
 
   // 自機が構図の中で動いた量（右・上、m/フレーム）。構図そのものの移動・回転は含めない
-  const float localVelX = framingVelocity2D_.x * kFrameTime_;
-  const float localVelY = framingVelocity2D_.y * kFrameTime_;
+  const float localVelX = framingVelocity2D_.x * kFrameTime;
+  const float localVelY = framingVelocity2D_.y * kFrameTime;
   framingOffset_.x += localVelX;
   framingOffset_.y += localVelY;
 
@@ -202,7 +202,7 @@ void Player::Update() {
       // 前のフレームの向きから今の向きへ、レールの上の軸まわりに回った角度（右が正）
       const float turnSin = Engine::Dot(Engine::Cross(prevRailForward_, railForward), camera_->GetRailUp());
       measuredTurn = std::asin(std::clamp(turnSin, -1.0f, 1.0f)) * kRadToDeg * kFramesPerSecond;
-      measuredTurn = std::clamp(measuredTurn, -kMaxRailTurnRate_, kMaxRailTurnRate_);
+      measuredTurn = std::clamp(measuredTurn, -kMaxRailTurnRate, kMaxRailTurnRate);
     }
     prevRailForward_ = railForward;
     hasPrevRailForward_ = true;

@@ -672,7 +672,7 @@ FractureDebris::Look ClearSequence::GetDebrisLook(
 
 Engine::Vector3 ClearSequence::MoteDirection(size_t index) const {
   // 球の上に偏りなく並べた向き（上下は縮めて横へ広げる）を、水平な右・上・前の向きで置く
-  const float count = float(kMoteCount_);
+  const float count = float(kMoteCount);
   const float y = 1.0f - 2.0f * (float(index) + 0.5f) / count;
   const float ring = std::sqrt((std::max)(1.0f - y * y, 0.0f));
   const float angle = float(index) * kGoldenAngle;
@@ -710,10 +710,10 @@ float ClearSequence::MoteRadiusAt(size_t index, float time) const {
 
 float ClearSequence::GatheredAt(float time) const {
   float sum = 0.0f;
-  for (size_t index = 0; index < kMoteCount_; ++index) {
+  for (size_t index = 0; index < kMoteCount; ++index) {
     sum += MoteReturnAt(index, time);
   }
-  return sum / float(kMoteCount_);
+  return sum / float(kMoteCount);
 }
 
 //===========================
@@ -926,7 +926,7 @@ void ClearSequence::UpdateLights() {
   isMoteVisible_ = isActive_ && timer_ >= BlastStart() && timer_ < PillarStart();
   if (isMoteVisible_) {
     const Engine::Vector4 moteColor = ToColor(glowColor_, moteIntensity_);
-    for (size_t index = 0; index < kMoteCount_; ++index) {
+    for (size_t index = 0; index < kMoteCount; ++index) {
       const float back = MoteReturnAt(index, timer_);
       // 戻りきった粒は玉の中に消える
       const float radius =

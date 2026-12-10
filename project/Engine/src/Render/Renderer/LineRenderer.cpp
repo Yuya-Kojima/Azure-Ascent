@@ -58,7 +58,7 @@ void LineRenderer::Render(const Engine::Matrix4x4& viewProjectionMatrix) {
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
     
     // ルートパラメータの設定
-    commandList->SetGraphicsRootConstantBufferView(kRootTransform_, constBuffer_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(kRootTransform, constBuffer_->GetGPUVirtualAddress());
 
     // 描画
     commandList->DrawInstanced(static_cast<UINT>(vertices_.size()), 1, 0, 0);
@@ -68,10 +68,10 @@ void LineRenderer::Render(const Engine::Matrix4x4& viewProjectionMatrix) {
 }
 
 void LineRenderer::CreateRootSignature() {
-    D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
-    rootParameters[kRootTransform_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-    rootParameters[kRootTransform_].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-    rootParameters[kRootTransform_].Descriptor.ShaderRegister = 0; // b0
+    D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
+    rootParameters[kRootTransform].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    rootParameters[kRootTransform].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+    rootParameters[kRootTransform].Descriptor.ShaderRegister = 0; // b0
 
     D3D12_ROOT_SIGNATURE_DESC rootSignatureDesc{};
     rootSignatureDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;

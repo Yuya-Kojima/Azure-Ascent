@@ -38,8 +38,8 @@ public:
 
 private:
   std::unique_ptr<Engine::Sprite> plate_;
-  static constexpr size_t kEdgeCount_ = 3; // 縁の線の数（上・左・下）
-  std::array<std::unique_ptr<Engine::Sprite>, kEdgeCount_> edges_; // 上・左・下の縁の線
+  static constexpr size_t kEdgeCount = 3; // 縁の線の数（上・左・下）
+  std::array<std::unique_ptr<Engine::Sprite>, kEdgeCount> edges_; // 上・左・下の縁の線
 };
 
 /// <summary>

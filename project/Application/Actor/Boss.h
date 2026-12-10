@@ -196,8 +196,8 @@ private:
 
   std::unique_ptr<ActionState> action_; // 今の動き
   float stateTimer_ = 0.0f;              // 今の動き（形態変化の間は形態変化）に入ってからの秒数
-  static constexpr float kFrameSeconds_ = Engine::kFixedDeltaTime;      // 1 フレームの秒数
-  static constexpr int kAttackStepBeforeFirst_ = -1; // 形態変化のあと、まだ 1 回も攻撃していないときの attackStep_
+  static constexpr float kFrameSeconds = Engine::kFixedDeltaTime;      // 1 フレームの秒数
+  static constexpr int kAttackStepBeforeFirst = -1; // 形態変化のあと、まだ 1 回も攻撃していないときの attackStep_
   int attackStep_ = 0;                                // 形態変化のあとに出した攻撃の回数
   BossAttackPattern attackPattern_ = BossAttackPattern::Barrage; // 次に出す攻撃
   int dashCooldown_ = 0;  // 突進のクールダウン管理用

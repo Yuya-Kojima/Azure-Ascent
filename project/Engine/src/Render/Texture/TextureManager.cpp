@@ -23,12 +23,12 @@ void TextureManager::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *
   srvManager_ = srvManager;
 
   // SRVの数と同数
-  // textureDatas.reserve(Dx12Core::kMaxSRVCount);
+  // textureDatas_.reserve(Dx12Core::kMaxSRVCount);
 }
 
 void TextureManager::Finalize() {
   TextureManager *instance = GetInstance();
-  instance->textureDatas.clear();
+  instance->textureDatas_.clear();
   instance->intermediateResources_.clear();
   instance->dx12Core_ = nullptr;
   instance->srvManager_ = nullptr;
@@ -36,7 +36,7 @@ void TextureManager::Finalize() {
 
 void TextureManager::LoadTexture(const std::string &filePath) {
 
-  if (textureDatas.contains(filePath)) {
+  if (textureDatas_.contains(filePath)) {
     return;
   }
 
@@ -87,7 +87,7 @@ void TextureManager::LoadTexture(const std::string &filePath) {
     }
   }
 
-  TextureData &textureData = textureDatas[filePath];
+  TextureData &textureData = textureDatas_[filePath];
 
   textureData.metadata = mipImages.GetMetadata();
   textureData.resource = dx12Core_->CreateTextureResource(textureData.metadata);
@@ -127,7 +127,7 @@ void TextureManager::LoadTexture(const std::string &filePath) {
 }
 
 void TextureManager::LoadTextureFromMemory(const std::string &name, const uint8_t *pixels, int width, int height) {
-  if (textureDatas.contains(name)) {
+  if (textureDatas_.contains(name)) {
     return;
   }
 
@@ -146,7 +146,7 @@ void TextureManager::LoadTextureFromMemory(const std::string &name, const uint8_
 
   const auto &meta = image.GetMetadata();
 
-  TextureData &textureData = textureDatas[name];
+  TextureData &textureData = textureDatas_[name];
   textureData.metadata = meta;
   textureData.resource = dx12Core_->CreateTextureResource(textureData.metadata);
 
@@ -173,40 +173,40 @@ void TextureManager::LoadTextureFromMemory(const std::string &name, const uint8_
 D3D12_GPU_DESCRIPTOR_HANDLE
 TextureManager::GetSrvHandleGPU(const std::string &filePath) const {
 
-  if (!textureDatas.contains(filePath)) {
+  if (!textureDatas_.contains(filePath)) {
     static std::unordered_set<std::string> loggedErrors;
     if (!loggedErrors.contains(filePath)) {
       Engine::Logger::Log("Texture not found in GetSrvHandleGPU: " + filePath + "\n");
       loggedErrors.insert(filePath);
     }
-    if (!textureDatas.empty()) {
-      return textureDatas.begin()->second.srvHandleGPU;
+    if (!textureDatas_.empty()) {
+      return textureDatas_.begin()->second.srvHandleGPU;
     }
     return D3D12_GPU_DESCRIPTOR_HANDLE{};
   }
 
-  const TextureData &textureData = textureDatas.at(filePath);
+  const TextureData &textureData = textureDatas_.at(filePath);
   return textureData.srvHandleGPU;
 }
 
 const DirectX::TexMetadata &
 TextureManager::GetMetaData(const std::string &filePath) const {
-  if (!textureDatas.contains(filePath)) {
-    if (!textureDatas.empty()) {
-      return textureDatas.begin()->second.metadata;
+  if (!textureDatas_.contains(filePath)) {
+    if (!textureDatas_.empty()) {
+      return textureDatas_.begin()->second.metadata;
     }
     static DirectX::TexMetadata emptyMeta{};
     return emptyMeta;
   }
-  const TextureData &textureData = textureDatas.at(filePath);
+  const TextureData &textureData = textureDatas_.at(filePath);
   return textureData.metadata;
 }
 
 uint32_t TextureManager::GetSrvIndex(const std::string &filePath) const {
 
-  assert(textureDatas.contains(filePath));
+  assert(textureDatas_.contains(filePath));
 
-  const TextureData &textureData = textureDatas.at(filePath);
+  const TextureData &textureData = textureDatas_.at(filePath);
   return textureData.srv.Index();
 }
 

@@ -109,15 +109,15 @@ void SkinnedObject::Update(float deltaTime) {
         object3dRenderer_->GetSkinningComputePipelineState());
 
     commandList->SetComputeRootDescriptorTable(
-        Object3dRenderer::kSkinningRootPalette_, skinCluster_.paletteSrvHandle.second);
+        Object3dRenderer::kSkinningRootPalette, skinCluster_.paletteSrvHandle.second);
     commandList->SetComputeRootDescriptorTable(
-        Object3dRenderer::kSkinningRootInputVertices_, skinCluster_.inputVertexSrvHandle.second);
+        Object3dRenderer::kSkinningRootInputVertices, skinCluster_.inputVertexSrvHandle.second);
     commandList->SetComputeRootDescriptorTable(
-        Object3dRenderer::kSkinningRootInfluences_, skinCluster_.influenceSrvHandle.second);
+        Object3dRenderer::kSkinningRootInfluences, skinCluster_.influenceSrvHandle.second);
     commandList->SetComputeRootDescriptorTable(
-        Object3dRenderer::kSkinningRootOutputVertices_, skinCluster_.skinnedVertexUavHandle.second);
+        Object3dRenderer::kSkinningRootOutputVertices, skinCluster_.skinnedVertexUavHandle.second);
     commandList->SetComputeRootConstantBufferView(
-        Object3dRenderer::kSkinningRootInformation_, skinCluster_.skinningInformationResource->GetGPUVirtualAddress());
+        Object3dRenderer::kSkinningRootInformation, skinCluster_.skinningInformationResource->GetGPUVirtualAddress());
 
     UINT numVertices =
         static_cast<UINT>(model_->GetModelData().vertices.size());

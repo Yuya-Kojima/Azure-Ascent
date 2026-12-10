@@ -191,7 +191,7 @@ void FloatingFortress::Initialize(Engine::Object3dRenderer *renderer,
   path_ = path;
   railCamera_ = railCamera;
   spawnT_ = spawnT;
-  pathSpanT_ = (std::max)(pathSeconds * kPathTPerSecond_, kMinPathSpanT);
+  pathSpanT_ = (std::max)(pathSeconds * kPathTPerSecond, kMinPathSpanT);
   heading_ = heading;
   state_ = std::make_unique<FlyState>(*this);
   parts_.fill(nullptr);
@@ -320,7 +320,7 @@ bool FloatingFortress::UpdateFly() {
 
   const Engine::Vector3 next = PathPoint(u);
   if (hasPosition_) {
-    velocity_ = (next - position_) * (1.0f / kFrameTime_);
+    velocity_ = (next - position_) * (1.0f / kFrameTime);
   }
   position_ = next;
   hasPosition_ = true;
@@ -328,7 +328,7 @@ bool FloatingFortress::UpdateFly() {
   if (heading_) {
     yaw_ = *heading_;
   } else {
-    const Engine::Vector3 d = PathPoint(u + kHeadingStep_) - PathPoint(u - kHeadingStep_);
+    const Engine::Vector3 d = PathPoint(u + kHeadingStep) - PathPoint(u - kHeadingStep);
     if (std::abs(d.x) + std::abs(d.z) > kHeadingEpsilon) {
       yaw_ = std::atan2(d.x, d.z);
     }
@@ -344,22 +344,22 @@ bool FloatingFortress::UpdateFly() {
 }
 
 void FloatingFortress::FollowPathAfterDeath() {
-  deadTime_ += kFrameTime_;
+  deadTime_ += kFrameTime;
   const bool isFalling = state_->IsFalling();
   if (isFalling) {
-    fallTime_ += kFrameTime_;
-    deadTiltRate_ = (std::min)(deadTiltRate_ + kFrameTime_ / config_.deadTiltSeconds, 1.0f);
+    fallTime_ += kFrameTime;
+    deadTiltRate_ = (std::min)(deadTiltRate_ + kFrameTime / config_.deadTiltSeconds, 1.0f);
   }
 
   // カメラの t ではなく自分の時計で道筋を進む。割れ始めてからは推力を失い、進む速さが減っていく
   const float thrust = isFalling ? std::exp(-config_.deadThrustLossRate * fallTime_) : 1.0f;
-  AdvanceDeadPath(deadPathU_, deadPathHeight_, thrust, kFrameTime_);
+  AdvanceDeadPath(deadPathU_, deadPathHeight_, thrust, kFrameTime);
 
   // 横の位置は道筋の上に置き、高さは道筋の上の高さから、割れ始めてから重力で落ちた分だけ下げる
   const float fallDepth = isFalling ? 0.5f * config_.deadGravity * fallTime_ * fallTime_ : 0.0f;
   const Engine::Vector3 onPath = PathPoint(deadPathU_);
   const Engine::Vector3 next = {onPath.x, deadPathHeight_ - fallDepth, onPath.z};
-  velocity_ = (next - position_) * (1.0f / kFrameTime_);
+  velocity_ = (next - position_) * (1.0f / kFrameTime);
   position_ = next;
 
   // 向きを、横に動く向きへだんだん回す
@@ -397,11 +397,11 @@ void FloatingFortress::FollowPathAfterDeath() {
 
 void FloatingFortress::AdvanceDeadPath(float &u, float &height, float thrust, float dt) const {
   const float n = static_cast<float>(path_.size() - 1);
-  const float uPerSecond = kPathTPerSecond_ / pathSpanT_ * n; // 生きている間に 1 秒に進む道筋の点の番号
+  const float uPerSecond = kPathTPerSecond / pathSpanT_ * n; // 生きている間に 1 秒に進む道筋の点の番号
 
   // 今いる所での、道筋自身の水平の速さ（m/秒）
-  const Engine::Vector3 d = PathPoint(u + kHeadingStep_) - PathPoint(u - kHeadingStep_);
-  const float pathSpeed = std::sqrt(d.x * d.x + d.z * d.z) / (2.0f * kHeadingStep_) * uPerSecond;
+  const Engine::Vector3 d = PathPoint(u + kHeadingStep) - PathPoint(u - kHeadingStep);
+  const float pathSpeed = std::sqrt(d.x * d.x + d.z * d.z) / (2.0f * kHeadingStep) * uPerSecond;
 
   // 上限を決めたあと、道筋自身が上限より速い所では、上限の速さになるよう進む番号を減らす
   const float rate =
@@ -441,7 +441,7 @@ bool FloatingFortress::UpdateEnduring() {
   if (!hasPassedOver_) {
     return false;
   }
-  enduringTimer_ += kFrameTime_;
+  enduringTimer_ += kFrameTime;
 
   // 頭上を過ぎて初めて見える位置に入ったら、そのときの水平の速さを、これから先に進む速さの上限にする
   if (!hasDeadSpeedLimit_ && IsInDeathView()) {
@@ -480,20 +480,20 @@ bool FloatingFortress::KeepsClearOfCamera() const {
   }
   const BigEnemyDeath::Config &config = EffectManager::GetInstance()->GetDeathConfig();
   const float cameraTPerSecond = railCamera_->GetCurrentSpeed();
-  const int releaseFrame = static_cast<int>(std::round(config.crackSeconds / kFrameTime_));
+  const int releaseFrame = static_cast<int>(std::round(config.crackSeconds / kFrameTime));
 
   // 割れ始めてから大爆発までの本体の位置を、毎フレームの動きと同じ計算で求め、その時のカメラとの距離を確かめる
   float u = deadPathU_;
   float height = deadPathHeight_;
   for (int f = 0; f <= releaseFrame; ++f) {
-    const float s = static_cast<float>(f) * kFrameTime_;
+    const float s = static_cast<float>(f) * kFrameTime;
     if (f > 0) {
-      AdvanceDeadPath(u, height, std::exp(-config_.deadThrustLossRate * s), kFrameTime_);
+      AdvanceDeadPath(u, height, std::exp(-config_.deadThrustLossRate * s), kFrameTime);
     }
     const Engine::Vector3 onPath = PathPoint(u);
     const Engine::Vector3 body = {onPath.x, height - 0.5f * config_.deadGravity * s * s, onPath.z};
     Engine::Vector3 camera = railCamera_->CalcPosition(railCamera_->GetT() + cameraTPerSecond * s);
-    camera.y += RailCamera::kRailHeight_;
+    camera.y += RailCamera::kRailHeight;
     if (Engine::Length(body - camera) < config_.deathMinClearance) {
       return false;
     }

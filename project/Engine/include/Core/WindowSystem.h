@@ -13,9 +13,9 @@ namespace Engine {
 class WindowSystem {
 
 private:
-  HWND hwnd = nullptr;
+  HWND hwnd_ = nullptr;
 
-  WNDCLASS wc{};
+  WNDCLASS wc_{};
 
 public:
   // 静的メンバ関数
@@ -50,13 +50,13 @@ public:
   /// hwndゲッター
   /// </summary>
   /// <returns></returns>
-  HWND GetHwnd() const { return hwnd; }
+  HWND GetHwnd() const { return hwnd_; }
 
   /// <summary>
   /// hInstanceゲッター
   /// </summary>
   /// <returns></returns>
-  HINSTANCE GetHInstance() const { return wc.hInstance; }
+  HINSTANCE GetHInstance() const { return wc_.hInstance; }
 
   /// <summary>
   /// メッセージ処理

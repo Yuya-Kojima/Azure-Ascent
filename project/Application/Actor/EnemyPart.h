@@ -98,7 +98,7 @@ private:
   /// </summary>
   void UpdateFire();
 
-  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime;       // 1 フレームの秒数
+  static constexpr float kFrameTime = Engine::kFixedDeltaTime;       // 1 フレームの秒数
   static Config config_; // すべての部品で共有する調整値
 
   IEnemyPartOwner *owner_ = nullptr;

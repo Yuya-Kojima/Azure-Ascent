@@ -59,12 +59,12 @@ void Fade::Initialize(SpriteRenderer *spriteRenderer,
 
   // 雲遷移用の全画面スプライト。雲の形・流れはすべてシェーダー側で作る
   cloudSprite_ = std::make_unique<Sprite>();
-  cloudSprite_->Initialize(spriteRenderer_, kCloudTexturePath_);
+  cloudSprite_->Initialize(spriteRenderer_, kCloudTexturePath);
   cloudSprite_->SetAnchorPoint({0.0f, 0.0f});
   cloudSprite_->SetPosition({0.0f, 0.0f});
   cloudSprite_->SetSize(
       {float(Engine::WindowSystem::kClientWidth), float(Engine::WindowSystem::kClientHeight)});
-  cloudSprite_->SetUIEffectParams(0.0f, kCloudEffectType_);
+  cloudSprite_->SetUIEffectParams(0.0f, kCloudEffectType);
 
   state_ = State::Idle;
   alpha_ = 1.0f;
@@ -74,7 +74,7 @@ void Fade::Initialize(SpriteRenderer *spriteRenderer,
   // 黒で初期化
   color_ = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
 
-  ApplyToSprite_();
+  ApplyToSprite();
 }
 
 void Fade::Finalize() {
@@ -113,7 +113,7 @@ void Fade::StartFadeOut(float durationSec, FadeType type, const Engine::Vector4 
   target_ = 1.0f;
   speed_ = 1.0f / durationSec;
 
-  ApplyToSprite_();
+  ApplyToSprite();
 }
 
 void Fade::StartFadeIn(float durationSec, FadeType type, const Engine::Vector4 &color,
@@ -134,7 +134,7 @@ void Fade::StartFadeIn(float durationSec, FadeType type, const Engine::Vector4 &
     alpha_ = 1.0f;
   }
 
-  ApplyToSprite_();
+  ApplyToSprite();
 }
 
 void Fade::Update(float deltaTime) {
@@ -150,9 +150,9 @@ void Fade::Update(float deltaTime) {
   cloudSprite_->Update(uv);
 
   // 雲が見えている間は時間を進めて流し続ける（覆いきって待機している間も含む）
-  if (IsCloudType_() && alpha_ > 0.0f) {
+  if (IsCloudType() && alpha_ > 0.0f) {
     cloudTime_ += deltaTime;
-    cloudSprite_->SetUIEffectParams(cloudTime_, kCloudEffectType_);
+    cloudSprite_->SetUIEffectParams(cloudTime_, kCloudEffectType);
   }
 
   if (state_ == State::Idle) {
@@ -175,7 +175,7 @@ void Fade::Update(float deltaTime) {
   }
 
   alpha_ = std::clamp(alpha_, 0.0f, 1.0f);
-  ApplyToSprite_();
+  ApplyToSprite();
 }
 
 void Fade::Draw() {
@@ -187,7 +187,7 @@ void Fade::Draw() {
     return;
   }
 
-  if (IsCloudType_()) {
+  if (IsCloudType()) {
     // 雲は UIEffect のパイプラインで描き、後続の 2D 描画のために通常設定へ戻す
     spriteRenderer_->BeginUIEffect();
     cloudSprite_->DrawUIEffect();
@@ -202,7 +202,7 @@ Fade::Fade() = default;
 
 Fade::~Fade() = default;
 
-void Fade::ApplyPlate_(float eased) {
+void Fade::ApplyPlate(float eased) {
   const PlateLayout &layout = kPlateLayouts[static_cast<size_t>(type_)];
   const float screenWidth = float(Engine::WindowSystem::kClientWidth);
   const float screenHeight = float(Engine::WindowSystem::kClientHeight);
@@ -218,7 +218,7 @@ void Fade::ApplyPlate_(float eased) {
                     layout.growsHeight ? screenHeight * eased : screenHeight});
 }
 
-void Fade::ApplyCloud_(float eased) {
+void Fade::ApplyCloud(float eased) {
   // 雲の色（color_ の rgb）。透明度はシェーダー側で進行度と雲の濃さから決める
   Engine::Vector4 c = color_;
   c.w = 1.0f;
@@ -238,31 +238,31 @@ void Fade::ApplyCloud_(float eased) {
                                   glowStrength, isDescend);
 }
 
-bool Fade::IsCloudType_() const {
+bool Fade::IsCloudType() const {
   return type_ == FadeType::Cloud || type_ == FadeType::CloudDescend;
 }
 
-void Fade::ApplyToSprite_() {
+void Fade::ApplyToSprite() {
   if (!sprite_) {
     return;
   }
 
   float t = std::clamp(alpha_, 0.0f, 1.0f);
-  float eased = ApplyEasing_(t, easing_);
+  float eased = ApplyEasing(t, easing_);
 
-  ApplyByType_(eased);
+  ApplyByType(eased);
 }
 
-float Fade::ApplyEasing_(float t, EasingType easing) {
+float Fade::ApplyEasing(float t, EasingType easing) {
   t = std::clamp(t, 0.0f, 1.0f);
   return kEasingFunctions[static_cast<size_t>(easing)](t);
 }
 
-void Fade::ApplyByType_(float eased) {
-  if (IsCloudType_()) {
-    ApplyCloud_(eased);
+void Fade::ApplyByType(float eased) {
+  if (IsCloudType()) {
+    ApplyCloud(eased);
   } else {
-    ApplyPlate_(eased);
+    ApplyPlate(eased);
   }
 }
 

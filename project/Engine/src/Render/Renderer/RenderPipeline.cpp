@@ -23,7 +23,7 @@ void RenderPipeline::Initialize(Engine::Dx12Core* dx12Core, Engine::SrvManager* 
   bloom_->Initialize(dx12Core, srvManager, Engine::WindowSystem::kClientWidth, Engine::WindowSystem::kClientHeight);
 
   // モーションブラー用のHistoryテクスチャ初期化
-  for (uint32_t i = 0; i < kHistoryTextureCount_; ++i) {
+  for (uint32_t i = 0; i < kHistoryTextureCount; ++i) {
     historyTextures_[i] = std::make_unique<RenderTexture>();
     historyTextures_[i]->Initialize(dx12Core, srvManager, Engine::WindowSystem::kClientWidth, Engine::WindowSystem::kClientHeight, kRenderTargetClearValue, DXGI_FORMAT_R16G16B16A16_FLOAT);
     historyTextures_[i]->Clear(dx12Core);
@@ -91,17 +91,17 @@ void RenderPipeline::DrawPostProcess(Engine::Dx12Core* dx12Core, Engine::SrvMana
   if (currentScenePostProcess) {
     currentScenePostProcess->SetBloomSrvIndex(bloomSrvIndex);
     
-    uint32_t prevHistoryIndex = (currentHistoryIndex_ + 1) % kHistoryTextureCount_;
+    uint32_t prevHistoryIndex = (currentHistoryIndex_ + 1) % kHistoryTextureCount;
     currentScenePostProcess->SetHistorySrvIndex(historyTextures_[prevHistoryIndex]->GetSrvIndex());
     
     historyTextures_[currentHistoryIndex_]->TransitionToRenderTarget(dx12Core);
     
     // MRTの設定：[0] バックバッファ(またはエディタテクスチャ), [1] 次フレーム用History
     D3D12_CPU_DESCRIPTOR_HANDLE targetRtv = isEditorMode_ ? editorGameViewTexture_->GetRtvHandle() : dx12Core->GetBackBufferRtvHandle();
-    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[PostProcess::kRenderTargetCount_] = { targetRtv, historyTextures_[currentHistoryIndex_]->GetRtvHandle() };
+    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[PostProcess::kRenderTargetCount] = { targetRtv, historyTextures_[currentHistoryIndex_]->GetRtvHandle() };
     
     auto commandList = dx12Core->GetCommandList();
-    commandList->OMSetRenderTargets(PostProcess::kRenderTargetCount_, rtvHandles, false, nullptr);
+    commandList->OMSetRenderTargets(PostProcess::kRenderTargetCount, rtvHandles, false, nullptr);
     
     // DepthBufferをSRVとして読み取るために状態遷移
     dx12Core->TransitionResource(dx12Core->GetDepthStencilResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);

@@ -43,7 +43,7 @@ RailCamera::RailCamera() {
   transform_.rotate = {0.0f, 0.0f, 0.0f};
   transform_.translate = {0.0f, 0.0f, 0.0f};
 
-  fov_ = kDefaultFov_;
+  fov_ = kDefaultFov;
   aspectRatio_ = Engine::WindowSystem::kClientAspectRatio;
   nearClip_ = kNearClip;
   farClip_ = kFarClip;
@@ -99,7 +99,7 @@ void RailCamera::Update() {
   const Engine::Vector3 right = Engine::SafeNormalize(Engine::Cross(worldUp, tangentNow));
   const Engine::Vector3 upApprox = Engine::SafeNormalize(Engine::Cross(tangentNow, right)); // レールの近似上方向
   railPos_ = CalcPosition(t_);
-  railPos_.y += kRailHeight_;
+  railPos_.y += kRailHeight;
   railForward_ = tangentNow;
   railRight_ = right;
   railUp_ = upApprox;
@@ -340,7 +340,7 @@ float RailCamera::GetEventSpeedScale() const {
 void RailCamera::PunchZoom(const Engine::Vector3 &anchor, float fovScale, float inSeconds,
                            float holdSeconds, float outSeconds) {
   zoomPunchAnchor_ = anchor;
-  zoomPunchFovScale_ = std::clamp(fovScale, kMinZoomPunchFovScale_, 1.0f);
+  zoomPunchFovScale_ = std::clamp(fovScale, kMinZoomPunchFovScale, 1.0f);
   zoomPunchIn_ = (std::max)(inSeconds, 0.0f);
   zoomPunchHold_ = (std::max)(holdSeconds, 0.0f);
   zoomPunchOut_ = (std::max)(outSeconds, 0.0f);
@@ -435,5 +435,5 @@ void RailCamera::ResetEventControls() {
   lookReleaseTimer_ = 0.0f;
   lookReleaseSeconds_ = 0.0f;
   focusWeight_ = 0.0f;
-  fov_ = kDefaultFov_;
+  fov_ = kDefaultFov;
 }

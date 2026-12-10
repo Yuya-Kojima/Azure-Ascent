@@ -19,17 +19,17 @@ void SkyboxRenderer::CreateRootSignature() {
   // 1 : TransformationMatrix (VS b0)
   // 2 : TextureCube SRV (t0)
   //========================
-  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
 
   // Material
-  rootParameters[kRootMaterial_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[kRootMaterial_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameters[kRootMaterial_].Descriptor.ShaderRegister = 0;
+  rootParameters[kRootMaterial].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kRootMaterial].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameters[kRootMaterial].Descriptor.ShaderRegister = 0;
 
   // Transformation
-  rootParameters[kRootTransform_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[kRootTransform_].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-  rootParameters[kRootTransform_].Descriptor.ShaderRegister = 0;
+  rootParameters[kRootTransform].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kRootTransform].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  rootParameters[kRootTransform].Descriptor.ShaderRegister = 0;
 
   // TextureCube SRV
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
@@ -39,10 +39,10 @@ void SkyboxRenderer::CreateRootSignature() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[kRootTexture_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[kRootTexture_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameters[kRootTexture_].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameters[kRootTexture_].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kRootTexture].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kRootTexture].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameters[kRootTexture].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameters[kRootTexture].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   //========================

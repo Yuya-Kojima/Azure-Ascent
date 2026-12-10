@@ -14,5 +14,5 @@ private:
   // 動きの種類 moveType の動き方を、config の値で作る
   static std::unique_ptr<IEnemyBehavior> CreateBehavior(MoveType moveType, const ZakoBehaviorConfig &config);
 
-  static constexpr float kSpawnScale_ = 3.0f; // プレハブに大きさがないときの大きさ
+  static constexpr float kSpawnScale = 3.0f; // プレハブに大きさがないときの大きさ
 };

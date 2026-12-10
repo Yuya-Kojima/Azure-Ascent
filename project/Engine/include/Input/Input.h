@@ -68,9 +68,9 @@ private:
   std::array<InputPadState, 4> pads_{};
 
 private:
-  void UpdateKeyboard_();
-  void UpdateMouse_();
-  void UpdatePad_();
+  void UpdateKeyboard();
+  void UpdateMouse();
+  void UpdatePad();
 };
 
 } // namespace Engine

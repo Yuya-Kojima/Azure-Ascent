@@ -14,7 +14,7 @@
 class RailCamera : public Engine::ICamera {
 public:
   // レールの線からカメラまでの高さ（m）
-  static constexpr float kRailHeight_ = 2.5f;
+  static constexpr float kRailHeight = 2.5f;
 
   /// <summary>
   /// レールカメラの構図の調整値（resources/config/RailCameraConfig.json）
@@ -222,7 +222,7 @@ private:
   float zoomPunchHold_ = 0.0f;
   float zoomPunchOut_ = 0.0f;
   float zoomPunchTimer_ = -1.0f; // 押し込み始めてからの秒数（負なら押し込んでいない）
-  static constexpr float kMinZoomPunchFovScale_ = 0.2f; // 画角の倍率の下限
+  static constexpr float kMinZoomPunchFovScale = 0.2f; // 画角の倍率の下限
   // 今の画角に掛ける倍率
   float ZoomPunchFovScale() const;
   // projectionMatrix_ に、拡大の中心を動かさない拡大を掛ける
@@ -274,7 +274,7 @@ public:
   void ClearFocus() { focusWeight_ = 0.0f; }
 
   // 画角の初期値（ラジアン）
-  static constexpr float kDefaultFov_ = 45.0f * (std::numbers::pi_v<float> / Engine::kHalfCircleDegrees);
+  static constexpr float kDefaultFov = 45.0f * (std::numbers::pi_v<float> / Engine::kHalfCircleDegrees);
 
 private:
   Engine::Vector3 focusPoint_ = {0.0f, 0.0f, 0.0f};

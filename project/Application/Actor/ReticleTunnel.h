@@ -109,7 +109,7 @@ private:
 
   float spinRot_ = 0.0f; // トンネル全体（3つの枠共通）の累積回転角
 
-  static constexpr float kQuarterTurn_ = std::numbers::pi_v<float> * 0.5f; // 正方形は90度ごとに同じ形になる
+  static constexpr float kQuarterTurn = std::numbers::pi_v<float> * 0.5f; // 正方形は90度ごとに同じ形になる
 
 
   // トンネル構造を描画するための直線スプライト群（アウトライン+本体の2重で描く線は2本ずつ）

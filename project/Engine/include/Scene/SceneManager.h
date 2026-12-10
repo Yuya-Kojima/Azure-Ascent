@@ -64,7 +64,7 @@ private:
 
   // シーン切り替えの所要時間の計測（Debug / Development のログに出す）
   // 切り替えた後の数フレームは、1フレームにかかった実時間も出す
-  static constexpr int kFramesToLogAfterSwitch_ = 8;
+  static constexpr int kFramesToLogAfterSwitch = 8;
   int framesToLog_ = 0;
   std::chrono::steady_clock::time_point lastUpdateTime_;
 

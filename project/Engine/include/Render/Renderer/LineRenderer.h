@@ -39,8 +39,8 @@ public:
 private:
   // ルートシグネチャの番号
   enum RootParameter : uint32_t {
-    kRootTransform_ = 0, // ビュー射影行列（b0）
-    kRootParameterCount_ = 1,
+    kRootTransform = 0, // ビュー射影行列（b0）
+    kRootParameterCount = 1,
   };
 
     LineRenderer() = default;

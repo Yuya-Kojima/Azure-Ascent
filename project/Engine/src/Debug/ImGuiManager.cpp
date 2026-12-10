@@ -82,16 +82,16 @@ void ImGuiManager::Initialize([[maybe_unused]] WindowSystem *winApp,
   D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle =
       srvManager->GetGPUDescriptorHandle(srvIndex);
 
-  ImGui_ImplDX12_InitInfo init_info = {};
-  init_info.Device = dx12Core->GetDevice();
-  init_info.CommandQueue = dx12Core->GetCommandQueue();
-  init_info.NumFramesInFlight = static_cast<int>(dx12Core->GetSwapChainResourceNum());
-  init_info.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-  init_info.DSVFormat = DXGI_FORMAT_UNKNOWN;
-  init_info.SrvDescriptorHeap = srvHeap_;
-  init_info.LegacySingleSrvCpuDescriptor = cpuHandle;
-  init_info.LegacySingleSrvGpuDescriptor = gpuHandle;
-  ImGui_ImplDX12_Init(&init_info);
+  ImGui_ImplDX12_InitInfo initInfo = {};
+  initInfo.Device = dx12Core->GetDevice();
+  initInfo.CommandQueue = dx12Core->GetCommandQueue();
+  initInfo.NumFramesInFlight = static_cast<int>(dx12Core->GetSwapChainResourceNum());
+  initInfo.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+  initInfo.DSVFormat = DXGI_FORMAT_UNKNOWN;
+  initInfo.SrvDescriptorHeap = srvHeap_;
+  initInfo.LegacySingleSrvCpuDescriptor = cpuHandle;
+  initInfo.LegacySingleSrvGpuDescriptor = gpuHandle;
+  ImGui_ImplDX12_Init(&initInfo);
 
 #endif // USE_IMGUI
 }
@@ -117,29 +117,29 @@ void ImGuiManager::Begin() {
   ImGui::NewFrame();
 
   // 画面全体をDockingの領域として設定
-  ImGuiID dockspace_id = ImGui::GetID("MainDockSpace");
-  ImGui::DockSpaceOverViewport(dockspace_id, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+  ImGuiID dockspaceId = ImGui::GetID("MainDockSpace");
+  ImGui::DockSpaceOverViewport(dockspaceId, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 
   // 初回起動時（imgui.iniが存在しないか、明示的なレイアウトリセット時）にデフォルトのドッキングレイアウトを構築する
-  static bool first_time = true;
-  if (first_time) {
-      first_time = false;
+  static bool firstTime = true;
+  if (firstTime) {
+      firstTime = false;
 
       // すでにレイアウトが構築されているか（imgui.iniが読み込まれているか）を判定する
       // Central Node がまだ作成されていない、もしくは設定がロードされていない場合のみ構築を行う
-      if (ImGui::DockBuilderGetNode(dockspace_id) == nullptr || ImGui::DockBuilderGetNode(dockspace_id)->IsSplitNode() == false) {
-          ImGui::DockBuilderRemoveNode(dockspace_id);
-          ImGui::DockBuilderAddNode(dockspace_id, ImGuiDockNodeFlags_DockSpace);
-          ImGui::DockBuilderSetNodeSize(dockspace_id, ImGui::GetMainViewport()->Size);
+      if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr || ImGui::DockBuilderGetNode(dockspaceId)->IsSplitNode() == false) {
+          ImGui::DockBuilderRemoveNode(dockspaceId);
+          ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
+          ImGui::DockBuilderSetNodeSize(dockspaceId, ImGui::GetMainViewport()->Size);
 
-          ImGuiID dock_main_id = dockspace_id;
+          ImGuiID dockMainId = dockspaceId;
           
-          ImGuiID dock_id_top = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Up, 0.05f, nullptr, &dock_main_id);
-          ImGuiID dock_id_bottom = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Down, 0.25f, nullptr, &dock_main_id);
-          ImGuiID dock_id_left = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Left, 0.2f, nullptr, &dock_main_id);
-          ImGuiID dock_id_right = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.25f, nullptr, &dock_main_id);
+          ImGuiID dockIdTop = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Up, 0.05f, nullptr, &dockMainId);
+          ImGuiID dockIdBottom = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Down, 0.25f, nullptr, &dockMainId);
+          ImGuiID dockIdLeft = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Left, 0.2f, nullptr, &dockMainId);
+          ImGuiID dockIdRight = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Right, 0.25f, nullptr, &dockMainId);
 
-          ImGuiID dock_id_right_bottom = ImGui::DockBuilderSplitNode(dock_id_right, ImGuiDir_Down, 0.5f, nullptr, &dock_id_right);
+          ImGuiID dockIdRightBottom = ImGui::DockBuilderSplitNode(dockIdRight, ImGuiDir_Down, 0.5f, nullptr, &dockIdRight);
 
           // ウィンドウ名と、そのウィンドウを置く区画の対応表
           struct WindowDock {
@@ -147,20 +147,20 @@ void ImGuiManager::Begin() {
               ImGuiID dockId;         // 置く区画
           };
           const WindowDock windowDocks[] = {
-              {"Main Toolbar", dock_id_top},
-              {"Game View", dock_main_id},
-              {"Hierarchy", dock_id_left},
-              {"Inspector", dock_id_right},
-              {"World Settings", dock_id_right_bottom},
-              {"Project", dock_id_bottom},
-              {"Timeline & Sequencer", dock_id_bottom},
-              {"Console", dock_id_bottom},
+              {"Main Toolbar", dockIdTop},
+              {"Game View", dockMainId},
+              {"Hierarchy", dockIdLeft},
+              {"Inspector", dockIdRight},
+              {"World Settings", dockIdRightBottom},
+              {"Project", dockIdBottom},
+              {"Timeline & Sequencer", dockIdBottom},
+              {"Console", dockIdBottom},
           };
           for (const WindowDock& entry : windowDocks) {
               ImGui::DockBuilderDockWindow(entry.windowName, entry.dockId);
           }
           
-          ImGui::DockBuilderFinish(dockspace_id);
+          ImGui::DockBuilderFinish(dockspaceId);
       }
   }
 

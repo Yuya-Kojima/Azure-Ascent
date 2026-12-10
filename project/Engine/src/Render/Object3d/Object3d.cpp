@@ -49,9 +49,9 @@ void Object3d::Initialize(Object3dRenderer *object3dRenderer) {
 void Object3d::Update() {
 
   assert(object3dRenderer_ && "Object3d::Update: not initialized");
-  assert(transformationMatrixData &&
+  assert(transformationMatrixData_ &&
          "Object3d::Update: transformationMatrixData is null");
-  assert(cameraForGPUData && "Object3d::Update: cameraForGPUData is null");
+  assert(cameraForGPUData_ && "Object3d::Update: cameraForGPUData is null");
 
   const ICamera *activeCamera =
       (camera_ != nullptr) ? camera_ : object3dRenderer_->GetDefaultCamera();
@@ -90,14 +90,14 @@ void Object3d::Update() {
   if (activeCamera) {
     const Engine::Matrix4x4 &vp = activeCamera->GetViewProjectionMatrix();
     worldViewProjectionMatrix = Engine::Multiply(finalWorld, vp);
-    cameraForGPUData->worldPosition = activeCamera->GetTranslate();
+    cameraForGPUData_->worldPosition = activeCamera->GetTranslate();
   } else {
     worldViewProjectionMatrix = finalWorld;
   }
 
-  transformationMatrixData->WVP = worldViewProjectionMatrix;
-  transformationMatrixData->World = finalWorld;
-  transformationMatrixData->WorldInverseTranspose =
+  transformationMatrixData_->WVP = worldViewProjectionMatrix;
+  transformationMatrixData_->World = finalWorld;
+  transformationMatrixData_->WorldInverseTranspose =
       Engine::Transpose(Engine::Inverse(finalWorld));
 }
 
@@ -125,48 +125,48 @@ void Object3d::RecordDraw(ID3D12GraphicsCommandList *commandList) {
 
   // マテリアルCBufferの場所を設定
   commandList->SetGraphicsRootConstantBufferView(
-      Object3dRenderer::kRootMaterial_, materialBuffer_.GetGpuAddress());
+      Object3dRenderer::kRootMaterial, materialBuffer_.GetGpuAddress());
 
   // wvp用のCBufferの場所を設定
   commandList->SetGraphicsRootConstantBufferView(
-      Object3dRenderer::kRootTransform_, transformationMatrixBuffer_.GetGpuAddress());
+      Object3dRenderer::kRootTransform, transformationMatrixBuffer_.GetGpuAddress());
 
   // Lighting
   commandList->SetGraphicsRootConstantBufferView(
-      Object3dRenderer::kRootDirectionalLight_,
+      Object3dRenderer::kRootDirectionalLight,
       object3dRenderer_->GetDirectionalLightResource()->GetGPUVirtualAddress());
 
   // Camera
   commandList->SetGraphicsRootConstantBufferView(
-      Object3dRenderer::kRootCamera_, cameraForGPUBuffer_.GetGpuAddress());
+      Object3dRenderer::kRootCamera, cameraForGPUBuffer_.GetGpuAddress());
 
   // 点の光・スポットライトの数と名簿
   const LightManager *lightManager = object3dRenderer_->GetLightManager();
   assert(lightManager && "Object3d::Draw: lightManager is null");
   commandList->SetGraphicsRootConstantBufferView(
-      Object3dRenderer::kRootLightCounts_, lightManager->GetCountsAddress());
+      Object3dRenderer::kRootLightCounts, lightManager->GetCountsAddress());
   commandList->SetGraphicsRootShaderResourceView(
-      Object3dRenderer::kRootPointLights_, lightManager->GetPointLightsAddress());
+      Object3dRenderer::kRootPointLights, lightManager->GetPointLightsAddress());
   commandList->SetGraphicsRootShaderResourceView(
-      Object3dRenderer::kRootSpotLights_, lightManager->GetSpotLightsAddress());
+      Object3dRenderer::kRootSpotLights, lightManager->GetSpotLightsAddress());
 
   // マスごとのライトの名簿（Tiled Culling がオフでも渡す。シェーダーは useTiles が 0 なら読まない）
   const TiledLightCuller *tiledLightCuller = object3dRenderer_->GetTiledLightCuller();
   assert(tiledLightCuller && "Object3d::Draw: tiledLightCuller is null");
   commandList->SetGraphicsRootShaderResourceView(
-      Object3dRenderer::kRootTileLights_, tiledLightCuller->GetTileLightsAddress());
+      Object3dRenderer::kRootTileLights, tiledLightCuller->GetTileLightsAddress());
 
   // Environment Map (Skybox)
   commandList->SetGraphicsRootDescriptorTable(
-      Object3dRenderer::kRootEnvironmentMap_, TextureManager::GetInstance()->GetSrvHandleGPU("resources/Skybox/Skybox.dds"));
+      Object3dRenderer::kRootEnvironmentMap, TextureManager::GetInstance()->GetSrvHandleGPU("resources/Skybox/Skybox.dds"));
 
   // Mask Texture for Dissolve
   commandList->SetGraphicsRootDescriptorTable(
-      Object3dRenderer::kRootMaskMap_, TextureManager::GetInstance()->GetSrvHandleGPU(maskTexturePath_));
+      Object3dRenderer::kRootMaskMap, TextureManager::GetInstance()->GetSrvHandleGPU(maskTexturePath_));
 
   // Fog
   commandList->SetGraphicsRootConstantBufferView(
-      Object3dRenderer::kRootFog_, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
+      Object3dRenderer::kRootFog, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
 
   // 3Dモデルが割り当てられていれば描画する
   if (model_) {
@@ -199,8 +199,8 @@ void Object3d::SetModel(const std::string &filePath) {
   }
 
   // モデルのデフォルトマテリアルをコピー
-  if (materialData && model_) {
-    *materialData = model_->GetDefaultMaterial();
+  if (materialData_ && model_) {
+    *materialData_ = model_->GetDefaultMaterial();
   }
 }
 
@@ -215,13 +215,13 @@ void Object3d::CreateTransformationMatrixData() {
   transformationMatrixBuffer_ =
       object3dRenderer_->GetConstantBufferManager()->Allocate(
           sizeof(TransformationMatrix));
-  transformationMatrixData = static_cast<TransformationMatrix *>(
+  transformationMatrixData_ = static_cast<TransformationMatrix *>(
       transformationMatrixBuffer_.GetCpuAddress());
 
   // 単位行列を書き込んでおく
-  transformationMatrixData->World = Engine::MakeIdentity4x4();
-  transformationMatrixData->WVP = Engine::MakeIdentity4x4();
-  transformationMatrixData->WorldInverseTranspose = Engine::MakeIdentity4x4();
+  transformationMatrixData_->World = Engine::MakeIdentity4x4();
+  transformationMatrixData_->WVP = Engine::MakeIdentity4x4();
+  transformationMatrixData_->WorldInverseTranspose = Engine::MakeIdentity4x4();
 }
 
 void Object3d::CreateCameraForGPUData() {
@@ -230,10 +230,10 @@ void Object3d::CreateCameraForGPUData() {
   cameraForGPUBuffer_ =
       object3dRenderer_->GetConstantBufferManager()->Allocate(
           sizeof(CameraForGPU));
-  cameraForGPUData =
+  cameraForGPUData_ =
       static_cast<CameraForGPU *>(cameraForGPUBuffer_.GetCpuAddress());
 
-  cameraForGPUData->worldPosition = {0.0f, 0.0f, 0.0f};
+  cameraForGPUData_->worldPosition = {0.0f, 0.0f, 0.0f};
 }
 
 void Object3d::CreateMaterialData() {
@@ -241,44 +241,44 @@ void Object3d::CreateMaterialData() {
   // 定数バッファの置き場から枠を借り、書き込む先を受け取る
   materialBuffer_ = object3dRenderer_->GetConstantBufferManager()->Allocate(
       sizeof(Model::Material));
-  materialData = static_cast<Model::Material *>(materialBuffer_.GetCpuAddress());
+  materialData_ = static_cast<Model::Material *>(materialBuffer_.GetCpuAddress());
 
   // 色の指定
-  materialData->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+  materialData_->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
   // Lightingさせるか
-  materialData->enableLighting = true;
+  materialData_->enableLighting = true;
   // UVTransform 単位行列を入れておく
-  materialData->uvTransform = Engine::MakeIdentity4x4();
+  materialData_->uvTransform = Engine::MakeIdentity4x4();
   constexpr float kDefaultShininess = 30.0f;
   constexpr float kDefaultRimPower = 3.0f;
   constexpr float kDefaultDissolveEdgeRange = 0.05f;
   const Engine::Vector4 kDefaultDissolveEdgeColor = {1.0f, 0.4f, 0.3f, 1.0f};
   const Engine::Vector4 kDefaultPatternRange = {0.45f, 0.6f, 0.0f, 0.0f};
 
-  materialData->shininess = kDefaultShininess;
-  materialData->environmentCoefficient = 0.0f;
-  materialData->rimColor = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->rimPower = kDefaultRimPower;
-  materialData->backRimScale = 0.0f;
-  materialData->specularScale = 1.0f;
-  materialData->flatUnlit = 0.0f;
+  materialData_->shininess = kDefaultShininess;
+  materialData_->environmentCoefficient = 0.0f;
+  materialData_->rimColor = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData_->rimPower = kDefaultRimPower;
+  materialData_->backRimScale = 0.0f;
+  materialData_->specularScale = 1.0f;
+  materialData_->flatUnlit = 0.0f;
 
-  materialData->enableDissolve = 0;
-  materialData->dissolveThreshold = 0.0f;
-  materialData->dissolveEdgeRange = kDefaultDissolveEdgeRange;
-  materialData->maskTransform = {0.0f, 0.0f};
-  materialData->dissolveNoise = 0.0f;
-  materialData->dissolveSphere = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->dissolveEdgeColor = kDefaultDissolveEdgeColor;
+  materialData_->enableDissolve = 0;
+  materialData_->dissolveThreshold = 0.0f;
+  materialData_->dissolveEdgeRange = kDefaultDissolveEdgeRange;
+  materialData_->maskTransform = {0.0f, 0.0f};
+  materialData_->dissolveNoise = 0.0f;
+  materialData_->dissolveSphere = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData_->dissolveEdgeColor = kDefaultDissolveEdgeColor;
 
   // 模様の光と傷は使わない
-  materialData->patternGlow = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->patternRange = kDefaultPatternRange;
-  materialData->woundCenter = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->woundNormal = Engine::Vector4(0.0f, 1.0f, 0.0f, 0.0f);
-  materialData->woundTangent = Engine::Vector4(1.0f, 0.0f, 0.0f, 0.0f);
-  materialData->woundGlow = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->woundShape = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData_->patternGlow = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData_->patternRange = kDefaultPatternRange;
+  materialData_->woundCenter = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData_->woundNormal = Engine::Vector4(0.0f, 1.0f, 0.0f, 0.0f);
+  materialData_->woundTangent = Engine::Vector4(1.0f, 0.0f, 0.0f, 0.0f);
+  materialData_->woundGlow = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData_->woundShape = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
 }
 
 } // namespace Engine

@@ -92,7 +92,7 @@ void Model::Draw(ID3D12GraphicsCommandList* commandList, const SkinCluster* skin
 
 	// SRVのDescriptorTableの先頭を設定
 	commandList->SetGraphicsRootDescriptorTable(
-		Object3dRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(
+		Object3dRenderer::kRootTexture, TextureManager::GetInstance()->GetSrvHandleGPU(
 			modelData_.material.textureFilePath));
 
 	if (!modelData_.indices.empty()) {
@@ -318,11 +318,11 @@ void Model::LoadModelFile(const std::string& directoryPath,
 
 void Model::CreateVertexData() {
 	// 頂点リソースを作る
-	vertexResource = dx12Core_->CreateBufferResource(sizeof(VertexData) *
+	vertexResource_ = dx12Core_->CreateBufferResource(sizeof(VertexData) *
 		modelData_.vertices.size());
 
 	// リソースの先頭アドレスから使う
-	vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+	vertexBufferView.BufferLocation = vertexResource_->GetGPUVirtualAddress();
 
 	// 使用するリソースのサイズは頂点のサイズ
 	vertexBufferView.SizeInBytes =
@@ -331,9 +331,9 @@ void Model::CreateVertexData() {
 	// 1頂点あたりのサイズ
 	vertexBufferView.StrideInBytes = sizeof(VertexData);
 
-	vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+	vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
 
-	std::memcpy(vertexData, modelData_.vertices.data(),
+	std::memcpy(vertexData_, modelData_.vertices.data(),
 		sizeof(VertexData) * modelData_.vertices.size());
 
 	// 全頂点の座標の最小と最大を、軸ごとに求める

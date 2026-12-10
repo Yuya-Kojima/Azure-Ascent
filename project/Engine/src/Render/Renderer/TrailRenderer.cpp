@@ -142,10 +142,10 @@ void TrailRenderer::Render(const Engine::Matrix4x4& viewProjectionMatrix, D3D12_
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 
     // ルートパラメータ 0: 定数バッファ (b0)
-    commandList->SetGraphicsRootConstantBufferView(kRootTransform_, constBuffer_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(kRootTransform, constBuffer_->GetGPUVirtualAddress());
 
     // ルートパラメータ 1: テクスチャ (t0)
-    commandList->SetGraphicsRootDescriptorTable(kRootTexture_, srvGpuHandle);
+    commandList->SetGraphicsRootDescriptorTable(kRootTexture, srvGpuHandle);
 
     // ドローコール
     commandList->DrawInstanced(static_cast<UINT>(vertices_.size()), 1, 0, 0);
@@ -156,12 +156,12 @@ void TrailRenderer::Render(const Engine::Matrix4x4& viewProjectionMatrix, D3D12_
 
 void TrailRenderer::CreateRootSignature() {
     // ルートパラメータの設定
-    D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
+    D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
 
     // 0: ViewProjection 行列 (b0: VertexShader)
-    rootParameters[kRootTransform_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-    rootParameters[kRootTransform_].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-    rootParameters[kRootTransform_].Descriptor.ShaderRegister = 0; // b0
+    rootParameters[kRootTransform].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    rootParameters[kRootTransform].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+    rootParameters[kRootTransform].Descriptor.ShaderRegister = 0; // b0
 
     // 1: テクスチャ (t0: PixelShader)
     D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
@@ -170,10 +170,10 @@ void TrailRenderer::CreateRootSignature() {
     descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
     descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-    rootParameters[kRootTexture_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-    rootParameters[kRootTexture_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-    rootParameters[kRootTexture_].DescriptorTable.pDescriptorRanges = descriptorRange;
-    rootParameters[kRootTexture_].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
+    rootParameters[kRootTexture].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    rootParameters[kRootTexture].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    rootParameters[kRootTexture].DescriptorTable.pDescriptorRanges = descriptorRange;
+    rootParameters[kRootTexture].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
 
     // 静的サンプラーの設定
     D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};

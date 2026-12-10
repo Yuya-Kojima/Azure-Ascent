@@ -22,11 +22,11 @@ ConstantBufferManager::~ConstantBufferManager() {
 }
 
 void ConstantBufferManager::Initialize(Dx12Core *dx12Core) {
-  isAllocated_.assign(kCapacityBlockCount_, false);
+  isAllocated_.assign(kCapacityBlockCount, false);
 
   // 置き場を 1 つ作り、開いたままにする
   buffer_ = dx12Core->CreateBufferResource(
-      static_cast<size_t>(kCapacityBlockCount_) * kBlockSize_);
+      static_cast<size_t>(kCapacityBlockCount) * kBlockSize);
   HRESULT hr =
       buffer_->Map(0, nullptr, reinterpret_cast<void **>(&cpuBase_));
   assert(SUCCEEDED(hr));
@@ -38,7 +38,7 @@ ConstantBufferHandle ConstantBufferManager::Allocate(size_t sizeInBytes) {
 
   // 256 バイト単位に切り上げる
   const uint32_t blockCount = static_cast<uint32_t>(
-      (std::max)(size_t{1}, (sizeInBytes + kBlockSize_ - 1) / kBlockSize_));
+      (std::max)(size_t{1}, (sizeInBytes + kBlockSize - 1) / kBlockSize));
 
   uint32_t firstBlock = 0;
   std::vector<uint32_t> &freeList = freeBlocks_[blockCount];
@@ -48,10 +48,10 @@ ConstantBufferHandle ConstantBufferManager::Allocate(size_t sizeInBytes) {
     freeList.pop_back();
   } else {
     // 空きも新しい場所もなければ、使用量と上限をログとメッセージの窓に出して止める
-    if (nextBlock_ + blockCount > kCapacityBlockCount_) {
+    if (nextBlock_ + blockCount > kCapacityBlockCount) {
       const std::string message = std::format(
           "Out of constant buffer blocks (used {} / capacity {})\n",
-          usedBlockCount_, kCapacityBlockCount_);
+          usedBlockCount_, kCapacityBlockCount);
       Engine::Logger::Log(message);
       MessageBoxA(nullptr, message.c_str(), "Constant Buffer Error",
                   MB_OK | MB_ICONERROR);
@@ -69,8 +69,8 @@ ConstantBufferHandle ConstantBufferManager::Allocate(size_t sizeInBytes) {
   peakBlockCount_ = (std::max)(peakBlockCount_, usedBlockCount_);
 
   // 前の持ち主の中身が残らないよう 0 で埋める
-  const size_t offset = static_cast<size_t>(firstBlock) * kBlockSize_;
-  const size_t size = static_cast<size_t>(blockCount) * kBlockSize_;
+  const size_t offset = static_cast<size_t>(firstBlock) * kBlockSize;
+  const size_t size = static_cast<size_t>(blockCount) * kBlockSize;
   std::memset(cpuBase_ + offset, 0, size);
 
   return ConstantBufferHandle(this, firstBlock, blockCount, cpuBase_ + offset,

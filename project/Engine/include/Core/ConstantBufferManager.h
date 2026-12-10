@@ -41,13 +41,13 @@ public:
   // 起動してからの貸し出し中の数の最大
   uint32_t GetPeakBlockCount() const { return peakBlockCount_; }
   // 置き場の 256 バイトの数（上限）
-  uint32_t GetCapacityBlockCount() const { return kCapacityBlockCount_; }
+  uint32_t GetCapacityBlockCount() const { return kCapacityBlockCount; }
 
 private:
   // 枠 1 つの最小の大きさ（定数バッファのアドレスは 256 バイト境界にそろえる決まり）
-  static constexpr uint32_t kBlockSize_ = 256;
+  static constexpr uint32_t kBlockSize = 256;
   // 置き場の 256 バイトの数（32768 × 256 バイト = 8MB）
-  static constexpr uint32_t kCapacityBlockCount_ = 32768;
+  static constexpr uint32_t kCapacityBlockCount = 32768;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> buffer_;
   // 置き場の先頭の CPU のアドレス（開いたまま）

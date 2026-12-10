@@ -270,8 +270,8 @@ private:
 
   std::unique_ptr<Engine::GameCamera> camera_;
   std::unique_ptr<Engine::Object3d> orb_;      // ボスの中心に集まる光の玉
-  static constexpr size_t kMoteCount_ = 48;              // 光の粒の数
-  std::array<std::unique_ptr<Engine::Object3d>, kMoteCount_> motes_; // 大爆発で飛び散り、真ん中へ戻る光の粒
+  static constexpr size_t kMoteCount = 48;              // 光の粒の数
+  std::array<std::unique_ptr<Engine::Object3d>, kMoteCount> motes_; // 大爆発で飛び散り、真ん中へ戻る光の粒
   bool isMoteVisible_ = false;
   std::unique_ptr<Engine::Object3d> pillar_;   // 光の柱
   std::unique_ptr<Engine::Object3d> tipOrb_;   // 柱の天辺で光る玉

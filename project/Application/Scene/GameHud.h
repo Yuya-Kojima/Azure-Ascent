@@ -74,11 +74,11 @@ private:
   void UpdateBossBar(const Boss *boss);
 
   // 体力のバーの枠の線の数（上・下・左・右）
-  static constexpr size_t kBarFrameCount_ = 4;
+  static constexpr size_t kBarFrameCount = 4;
   // 暗い下地・金の枠・中身の、横に伸びる体力のバー
   struct Bar {
     std::unique_ptr<Engine::Sprite> base;
-    std::array<std::unique_ptr<Engine::Sprite>, kBarFrameCount_> frame; // 上・下・左・右
+    std::array<std::unique_ptr<Engine::Sprite>, kBarFrameCount> frame; // 上・下・左・右
     std::unique_ptr<Engine::Sprite> fill;
   };
   void InitializeBar(Bar &bar, Engine::SpriteRenderer *spriteRenderer);

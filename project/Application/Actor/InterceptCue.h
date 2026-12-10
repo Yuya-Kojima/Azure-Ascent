@@ -200,7 +200,7 @@ private:
 
   static Config config_; // 調整値
 
-  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime;      // 1 フレームの秒数
+  static constexpr float kFrameTime = Engine::kFixedDeltaTime;      // 1 フレームの秒数
 
   Engine::SpriteRenderer *spriteRenderer_ = nullptr;
   Engine::Matrix4x4 viewProjection_;

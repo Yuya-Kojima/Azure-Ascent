@@ -183,7 +183,7 @@ void DebugScene::Initialize(Engine::EngineBase *engine) {
   //===========================
 
   // スプライトの生成と初期化
-  for (int i = 0; i < kSpriteCount_; ++i) {
+  for (int i = 0; i < kSpriteCount; ++i) {
     auto sprite = std::make_unique<Engine::Sprite>();
 
     if (i == 0) {
@@ -204,7 +204,7 @@ void DebugScene::Initialize(Engine::EngineBase *engine) {
   sprite_ = std::make_unique<Engine::Sprite>();
   sprite_->Initialize(engine_->GetSpriteRenderer(), "resources/white1x1.png");
 
-  for (uint32_t i = 0; i < kSpriteCount_; ++i) {
+  for (uint32_t i = 0; i < kSpriteCount; ++i) {
     spritePositions_[i] = {i * kSpriteSpacingX, 0.0f};
     spriteSizes_[i] = kSpriteSize;
   }
@@ -319,15 +319,15 @@ void DebugScene::Initialize(Engine::EngineBase *engine) {
   motionTestBoxModel_ = std::make_unique<Engine::Object3d>();
   motionTestBoxModel_->Initialize(engine_->GetObject3dRenderer());
   motionTestBoxModel_->SetModel("__builtin_box");
-  motionTestBoxModel_->SetColor(kMotionTestBoxColor_);
+  motionTestBoxModel_->SetColor(kMotionTestBoxColor);
   motionTestBoxModel_->SetSpecularScale(0.0f);
 
   // ライトの格子を確かめる平らな床（エンジン組み込みの一辺 1 の箱を薄く広げる）
   lightGridFloor_ = std::make_unique<Engine::Object3d>();
   lightGridFloor_->Initialize(engine_->GetObject3dRenderer());
   lightGridFloor_->SetModel("__builtin_box");
-  lightGridFloor_->SetScale(kLightGridFloorSize_);
-  lightGridFloor_->SetColor(kLightGridFloorColor_);
+  lightGridFloor_->SetScale(kLightGridFloorSize);
+  lightGridFloor_->SetColor(kLightGridFloorColor);
   lightGridFloor_->SetSpecularScale(0.0f);
 
   animatedCube_ = std::make_unique<Engine::Object3d>();
@@ -428,7 +428,7 @@ void DebugScene::Initialize(Engine::EngineBase *engine) {
   planeHitParticleGroup_->InitializeAsPlane("resources/uvChecker.png");
 
   motionTestGroup_ = std::make_unique<Engine::BillboardParticleEmitter>();
-  motionTestGroup_->Initialize("resources/white1x1.png", kMotionTestMaxParticles_);
+  motionTestGroup_->Initialize("resources/white1x1.png", kMotionTestMaxParticles);
   motionTestGroup_->SetBlendMode(Engine::IParticleEmitter::BlendMode::Alpha);
 
   particleEmitter_ = MakeEmitter(testParticleGroup_.get(), kTestEmitter);
@@ -632,7 +632,7 @@ void DebugScene::Update() {
 
   // Bキーで重複不可のSE
   if (engine_->GetInputManager()->IsKeyTrigger(Engine::KeyCode::B)) {
-    Engine::SoundManager::GetInstance()->PlaySE_Once("se");
+    Engine::SoundManager::GetInstance()->PlaySEOnce("se");
   }
 
   //=======================
@@ -685,7 +685,7 @@ void DebugScene::Update() {
   sprite_->SetIsFlipX(isFlipX_);
   sprite_->SetIsFlipY(isFlipY_);
 
-  for (uint32_t i = 0; i < kSpriteCount_; ++i) {
+  for (uint32_t i = 0; i < kSpriteCount; ++i) {
     // spritePositions[i].x++;
     sprites_[i]->SetPosition(spritePositions_[i]);
     sprites_[i]->SetSize(spriteSizes_[i]);
@@ -695,7 +695,7 @@ void DebugScene::Update() {
 
   sprite_->Update(uvTransformSprite_);
 
-  for (uint32_t i = 0; i < kSpriteCount_; ++i) {
+  for (uint32_t i = 0; i < kSpriteCount; ++i) {
     sprites_[i]->Update(uvTransformSprite_);
   }
 
@@ -707,7 +707,7 @@ void DebugScene::Update() {
 
   // 平らな床は、ライトの格子の真下（上の面が高さ 0）に置く
   lightGridFloor_->SetTranslation({lightGridCenter_.x,
-                                   -kLightGridFloorSize_.y * 0.5f,
+                                   -kLightGridFloorSize.y * 0.5f,
                                    lightGridCenter_.z});
   lightGridFloor_->Update();
 
@@ -749,19 +749,19 @@ void DebugScene::Update() {
   Engine::Vector3 dragonShakeRotate = {};
   float dragonShakeY = 0.0f;
   if (dragonShake_) {
-    dragonShakeTime_ += kDragonDeltaTime_;
+    dragonShakeTime_ += kDragonDeltaTime;
     const float angularSpeed =
         2.0f * std::numbers::pi_v<float> / dragonShakePeriod_;
     const float t = dragonShakeTime_ * angularSpeed;
     dragonShakeRotate.z = dragonShakeRoll_ * std::sin(t);
     dragonShakeRotate.x =
-        dragonShakePitch_ * std::sin(t * kDragonShakePitchRate_);
-    dragonShakeY = dragonShakeHeight_ * std::sin(t * kDragonShakeHeightRate_);
+        dragonShakePitch_ * std::sin(t * kDragonShakePitchRate);
+    dragonShakeY = dragonShakeHeight_ * std::sin(t * kDragonShakeHeightRate);
   }
   // 急に横へ動かす：残りの差の一定割合ずつ目指す位置へ近づく
   dragonSideOffset_ +=
       (dragonSideTarget_ - dragonSideOffset_) *
-      (1.0f - std::exp(-dragonSideSpeed_ * kDragonDeltaTime_));
+      (1.0f - std::exp(-dragonSideSpeed_ * kDragonDeltaTime));
   dragonSkinnedObject->SetRotation(dragonRotate + dragonShakeRotate);
   dragonSkinnedObject->SetTranslation(
       {dragonCompareCenter_.x + dragonHalfSpacing + dragonSideOffset_,
@@ -771,7 +771,7 @@ void DebugScene::Update() {
     // 羽ばたき
     dragonWing_.SetTargetState(dragonWingState_);
     dragonWing_.Update(
-        kDragonDeltaTime_,
+        kDragonDeltaTime,
         Engine::MakeAffineMatrix(dragonSkinnedObject->GetScale(),
                          dragonSkinnedObject->GetRotation(),
                          dragonSkinnedObject->GetTranslation()));
@@ -790,7 +790,7 @@ void DebugScene::Update() {
         Engine::Multiply(dragonSkinned_->GetRestRotation(dragonTestJoint_),
                  jointDelta));
   }
-  dragonSkinned_->Update(kDragonDeltaTime_);
+  dragonSkinned_->Update(kDragonDeltaTime);
 
   // 翼端の印を関節の位置へ
   const Engine::Matrix4x4 tipMatrix =
@@ -955,9 +955,9 @@ void DebugScene::Update() {
   motionTestGroup_->SetGravity(motionTestGravity_);
   motionTestGroup_->SetWind(motionTestWind_);
   motionTestGroup_->SetDrag(motionTestDrag_);
-  if (motionTestShape_ == kMotionShapeBoxSurface_ && motionTestFrontRunning_) {
+  if (motionTestShape_ == kMotionShapeBoxSurface && motionTestFrontRunning_) {
     // 前線を走らせる間は毎フレーム、前線の距離の範囲から出す
-    motionTestFrontRadius_ += motionTestFrontSpeed_ * kMotionTestDeltaTime_;
+    motionTestFrontRadius_ += motionTestFrontSpeed_ * kMotionTestDeltaTime;
     motionTestEmitOnce_ = true;
     // 箱の一番遠い角を前線が越えたら止める
     float farthest = 0.0f;
@@ -972,7 +972,7 @@ void DebugScene::Update() {
       motionTestFrontRunning_ = false;
     }
   } else if (motionTestAutoEmit_) {
-    motionTestTimer_ += kMotionTestDeltaTime_;
+    motionTestTimer_ += kMotionTestDeltaTime;
     if (motionTestTimer_ >= motionTestInterval_) {
       motionTestTimer_ = 0.0f;
       motionTestEmitOnce_ = true;
@@ -1006,9 +1006,9 @@ void DebugScene::Update() {
     }
     ImGui::DragFloat("Interval##Motion", &motionTestInterval_, 0.05f, 0.05f, 10.0f);
     ImGui::DragFloat3("Center##Motion", &motionTestCenter_.x, 0.1f);
-    ImGui::Text("Max Particles %u  FPS %.1f (%.2f ms)", kMotionTestMaxParticles_,
+    ImGui::Text("Max Particles %u  FPS %.1f (%.2f ms)", kMotionTestMaxParticles,
                 ImGui::GetIO().Framerate, 1000.0f / ImGui::GetIO().Framerate);
-    ImGui::DragInt("Count##Motion", &motionTestCount_, 10.0f, 1, kMotionTestMaxCount_);
+    ImGui::DragInt("Count##Motion", &motionTestCount_, 10.0f, 1, kMotionTestMaxCount);
     ImGui::SliderInt("Requests##Motion", &motionTestRequests_, 1,
                      static_cast<int>(Engine::IParticleEmitter::kMaxEmitRequests));
     ImGui::DragFloat("Speed Random##Motion", &motionTestSpeed_, 0.05f, 0.0f, 50.0f);
@@ -1043,7 +1043,7 @@ void DebugScene::Update() {
     }
     ImGui::SameLine();
     if (ImGui::Button("Run Front##Motion")) {
-      motionTestShape_ = kMotionShapeBoxSurface_;
+      motionTestShape_ = kMotionShapeBoxSurface;
       motionTestFrontRunning_ = true;
       motionTestFrontRadius_ = 0.0f;
     }
@@ -1061,9 +1061,9 @@ void DebugScene::Update() {
                               ImGuiTreeNodeFlags_DefaultOpen)) {
     ImGui::Checkbox("Enable##LightGrid", &lightGridEnabled_);
     ImGui::SliderInt("Point Count", &lightGridPointCount_, 0,
-                     static_cast<int>(Engine::LightManager::kMaxPointLights_));
+                     static_cast<int>(Engine::LightManager::kMaxPointLights));
     ImGui::SliderInt("Spot Count", &lightGridSpotCount_, 0,
-                     static_cast<int>(Engine::LightManager::kMaxSpotLights_));
+                     static_cast<int>(Engine::LightManager::kMaxSpotLights));
     ImGui::DragFloat3("Center##LightGrid", &lightGridCenter_.x, 0.1f);
     ImGui::DragFloat("Spacing##LightGrid", &lightGridSpacing_, 0.05f, 0.1f,
                      50.0f);
@@ -1231,7 +1231,7 @@ void DebugScene::EmitMotionTest() {
   desc.weightMin = motionTestWeightMin_;
   desc.weightMax = motionTestWeightMax_;
 
-  if (motionTestShape_ == kMotionShapeBoxSurface_) {
+  if (motionTestShape_ == kMotionShapeBoxSurface) {
     // 箱の表面から出す。前線を走らせている間は、前線の幅の範囲だけ
     desc.shape = Engine::ParticleEmitShape::BoxSurface;
     desc.boxWorld = MotionTestBoxWorld();
@@ -1259,7 +1259,7 @@ Engine::Matrix4x4 DebugScene::MotionTestBoxWorld() const {
 }
 
 void DebugScene::DrawMotionTestBox() {
-  if (motionTestShape_ != kMotionShapeBoxSurface_) {
+  if (motionTestShape_ != kMotionShapeBoxSurface) {
     return;
   }
   const Engine::Matrix4x4 boxWorld = MotionTestBoxWorld();
@@ -1362,7 +1362,7 @@ void DebugScene::Draw3D() {
     target->Draw();
   }
   animatedCube_->Draw();
-  if (motionTestShape_ == kMotionShapeBoxSurface_) {
+  if (motionTestShape_ == kMotionShapeBoxSurface) {
     motionTestBoxModel_->Draw();
   }
 

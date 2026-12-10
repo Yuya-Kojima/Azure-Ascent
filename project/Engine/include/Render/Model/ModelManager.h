@@ -31,12 +31,12 @@ private:
 
 private:
   // モデルデータ
-  std::map<std::string, std::unique_ptr<Model>> models;
+  std::map<std::string, std::unique_ptr<Model>> models_;
 
   // 読み込みに失敗したモデルのパス（同じパスを読み直さず、ログも 1 回だけにする）
   std::set<std::string> failedModels_;
 
-  std::unique_ptr<ModelRenderer> modelRenderer = nullptr;
+  std::unique_ptr<ModelRenderer> modelRenderer_ = nullptr;
 
   void CreateBuiltinPrimitives();
 
@@ -53,7 +53,7 @@ public:
   /// <param name="filePath"></param>
   Model *FindModel(const std::string &filePath);
 
-  ModelRenderer *GetModelRenderer() const { return modelRenderer.get(); }
+  ModelRenderer *GetModelRenderer() const { return modelRenderer_.get(); }
 
   static std::string ResolveModelPath(const std::string &input);
 };

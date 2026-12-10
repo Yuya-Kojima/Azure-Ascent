@@ -21,11 +21,11 @@ class ICamera;
 class TiledLightCuller {
 public:
 	// マスの一辺の画素数（LightCulling.hlsli の kTileSize と同じ値）
-	static constexpr uint32_t kTileSize_ = 16;
+	static constexpr uint32_t kTileSize = 16;
 	// 1 マスの名簿の長さ（uint の数）: [0] 点の数 / [1] スポットの数 / 点の番号 / スポットの番号
 	// （LightCulling.hlsli の kTileStride と同じ値）
-	static constexpr uint32_t kTileStride_ =
-		2 + LightManager::kMaxPointLights_ + LightManager::kMaxSpotLights_;
+	static constexpr uint32_t kTileStride =
+		2 + LightManager::kMaxPointLights + LightManager::kMaxSpotLights;
 
 	void Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager, LightManager *lightManager);
 
@@ -79,12 +79,12 @@ private:
 
 	// ルートシグネチャの番号
 	enum RootParameter : uint32_t {
-		kRootParams_ = 0,       // 定数（b0）
-		kRootPointLights_ = 1,  // 点の名簿（t0）
-		kRootSpotLights_ = 2,   // スポットの名簿（t1）
-		kRootDepth_ = 3,        // 深度だけの絵（t2、表）
-		kRootTileLights_ = 4,   // マスごとの名簿（u0）
-		kRootParameterCount_ = 5,
+		kRootParams = 0,       // 定数（b0）
+		kRootPointLights = 1,  // 点の名簿（t0）
+		kRootSpotLights = 2,   // スポットの名簿（t1）
+		kRootDepth = 3,        // 深度だけの絵（t2、表）
+		kRootTileLights = 4,   // マスごとの名簿（u0）
+		kRootParameterCount = 5,
 	};
 
 	void CreateDepthTexture();

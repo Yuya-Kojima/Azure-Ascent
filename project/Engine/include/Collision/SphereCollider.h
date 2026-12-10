@@ -36,31 +36,31 @@ public:
       float angle2 = (i + 1) * angleStep;
 
       // XY plane
-      Engine::Vector3 p1_xy = {worldSphere_.center.x + std::cos(angle1) * worldSphere_.radius,
+      Engine::Vector3 p1XY = {worldSphere_.center.x + std::cos(angle1) * worldSphere_.radius,
                        worldSphere_.center.y + std::sin(angle1) * worldSphere_.radius,
                        worldSphere_.center.z};
-      Engine::Vector3 p2_xy = {worldSphere_.center.x + std::cos(angle2) * worldSphere_.radius,
+      Engine::Vector3 p2XY = {worldSphere_.center.x + std::cos(angle2) * worldSphere_.radius,
                        worldSphere_.center.y + std::sin(angle2) * worldSphere_.radius,
                        worldSphere_.center.z};
-      lineRenderer->DrawLine(p1_xy, p2_xy, color);
+      lineRenderer->DrawLine(p1XY, p2XY, color);
 
       // XZ plane
-      Engine::Vector3 p1_xz = {worldSphere_.center.x + std::cos(angle1) * worldSphere_.radius,
+      Engine::Vector3 p1XZ = {worldSphere_.center.x + std::cos(angle1) * worldSphere_.radius,
                        worldSphere_.center.y,
                        worldSphere_.center.z + std::sin(angle1) * worldSphere_.radius};
-      Engine::Vector3 p2_xz = {worldSphere_.center.x + std::cos(angle2) * worldSphere_.radius,
+      Engine::Vector3 p2XZ = {worldSphere_.center.x + std::cos(angle2) * worldSphere_.radius,
                        worldSphere_.center.y,
                        worldSphere_.center.z + std::sin(angle2) * worldSphere_.radius};
-      lineRenderer->DrawLine(p1_xz, p2_xz, color);
+      lineRenderer->DrawLine(p1XZ, p2XZ, color);
 
       // YZ plane
-      Engine::Vector3 p1_yz = {worldSphere_.center.x,
+      Engine::Vector3 p1YZ = {worldSphere_.center.x,
                        worldSphere_.center.y + std::cos(angle1) * worldSphere_.radius,
                        worldSphere_.center.z + std::sin(angle1) * worldSphere_.radius};
-      Engine::Vector3 p2_yz = {worldSphere_.center.x,
+      Engine::Vector3 p2YZ = {worldSphere_.center.x,
                        worldSphere_.center.y + std::cos(angle2) * worldSphere_.radius,
                        worldSphere_.center.z + std::sin(angle2) * worldSphere_.radius};
-      lineRenderer->DrawLine(p1_yz, p2_yz, color);
+      lineRenderer->DrawLine(p1YZ, p2YZ, color);
     }
   }
 

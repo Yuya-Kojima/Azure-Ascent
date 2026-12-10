@@ -241,7 +241,7 @@ private:
     Finished   // 終わり
   };
 
-  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime; // 1 フレームの秒数
+  static constexpr float kFrameTime = Engine::kFixedDeltaTime; // 1 フレームの秒数
 
   /// <summary>
   /// 割れ目を 1 フレーム進める。前線を広げ、前線が過ぎた塊の割れ目を開き、開いた割れ目から火花と煙を噴く

@@ -184,7 +184,7 @@ void SceneManager::Update() {
     float frameMs =
         std::chrono::duration<float, std::milli>(now - lastUpdateTime_).count();
     Engine::Logger::Log("[SceneManager] frame " +
-                std::to_string(kFramesToLogAfterSwitch_ - framesToLog_ + 1) +
+                std::to_string(kFramesToLogAfterSwitch - framesToLog_ + 1) +
                 " after switch: " + std::to_string(frameMs) + " ms\n");
     --framesToLog_;
   }
@@ -232,7 +232,7 @@ float SceneManager::SwitchScene() {
               " ms / initialize " +
               std::to_string(Ms(initializeEnd - finalizeEnd).count()) +
               " ms\n");
-  framesToLog_ = kFramesToLogAfterSwitch_;
+  framesToLog_ = kFramesToLogAfterSwitch;
 
   constexpr float kMillisecondsPerSecond = 1000.0f;
   return Ms(initializeEnd - switchStart).count() / kMillisecondsPerSecond;

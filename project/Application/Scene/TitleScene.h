@@ -166,7 +166,7 @@ private: // メンバ変数(ゲーム用)
 
   // 羽ばたき
   DragonWingAnimator::State dragonWingState_; // 毎フレーム決めてドラゴンへ渡す状態
-  const float kWingDeltaTime_ = Engine::kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
+  const float kWingDeltaTime = Engine::kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
   float openingTimer_ = 0.0f; // 起動時オープニング演出用タイマー
 
   // 連続飛行の調整用パラメータ
@@ -228,7 +228,7 @@ private: // メンバ変数(ゲーム用)
   // 翼端トレイル履歴
   std::deque<Engine::Vector3> rightTrailHistory_;
   std::deque<Engine::Vector3> leftTrailHistory_;
-  const size_t kMaxTrailHistory_ = 60;
+  const size_t kMaxTrailHistory = 60;
 
   // 気流・風ストリークパーティクル
   struct WindStreak {
@@ -239,7 +239,7 @@ private: // メンバ変数(ゲーム用)
     float width;
   };
   std::vector<WindStreak> windStreaks_;
-  const size_t kMaxWindStreaks_ = 36;
+  const size_t kMaxWindStreaks = 36;
 
   // ゲームスタート発進演出
   bool isStarting_ = false;

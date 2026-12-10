@@ -5,29 +5,29 @@
 namespace Engine {
 
 GameCamera::GameCamera()
-	: transform({ {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, -10.0f} }),
-	fov(0.45f), aspectRatio(float(Engine::WindowSystem::kClientWidth) /
+	: transform_({ {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, -10.0f} }),
+	fov_(0.45f), aspectRatio_(float(Engine::WindowSystem::kClientWidth) /
 		float(Engine::WindowSystem::kClientHeight)),
-	nearClip(0.1f), farClip(1000.0f),
-	worldMatrix(Engine::MakeAffineMatrix(transform.scale, transform.rotate,
-		transform.translate)),
-	viewMatrix(Engine::Inverse(worldMatrix)),
-	projectionMatrix(
-		Engine::MakePerspectiveFovMatrix(fov, aspectRatio, nearClip, farClip)),
-	viewProjectionMatrix(Engine::Multiply(viewMatrix, projectionMatrix)) {
+	nearClip_(0.1f), farClip_(1000.0f),
+	worldMatrix_(Engine::MakeAffineMatrix(transform_.scale, transform_.rotate,
+		transform_.translate)),
+	viewMatrix_(Engine::Inverse(worldMatrix_)),
+	projectionMatrix_(
+		Engine::MakePerspectiveFovMatrix(fov_, aspectRatio_, nearClip_, farClip_)),
+	viewProjectionMatrix_(Engine::Multiply(viewMatrix_, projectionMatrix_)) {
 }
 
 void GameCamera::Update() {
 
-	worldMatrix =
-		Engine::MakeAffineMatrix(transform.scale, transform.rotate, transform.translate);
+	worldMatrix_ =
+		Engine::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
 
-	viewMatrix = Engine::Inverse(worldMatrix);
+	viewMatrix_ = Engine::Inverse(worldMatrix_);
 
-	projectionMatrix =
-		Engine::MakePerspectiveFovMatrix(fov, aspectRatio, nearClip, farClip);
+	projectionMatrix_ =
+		Engine::MakePerspectiveFovMatrix(fov_, aspectRatio_, nearClip_, farClip_);
 
-	viewProjectionMatrix = Engine::Multiply(viewMatrix, projectionMatrix);
+	viewProjectionMatrix_ = Engine::Multiply(viewMatrix_, projectionMatrix_);
 }
 
 } // namespace Engine

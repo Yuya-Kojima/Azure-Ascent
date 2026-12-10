@@ -29,7 +29,7 @@ SpawnResult FortressSpawner::Spawn(const SpawnEvent &ev,
   fortress->Initialize(context.object3dRenderer, context.camera, spline->second,
                        ev.spawnTime, ev.splineDuration, heading);
 
-  for (auto &part : BuildEnemyParts(*fortress, kPartModelPath_, context)) {
+  for (auto &part : BuildEnemyParts(*fortress, kPartModelPath, context)) {
     // ふだんの敵と同じに、出た敵として数え、自機の弾で倒したときだけ撃破に数える
     context.countForScore(part.get(), ev.spawnTime);
     result.enemies.push_back(std::move(part));

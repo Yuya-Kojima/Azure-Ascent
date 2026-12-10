@@ -49,7 +49,7 @@ private:
     Combat   // 迎撃戦闘（射撃中）
   };
 
-  static constexpr int kPredictIterations_ = 6; // 届く時間と届く位置を交互に求め直す回数
+  static constexpr int kPredictIterations = 6; // 届く時間と届く位置を交互に求め直す回数
 
   Config config_;
   State state_ = State::Dormant;

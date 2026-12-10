@@ -54,15 +54,15 @@ public:
 private:
   // ルートシグネチャの番号
   enum RootParameter : uint32_t {
-    kRootParams_ = 0,           // 雲海の値と形（PS b0）
-    kRootDirectionalLight_ = 1, // 平行光源（PS b1）
-    kRootFog_ = 2,              // 霧（PS b2）
-    kRootDepth_ = 3,            // 深度（PS t0、表）
-    kRootBaseNoise_ = 4,        // 大きなノイズ（PS t1、表）
-    kRootDetailNoise_ = 5,      // 細かいノイズ（PS t2、表）
-    kRootTopNoise_ = 6,         // 上の面の起伏のノイズ（PS t3、表）
-    kRootCloud_ = 7,            // 半分の解像度で描いた雲（PS t4、表。重ねるときに使う）
-    kRootParameterCount_ = 8,
+    kRootParams = 0,           // 雲海の値と形（PS b0）
+    kRootDirectionalLight = 1, // 平行光源（PS b1）
+    kRootFog = 2,              // 霧（PS b2）
+    kRootDepth = 3,            // 深度（PS t0、表）
+    kRootBaseNoise = 4,        // 大きなノイズ（PS t1、表）
+    kRootDetailNoise = 5,      // 細かいノイズ（PS t2、表）
+    kRootTopNoise = 6,         // 上の面の起伏のノイズ（PS t3、表）
+    kRootCloud = 7,            // 半分の解像度で描いた雲（PS t4、表。重ねるときに使う）
+    kRootParameterCount = 8,
   };
 
   void CreateRootSignature();

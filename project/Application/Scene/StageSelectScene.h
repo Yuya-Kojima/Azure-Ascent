@@ -217,7 +217,7 @@ private: // メンバ変数(拠点)
   Engine::Object3d *dragonObject_ = nullptr; // dragonModel_ の Object3d（位置・向き・大きさの設定用）
 
   // 羽ばたき（強さ, 1秒あたりの回数, 畳み具合, 左右差, 姿勢, 羽ばたきの姿勢の割合）。地上では立ち姿勢、飛び立つと飛行姿勢
-  static constexpr float kWingDeltaTime_ = Engine::kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
+  static constexpr float kWingDeltaTime = Engine::kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
 
 
 private: // メンバ変数(出撃前の確認画面)

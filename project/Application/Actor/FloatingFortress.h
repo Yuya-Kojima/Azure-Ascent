@@ -320,9 +320,9 @@ private:
   /// </summary>
   void ReleaseChunks();
 
-  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime;        // 1 フレームの秒数
-  static constexpr float kPathTPerSecond_ = 0.2f;           // 道筋の秒をレールの t に直す値（RailCamera のふだんの速さ。1 秒に進む区間の数）
-  static constexpr float kHeadingStep_ = 0.01f;             // 進む向きを決める、道筋の上の前後の点の間（点の番号）
+  static constexpr float kFrameTime = Engine::kFixedDeltaTime;        // 1 フレームの秒数
+  static constexpr float kPathTPerSecond = 0.2f;           // 道筋の秒をレールの t に直す値（RailCamera のふだんの速さ。1 秒に進む区間の数）
+  static constexpr float kHeadingStep = 0.01f;             // 進む向きを決める、道筋の上の前後の点の間（点の番号）
 
   static Config config_; // すべての砦で共有する調整値
 

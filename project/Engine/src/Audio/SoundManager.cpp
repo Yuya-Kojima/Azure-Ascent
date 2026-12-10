@@ -291,7 +291,7 @@ void SoundManager::PlaySE(const std::string &key, float volume, float pitchRatio
   seVoiceKeys_[voice] = key;
 }
 
-void SoundManager::PlaySE_Once(const std::string &key) {
+void SoundManager::PlaySEOnce(const std::string &key) {
 
   for (IXAudio2SourceVoice *v : seVoices_) {
     if (!v) {

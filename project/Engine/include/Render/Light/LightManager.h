@@ -40,8 +40,8 @@ public:
 	};
 
 	// 名簿に書ける数の上限
-	static constexpr uint32_t kMaxPointLights_ = 256;
-	static constexpr uint32_t kMaxSpotLights_ = 64;
+	static constexpr uint32_t kMaxPointLights = 256;
+	static constexpr uint32_t kMaxSpotLights = 64;
 
 	/// <summary>
 	/// 上限の大きさで GPU のバッファを作り、書き込み先を開いたままにする
@@ -105,7 +105,7 @@ private:
 	};
 
 	// 範囲の線の円 1 周の分割数
-	static constexpr int kRangeCircleSegments_ = 32;
+	static constexpr int kRangeCircleSegments = 32;
 
 	Engine::Dx12Core *dx12Core_ = nullptr;
 	TiledLightCuller *tiledLightCuller_ = nullptr;

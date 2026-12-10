@@ -307,7 +307,7 @@ void EffectManager::Update(const Engine::ICamera *camera) {
   // 自分の輪（敵の撃破など）とこのフレームに渡された輪を合わせ、上限まで PostProcess に渡す
   std::vector<Engine::PostProcess::ShockwaveParams> shockwaveParams;
   for (const auto &sw : activeShockwaves_) {
-    if (shockwaveParams.size() >= kMaxShockwaves_) {
+    if (shockwaveParams.size() >= kMaxShockwaves) {
       break;
     }
     const Engine::Vector2 center = WorldToScreenUV(sw.worldPos, viewProj);
@@ -324,7 +324,7 @@ void EffectManager::Update(const Engine::ICamera *camera) {
     shockwaveParams.push_back(param);
   }
   for (const auto &sw : submittedShockwaves_) {
-    if (shockwaveParams.size() >= kMaxShockwaves_) {
+    if (shockwaveParams.size() >= kMaxShockwaves) {
       break;
     }
     const Engine::Vector2 center = WorldToScreenUV(sw.worldPos, viewProj);
@@ -524,7 +524,7 @@ void EffectManager::PlayEffect(EffectType type, const Engine::Vector3 &worldPos,
 }
 
 void EffectManager::PlayShockwave(const Engine::Vector3 &worldPos) {
-  if (activeShockwaves_.size() < kMaxShockwaves_) {
+  if (activeShockwaves_.size() < kMaxShockwaves) {
     activeShockwaves_.push_back({shockwaveConfig_.duration, worldPos});
   }
 }

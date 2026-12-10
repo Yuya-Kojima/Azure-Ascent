@@ -122,46 +122,46 @@ void PostProcess::CreateRootSignature() {
   descriptorRangeHistory[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount_] = {};
+  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount] = {};
 
   // b0: 定数バッファ (Grayscale切り替え用)
-  rootParameter[kRootParams_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[kRootParams_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootParams_].Descriptor.ShaderRegister = 0; // b0
+  rootParameter[kRootParams].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootParams].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootParams].Descriptor.ShaderRegister = 0; // b0
 
   // t0: テクスチャ用デスクリプタテーブル
-  rootParameter[kRootRender_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[kRootRender_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootRender_].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameter[kRootRender_].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootRender].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootRender].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootRender].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameter[kRootRender].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   // t1: Depthテクスチャ用デスクリプタテーブル
-  rootParameter[kRootDepth_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[kRootDepth_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootDepth_].DescriptorTable.pDescriptorRanges = descriptorRangeDepth;
-  rootParameter[kRootDepth_].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootDepth].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootDepth].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootDepth].DescriptorTable.pDescriptorRanges = descriptorRangeDepth;
+  rootParameter[kRootDepth].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeDepth);
 
   // t2: Maskテクスチャ用デスクリプタテーブル
-  rootParameter[kRootMask_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[kRootMask_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootMask_].DescriptorTable.pDescriptorRanges = descriptorRangeMask;
-  rootParameter[kRootMask_].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootMask].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootMask].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootMask].DescriptorTable.pDescriptorRanges = descriptorRangeMask;
+  rootParameter[kRootMask].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeMask);
 
   // t3: Bloomテクスチャ用デスクリプタテーブル
-  rootParameter[kRootBloom_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[kRootBloom_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootBloom_].DescriptorTable.pDescriptorRanges = descriptorRangeBloom;
-  rootParameter[kRootBloom_].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootBloom].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootBloom].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootBloom].DescriptorTable.pDescriptorRanges = descriptorRangeBloom;
+  rootParameter[kRootBloom].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeBloom);
 
   // t4: Historyテクスチャ用デスクリプタテーブル
-  rootParameter[kRootHistory_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[kRootHistory_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[kRootHistory_].DescriptorTable.pDescriptorRanges = descriptorRangeHistory;
-  rootParameter[kRootHistory_].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootHistory].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootHistory].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootHistory].DescriptorTable.pDescriptorRanges = descriptorRangeHistory;
+  rootParameter[kRootHistory].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeHistory);
 
   // Sampler
@@ -245,7 +245,7 @@ void PostProcess::CreatePSO() {
   graphicsPipeLineStateDesc.DepthStencilState = depthStencilDesc;
   graphicsPipeLineStateDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 
-  graphicsPipeLineStateDesc.NumRenderTargets = kRenderTargetCount_;
+  graphicsPipeLineStateDesc.NumRenderTargets = kRenderTargetCount;
   graphicsPipeLineStateDesc.RTVFormats[0] =
       DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // Backbuffer(LDR)
   graphicsPipeLineStateDesc.RTVFormats[1] =
@@ -320,7 +320,7 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
       float center[2];
       float aberration;
       float padding;
-    } shockwaves[kMaxShockwaves_];
+    } shockwaves[kMaxShockwaves];
   };
   PostProcessData *data = nullptr;
   constBuffer_->Map(0, nullptr, reinterpret_cast<void **>(&data));
@@ -378,7 +378,7 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
   data->padding9[0] = 0.0f;
   data->padding9[1] = 0.0f;
   data->padding9[2] = 0.0f;
-  for (size_t i = 0; i < kMaxShockwaves_; ++i) {
+  for (size_t i = 0; i < kMaxShockwaves; ++i) {
     if (i < shockwaves_.size()) {
       data->shockwaves[i].weight = shockwaves_[i].weight;
       data->shockwaves[i].distortion = shockwaves_[i].distortion;
@@ -408,14 +408,14 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
 
   // CBVセット
   commandList->SetGraphicsRootConstantBufferView(
-      kRootParams_, constBuffer_->GetGPUVirtualAddress());
+      kRootParams, constBuffer_->GetGPUVirtualAddress());
 
   // DescriptorTableをセット
-  srvManager->SetGraphicsRootDescriptorTable(kRootRender_, renderSrvIndex);
-  srvManager->SetGraphicsRootDescriptorTable(kRootDepth_, depthSrvIndex);
-  srvManager->SetGraphicsRootDescriptorTable(kRootMask_, maskSrvIndex_);
-  srvManager->SetGraphicsRootDescriptorTable(kRootBloom_, bloomSrvIndex_);
-  srvManager->SetGraphicsRootDescriptorTable(kRootHistory_, historySrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootRender, renderSrvIndex);
+  srvManager->SetGraphicsRootDescriptorTable(kRootDepth, depthSrvIndex);
+  srvManager->SetGraphicsRootDescriptorTable(kRootMask, maskSrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootBloom, bloomSrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootHistory, historySrvIndex_);
 
   // 描画コマンド
   commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);

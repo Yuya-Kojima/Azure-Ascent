@@ -9,5 +9,5 @@ public:
   SpawnResult Spawn(const SpawnEvent &ev, const SpawnContext &context) override;
 
 private:
-  static constexpr float kBossScale_ = 10.0f; // ボスの大きさ（プレハブの大きさより優先する）
+  static constexpr float kBossScale = 10.0f; // ボスの大きさ（プレハブの大きさより優先する）
 };

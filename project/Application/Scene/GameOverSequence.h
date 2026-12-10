@@ -173,7 +173,7 @@ private:
     float tremble = 0.0f;      // 打ち上げの間に指と首を震わせる強さ（0〜1）
   };
   // 一打ちの表に置ける数
-  static constexpr size_t kMaxBeatCount_ = 4;
+  static constexpr size_t kMaxBeatCount = 4;
 
   // 基準の位置から、レールの水平な右・上・前の向きで offset だけ動かした位置
   Engine::Vector3 ToWorld(const Engine::Vector3 &base, const Engine::Vector3 &offset) const;
@@ -271,7 +271,7 @@ private:
     float rightMax = 0.0f;
     bool isRecorded = false;
   };
-  std::array<WingAngleRange, kMaxBeatCount_> beatAngles_{};
+  std::array<WingAngleRange, kMaxBeatCount> beatAngles_{};
 
   // 今のドラゴンの位置・向き・翼
   Engine::Vector3 dragonPos_{};
@@ -325,7 +325,7 @@ private:
   // もがく一打ち：打ち下ろしは短く、打ち上げは長く重く震える。打つたびに遅く小さくなり、最後は右の翼が上がりきらない
   // 使うのは先頭から beatCount_ 個。残りは予備の値
   int beatCount_ = 3;
-  std::array<StruggleBeat, kMaxBeatCount_> beats_ = {{
+  std::array<StruggleBeat, kMaxBeatCount> beats_ = {{
       {0.15f, 0.2f, -45.0f, 0.5f, 40.0f, 40.0f, 0.03f, 0.0f, 0.0f, 0.3f, 0.6f},
       {0.85f, 0.25f, -40.0f, 0.6f, 30.0f, 30.0f, 0.05f, 0.4f, 0.0f, 0.15f, 1.0f},
       {1.7f, 0.3f, -25.0f, 0.3f, 15.0f, -10.0f, 0.08f, 1.0f, 0.0f, 0.0f, 0.5f},
@@ -392,7 +392,7 @@ private:
   float woundOpenSec_ = 0.12f;    // 被弾から、傷が開ききるまでの時間（秒）
   float woundHitGlow_ = 1.0f;     // 被弾の瞬間の、傷の光の強さ（最初の一打ちまでに、一打ち目の休みの強さへ下がる）
   // 一打ちごとの、打ち下ろしで強まった山の強さ（打つたびに低く、最後のあがきで大きい）
-  std::array<float, kMaxBeatCount_> woundBeatGlow_ = {0.8f, 0.6f, 0.9f, 0.5f};
+  std::array<float, kMaxBeatCount> woundBeatGlow_ = {0.8f, 0.6f, 0.9f, 0.5f};
   float woundRestRatio_ = 0.35f;  // 打ち上げで弱まったときの強さ（その一打ちの山に対する割合）
   float woundGlowScale_ = 15.0f;  // 強さ 1 のときの、傷の光の明るさ
 

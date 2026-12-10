@@ -157,19 +157,19 @@ void NormalBullet::Draw3D() {
         float angle2 = (i + 1) * angleStep;
 
         // XY plane
-        Engine::Vector3 p1_xy = {pos.x + std::cos(angle1) * radius, pos.y + std::sin(angle1) * radius, pos.z};
-        Engine::Vector3 p2_xy = {pos.x + std::cos(angle2) * radius, pos.y + std::sin(angle2) * radius, pos.z};
-        lineRenderer->DrawLine(p1_xy, p2_xy, color);
+        Engine::Vector3 p1XY = {pos.x + std::cos(angle1) * radius, pos.y + std::sin(angle1) * radius, pos.z};
+        Engine::Vector3 p2XY = {pos.x + std::cos(angle2) * radius, pos.y + std::sin(angle2) * radius, pos.z};
+        lineRenderer->DrawLine(p1XY, p2XY, color);
 
         // XZ plane
-        Engine::Vector3 p1_xz = {pos.x + std::cos(angle1) * radius, pos.y, pos.z + std::sin(angle1) * radius};
-        Engine::Vector3 p2_xz = {pos.x + std::cos(angle2) * radius, pos.y, pos.z + std::sin(angle2) * radius};
-        lineRenderer->DrawLine(p1_xz, p2_xz, color);
+        Engine::Vector3 p1XZ = {pos.x + std::cos(angle1) * radius, pos.y, pos.z + std::sin(angle1) * radius};
+        Engine::Vector3 p2XZ = {pos.x + std::cos(angle2) * radius, pos.y, pos.z + std::sin(angle2) * radius};
+        lineRenderer->DrawLine(p1XZ, p2XZ, color);
 
         // YZ plane
-        Engine::Vector3 p1_yz = {pos.x, pos.y + std::cos(angle1) * radius, pos.z + std::sin(angle1) * radius};
-        Engine::Vector3 p2_yz = {pos.x, pos.y + std::cos(angle2) * radius, pos.z + std::sin(angle2) * radius};
-        lineRenderer->DrawLine(p1_yz, p2_yz, color);
+        Engine::Vector3 p1YZ = {pos.x, pos.y + std::cos(angle1) * radius, pos.z + std::sin(angle1) * radius};
+        Engine::Vector3 p2YZ = {pos.x, pos.y + std::cos(angle2) * radius, pos.z + std::sin(angle2) * radius};
+        lineRenderer->DrawLine(p1YZ, p2YZ, color);
       }
     }
 #endif

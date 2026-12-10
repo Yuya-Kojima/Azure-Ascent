@@ -153,7 +153,7 @@ void GameOverSequence::VisitConfigValues(
   visit("limpHover", limpWing_.hover);
   visit("hitRiseSec", hitRiseSec_);
   visit("hitUpAngle", hitUpAngle_);
-  for (size_t i = 0; i < kMaxBeatCount_; ++i) {
+  for (size_t i = 0; i < kMaxBeatCount; ++i) {
     StruggleBeat &beat = beats_[i];
     const std::string prefix = "beat" + std::to_string(i + 1) + ".";
     visit(prefix + "time", beat.time);
@@ -238,7 +238,7 @@ void GameOverSequence::VisitConfigValues(
   visit("glow.offSec", glowOffSec_);
   visit("glow.woundOpenSec", woundOpenSec_);
   visit("glow.woundHitGlow", woundHitGlow_);
-  for (size_t i = 0; i < kMaxBeatCount_; ++i) {
+  for (size_t i = 0; i < kMaxBeatCount; ++i) {
     visit("glow.woundBeat" + std::to_string(i + 1), woundBeatGlow_[i]);
   }
   visit("glow.woundRestRatio", woundRestRatio_);
@@ -589,7 +589,7 @@ void GameOverSequence::RecordWingAngle(float left, float right) {
 
 size_t GameOverSequence::UsedBeatCount() const {
   return static_cast<size_t>(
-      std::clamp(beatCount_, 1, static_cast<int>(kMaxBeatCount_)));
+      std::clamp(beatCount_, 1, static_cast<int>(kMaxBeatCount)));
 }
 
 const GameOverSequence::StruggleBeat &
@@ -891,7 +891,7 @@ void GameOverSequence::DrawImGui() {
   ImGui::DragFloat("Hit Rise Sec", &hitRiseSec_, 0.01f, 0.01f, 1.0f);
   ImGui::DragFloat("Hit Up Angle", &hitUpAngle_, 0.5f, -90.0f, 90.0f);
   ImGui::SliderInt("Beat Count", &beatCount_, 1,
-                   static_cast<int>(kMaxBeatCount_));
+                   static_cast<int>(kMaxBeatCount));
   for (size_t i = 0; i < UsedBeatCount(); ++i) {
     StruggleBeat &beat = beats_[i];
     ImGui::PushID(static_cast<int>(i));

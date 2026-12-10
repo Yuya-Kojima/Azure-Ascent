@@ -82,12 +82,12 @@ private:
   EasingType easing_ = EasingType::EaseOutCubic;
 
   // 板 1 枚で覆う遷移（Solid・Wipe）を、種類ごとの置き方の表で描く
-  void ApplyPlate_(float eased);
-  void ApplyCloud_(float eased);
-  bool IsCloudType_() const;
-  void ApplyToSprite_();
-  static float ApplyEasing_(float t, EasingType easing);
-  void ApplyByType_(float eased);
+  void ApplyPlate(float eased);
+  void ApplyCloud(float eased);
+  bool IsCloudType() const;
+  void ApplyToSprite();
+  static float ApplyEasing(float t, EasingType easing);
+  void ApplyByType(float eased);
 
   SpriteRenderer *spriteRenderer_ = nullptr;
   std::unique_ptr<Sprite> sprite_ = nullptr;
@@ -96,9 +96,9 @@ private:
   std::unique_ptr<Sprite> cloudSprite_ = nullptr;
   // 雲のノイズはシェーダー内で計算するのでテクスチャは使わない。Sprite がテクスチャを
   // 必要とするため、最小の白テクスチャを渡しておく
-  static inline const std::string kCloudTexturePath_ = "resources/white1x1.png";
+  static inline const std::string kCloudTexturePath = "resources/white1x1.png";
   // UIEffect.PS.hlsl の effectType（2 = 雲ディゾルブ）
-  static constexpr int kCloudEffectType_ = 2;
+  static constexpr int kCloudEffectType = 2;
   // 覆いきる直前に縁の光を消していく幅（進行度 1 - この値 から 1 にかけて弱める）
   float cloudEdgeWidth_ = 0.1f;
   // 縁の光の強さ（覆うとき / 晴れるとき）

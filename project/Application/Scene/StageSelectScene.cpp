@@ -260,7 +260,7 @@ void StageSelectScene::Update() {
   if (gloom_ > 0.0f) {
     dragonModel_->SetGlow(returnSequence_->GetGlow());
   }
-  dragonModel_->Update(kWingDeltaTime_);
+  dragonModel_->Update(kWingDeltaTime);
 }
 
 void StageSelectScene::UpdateBriefing() {

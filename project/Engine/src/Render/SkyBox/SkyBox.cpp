@@ -82,15 +82,15 @@ void Skybox::Draw() {
 
   // Material : root parameter 0
   commandList->SetGraphicsRootConstantBufferView(
-      SkyboxRenderer::kRootMaterial_, materialResource_->GetGPUVirtualAddress());
+      SkyboxRenderer::kRootMaterial, materialResource_->GetGPUVirtualAddress());
 
   // Transformation : root parameter 1
   commandList->SetGraphicsRootConstantBufferView(
-      SkyboxRenderer::kRootTransform_, transformationMatrixResource_->GetGPUVirtualAddress());
+      SkyboxRenderer::kRootTransform, transformationMatrixResource_->GetGPUVirtualAddress());
 
   // TextureCube SRV : root parameter 2
   commandList->SetGraphicsRootDescriptorTable(
-      SkyboxRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
+      SkyboxRenderer::kRootTexture, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
 
   // VertexBuffer
   commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);

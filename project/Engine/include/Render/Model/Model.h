@@ -161,10 +161,10 @@ private:
   -----------------------------*/
 
   // バッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  VertexData *vertexData = nullptr;
+  VertexData *vertexData_ = nullptr;
 
   // バッファリソースの使い道を補足するバッファビュー
   D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
@@ -189,7 +189,7 @@ private:
 
 public:
   const Material &GetDefaultMaterial() const { return defaultMaterial_; }
-  ID3D12Resource *GetVertexResource() const { return vertexResource.Get(); }
+  ID3D12Resource *GetVertexResource() const { return vertexResource_.Get(); }
 
 private:
   Node ReadNode(aiNode *node);

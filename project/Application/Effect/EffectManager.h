@@ -195,7 +195,7 @@ private:
   std::vector<SubmittedShockwave> submittedShockwaves_;
 
   // PostProcess に渡せる輪の上限（シェーダーの shockwaves の数）
-  static constexpr size_t kMaxShockwaves_ = 5;
+  static constexpr size_t kMaxShockwaves = 5;
 
 
   void SaveShockwaveConfig();

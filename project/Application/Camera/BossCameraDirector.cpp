@@ -77,7 +77,7 @@ void BossCameraDirector::Update(const Boss *boss, RailCamera &railCamera) {
   if (flow_ == Flow::ZoomIn) {
     // 最初の config_.zoomInSeconds 秒で画角を狭め、同じ緩急で注視を強めて、そのまま保つ
     const float easeZoom = Engine::EaseSmoothStep(flowTimer_ / config_.zoomInSeconds);
-    railCamera.SetFov(std::lerp(RailCamera::kDefaultFov_, ToRadians(config_.zoomFovDegrees), easeZoom));
+    railCamera.SetFov(std::lerp(RailCamera::kDefaultFov, ToRadians(config_.zoomFovDegrees), easeZoom));
     railCamera.SetFocus(bossPos, easeZoom);
     // 形態変化が進むほど揺れを強める
     railCamera.Shake(config_.zoomInShakeMaxIntensity * boss->GetTransitionProgress(), config_.zoomInShakeSeconds);
@@ -90,7 +90,7 @@ void BossCameraDirector::Update(const Boss *boss, RailCamera &railCamera) {
     pullBackT = (std::min)((flowTimer_ - config_.holdSeconds) / config_.pullBackSeconds, 1.0f);
   }
   const float easePullBack = Engine::EaseOutCubic(pullBackT);
-  railCamera.SetFov(std::lerp(ToRadians(config_.zoomFovDegrees), RailCamera::kDefaultFov_, easePullBack));
+  railCamera.SetFov(std::lerp(ToRadians(config_.zoomFovDegrees), RailCamera::kDefaultFov, easePullBack));
   railCamera.SetFocus(bossPos, 1.0f - easePullBack);
   if (flowTimer_ >= config_.holdSeconds + config_.pullBackSeconds) {
     Finish(railCamera);
@@ -103,7 +103,7 @@ void BossCameraDirector::Reset() {
 }
 
 void BossCameraDirector::Finish(RailCamera &railCamera) {
-  railCamera.SetFov(RailCamera::kDefaultFov_);
+  railCamera.SetFov(RailCamera::kDefaultFov);
   railCamera.ClearFocus();
   Reset();
 }

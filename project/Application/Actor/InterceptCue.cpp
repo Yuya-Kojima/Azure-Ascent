@@ -90,10 +90,10 @@ void InterceptCue::Clear() {
 
 void InterceptCue::Update(const Engine::Matrix4x4 &viewProjection) {
   viewProjection_ = viewProjection;
-  clock_ += kFrameTime_;
+  clock_ += kFrameTime;
 
   for (Zap &zap : zaps_) {
-    zap.timer += kFrameTime_;
+    zap.timer += kFrameTime;
   }
   zaps_.erase(std::remove_if(zaps_.begin(), zaps_.end(),
                              [](const Zap &zap) { return zap.timer >= config_.zapSeconds; }),
@@ -150,8 +150,8 @@ void InterceptCue::UpdateBeat() {
   beatPeriod_ = config_.fastBeatPeriod + (config_.slowBeatPeriod - config_.fastBeatPeriod) * k;
 
   // 拍の進みが 1 に届いたら拍を打ち、警告音を鳴らす
-  sinceBeat_ += kFrameTime_;
-  beatPhase_ += kFrameTime_ / beatPeriod_;
+  sinceBeat_ += kFrameTime;
+  beatPhase_ += kFrameTime / beatPeriod_;
   if (beatPhase_ >= 1.0f) {
     beatPhase_ = std::fmod(beatPhase_, 1.0f);
     sinceBeat_ = 0.0f;

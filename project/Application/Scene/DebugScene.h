@@ -47,15 +47,15 @@ private: // メンバ変数(ゲーム用)
   // レールカメラ用ポイント
   std::vector<Engine::Vector3> waypoints_;
 
-  static constexpr int kSpriteCount_ = 5;
+  static constexpr int kSpriteCount = 5;
 
   std::vector<std::unique_ptr<Engine::Sprite>> sprites_;
 
   std::unique_ptr<Engine::Sprite> sprite_ = nullptr;
 
-  Engine::Vector2 spritePositions_[kSpriteCount_];
+  Engine::Vector2 spritePositions_[kSpriteCount];
 
-  Engine::Vector2 spriteSizes_[kSpriteCount_];
+  Engine::Vector2 spriteSizes_[kSpriteCount];
 
   // スプライトのTransform
   Engine::Vector2 spritePosition_{};
@@ -100,8 +100,8 @@ private: // メンバ変数(ゲーム用)
   float dragonShakePitch_ = 0.3f;                // ピッチの振れ幅（ラジアン）
   float dragonShakeHeight_ = 0.3f;               // 上下の振れ幅
   float dragonShakePeriod_ = 2.0f;               // ロールの1往復の時間（秒）
-  static constexpr float kDragonShakePitchRate_ = 1.3f;  // ピッチの速さ（ロールに対する倍率）
-  static constexpr float kDragonShakeHeightRate_ = 1.7f; // 上下の速さ（ロールに対する倍率）
+  static constexpr float kDragonShakePitchRate = 1.3f;  // ピッチの速さ（ロールに対する倍率）
+  static constexpr float kDragonShakeHeightRate = 1.7f; // 上下の速さ（ロールに対する倍率）
   // 急に横へ動かす確認（ボタンを押すたびに左右の位置を行き来し、尾と脚が遅れるかを見る）
   float dragonSideOffset_ = 0.0f;   // 今の横のずれ
   float dragonSideTarget_ = 0.0f;   // 目指す横のずれ
@@ -109,7 +109,7 @@ private: // メンバ変数(ゲーム用)
   float dragonSideSpeed_ = 12.0f;   // 目指す位置へ近づく速さ（1/秒）
   std::unique_ptr<Engine::Object3d> dragonTipMarker_ = nullptr; // 翼端の関節の位置の印
   int32_t dragonTipJoint_ = 0;
-  static constexpr float kDragonDeltaTime_ = Engine::kFixedDeltaTime; // 1フレームの時間（秒）
+  static constexpr float kDragonDeltaTime = Engine::kFixedDeltaTime; // 1フレームの時間（秒）
   bool showDragonCompare_ = true;
   Engine::Vector3 dragonCompareCenter_ = {0.0f, 3.0f, 0.0f};
   float dragonCompareYaw_ = 0.0f;     // Y 軸まわりの回転（ラジアン）
@@ -138,14 +138,14 @@ private: // メンバ変数(ゲーム用)
   bool motionTestAutoEmit_ = true;                    // 一定の間隔でまとめて出し続ける
   float motionTestInterval_ = 1.0f;                   // まとめて出す間隔（秒）
   float motionTestTimer_ = 0.0f;                      // 前に出してからの時間（秒）
-  static constexpr float kMotionTestDeltaTime_ = Engine::kFixedDeltaTime; // 1フレームの時間（秒）
-  static constexpr uint32_t kMotionTestMaxParticles_ = 300000;  // 試しの入れ物の粒の上限
-  static constexpr int kMotionTestMaxCount_ = 100000;           // 1 回に出す数のつまみの上限
+  static constexpr float kMotionTestDeltaTime = Engine::kFixedDeltaTime; // 1フレームの時間（秒）
+  static constexpr uint32_t kMotionTestMaxParticles = 300000;  // 試しの入れ物の粒の上限
+  static constexpr int kMotionTestMaxCount = 100000;           // 1 回に出す数のつまみの上限
   int motionTestRequests_ = 1;                        // 1 フレームに積む頼みの数（出す位置を横に並べる）
   // 箱の表面から出す試し
-  static constexpr int kMotionShapeVolume_ = 0;      // 粒を中心のまわりから出す
-  static constexpr int kMotionShapeBoxSurface_ = 1;  // 粒を箱の表面から出す
-  int motionTestShape_ = kMotionShapeVolume_;         // 粒を出す形
+  static constexpr int kMotionShapeVolume = 0;      // 粒を中心のまわりから出す
+  static constexpr int kMotionShapeBoxSurface = 1;  // 粒を箱の表面から出す
+  int motionTestShape_ = kMotionShapeVolume;         // 粒を出す形
   Engine::Vector3 motionTestBoxCenter_ = {0.0f, 4.0f, 20.0f}; // 箱の中心
   Engine::Vector3 motionTestBoxHalfSize_ = {6.0f, 2.0f, 3.0f}; // 箱の半分の大きさ（m）
   Engine::Vector3 motionTestBoxRotate_ = {0.0f, 0.4f, 0.0f};  // 箱の回転（ラジアン）
@@ -160,7 +160,7 @@ private: // メンバ変数(ゲーム用)
   float motionTestDissolveNoise_ = 0.6f;              // 境目を模様の画像でずらす幅（m）
   float motionTestDissolveEdge_ = 0.6f;               // 境目が光る幅（m）
   Engine::Vector4 motionTestDissolveEdgeColor_ = {1.0f, 0.25f, 0.1f, 1.0f}; // 境目の光の色
-  static constexpr Engine::Vector4 kMotionTestBoxColor_ = {0.15f, 0.15f, 0.17f, 1.0f}; // 箱の色（暗い金属）
+  static constexpr Engine::Vector4 kMotionTestBoxColor = {0.15f, 0.15f, 0.17f, 1.0f}; // 箱の色（暗い金属）
 
   /// <summary>
   /// 試しの箱の中 → ワールドの行列（回転と位置だけ）
@@ -220,8 +220,8 @@ private: // メンバ変数(ゲーム用)
   float lightGridSpotAngle_ = 0.5f;           // スポットライトの円錐の半分の角度（ラジアン）
   bool lightGridFloorOnly_ = false;           // 平らな床だけを描き、空・ほかの物・パーティクル・線・2D を描かない
   std::unique_ptr<Engine::Object3d> lightGridFloor_;  // ライトの格子の真下に置く平らな床
-  static constexpr Engine::Vector3 kLightGridFloorSize_ = {200.0f, 0.2f, 200.0f};    // 平らな床の大きさ（m。見下ろしたときに画面の端まで床が続く広さ）
-  static constexpr Engine::Vector4 kLightGridFloorColor_ = {0.6f, 0.6f, 0.6f, 1.0f}; // 平らな床の色（明るい灰色）
+  static constexpr Engine::Vector3 kLightGridFloorSize = {200.0f, 0.2f, 200.0f};    // 平らな床の大きさ（m。見下ろしたときに画面の端まで床が続く広さ）
+  static constexpr Engine::Vector4 kLightGridFloorColor = {0.6f, 0.6f, 0.6f, 1.0f}; // 平らな床の色（明るい灰色）
 
   /// <summary>
   /// 格子のライトを名簿に書く（毎フレーム呼ぶ）

@@ -73,7 +73,7 @@ private:
   Engine::ConstantBufferHandle transformationMatrixBuffer_;
 
   // バッファリソース内のデータを指すポインタ
-  TransformationMatrix *transformationMatrixData = nullptr;
+  TransformationMatrix *transformationMatrixData_ = nullptr;
 
   /// <summary>
   /// 座標変換行列データを生成
@@ -86,7 +86,7 @@ private:
   Engine::ConstantBufferHandle cameraForGPUBuffer_;
 
   // バッファリソース内のデータを指すポインタ
-  CameraForGPU *cameraForGPUData = nullptr;
+  CameraForGPU *cameraForGPUData_ = nullptr;
 
   /// <summary>
   /// カメラデータを生成
@@ -100,7 +100,7 @@ private:
   Engine::ConstantBufferHandle materialBuffer_;
 
   // バッファリソース内のデータを指すポインタ
-  Model::Material *materialData = nullptr;
+  Model::Material *materialData_ = nullptr;
 
   /// <summary>
   /// マテリアルデータを作成
@@ -167,38 +167,38 @@ public:
   }
 
   Engine::Vector4 GetColor() const {
-    return materialData ? materialData->color : Engine::Vector4(1, 1, 1, 1);
+    return materialData_ ? materialData_->color : Engine::Vector4(1, 1, 1, 1);
   }
 
   void SetColor(const Engine::Vector4 &color) {
-    if (materialData) {
-      materialData->color = color;
+    if (materialData_) {
+      materialData_->color = color;
     }
   }
 
   void SetAlpha(float a) {
-    if (materialData) {
-      materialData->color.w = a;
+    if (materialData_) {
+      materialData_->color.w = a;
     }
   }
 
   /// テクスチャ座標の変換（拡大すると、テクスチャを繰り返し貼る）
   void SetUVTransform(const Engine::Matrix4x4 &uvTransform) {
-    if (materialData) {
-      materialData->uvTransform = uvTransform;
+    if (materialData_) {
+      materialData_->uvTransform = uvTransform;
     }
   }
   Engine::Matrix4x4 GetUVTransform() const {
-    return materialData ? materialData->uvTransform : Engine::MakeIdentity4x4();
+    return materialData_ ? materialData_->uvTransform : Engine::MakeIdentity4x4();
   }
 
   bool GetEnableLighting() const {
-    return materialData ? (materialData->enableLighting != 0) : true;
+    return materialData_ ? (materialData_->enableLighting != 0) : true;
   }
 
   void SetEnableLighting(bool enable) {
-    if (materialData) {
-      materialData->enableLighting = enable ? 1 : 0;
+    if (materialData_) {
+      materialData_->enableLighting = enable ? 1 : 0;
     }
   }
 
@@ -206,18 +206,18 @@ public:
   /// ライティングなしのときに、色をそのまま出すか（false で中心が白く光る描き方）
   /// </summary>
   void SetFlatUnlit(bool flat) {
-    if (materialData) {
-      materialData->flatUnlit = flat ? 1.0f : 0.0f;
+    if (materialData_) {
+      materialData_->flatUnlit = flat ? 1.0f : 0.0f;
     }
   }
 
   float GetEnvironmentCoefficient() const {
-    return materialData ? materialData->environmentCoefficient : 0.0f;
+    return materialData_ ? materialData_->environmentCoefficient : 0.0f;
   }
 
   void SetEnvironmentCoefficient(float coefficient) {
-    if (materialData) {
-      materialData->environmentCoefficient = coefficient;
+    if (materialData_) {
+      materialData_->environmentCoefficient = coefficient;
     }
   }
 
@@ -225,8 +225,8 @@ public:
   /// 鏡面反射の鋭さ（大きいほどハイライトが小さくなり、実質消える）
   /// </summary>
   void SetShininess(float shininess) {
-    if (materialData) {
-      materialData->shininess = shininess;
+    if (materialData_) {
+      materialData_->shininess = shininess;
     }
   }
 
@@ -234,9 +234,9 @@ public:
   /// リムライト（縁の発光）の設定。intensity=0で無効
   /// </summary>
   void SetRimLight(const Engine::Vector3 &color, float intensity, float power = 3.0f) {
-    if (materialData) {
-      materialData->rimColor = {color.x, color.y, color.z, intensity};
-      materialData->rimPower = power;
+    if (materialData_) {
+      materialData_->rimColor = {color.x, color.y, color.z, intensity};
+      materialData_->rimPower = power;
     }
   }
 
@@ -244,8 +244,8 @@ public:
   /// 平行光源の逆光の縁をどれだけ受けるか。0で受けない
   /// </summary>
   void SetBackRimScale(float scale) {
-    if (materialData) {
-      materialData->backRimScale = scale;
+    if (materialData_) {
+      materialData_->backRimScale = scale;
     }
   }
 
@@ -253,13 +253,13 @@ public:
   /// 鏡面反射の倍率。0で鏡面反射なし
   /// </summary>
   void SetSpecularScale(float scale) {
-    if (materialData) {
-      materialData->specularScale = scale;
+    if (materialData_) {
+      materialData_->specularScale = scale;
     }
   }
 
   float GetSpecularScale() const {
-    return materialData ? materialData->specularScale : 1.0f;
+    return materialData_ ? materialData_->specularScale : 1.0f;
   }
 
   /// <summary>
@@ -267,9 +267,9 @@ public:
   /// </summary>
   void SetPatternGlow(const Engine::Vector3 &color, float strength, float rangeLow,
                       float rangeHigh) {
-    if (materialData) {
-      materialData->patternGlow = {color.x, color.y, color.z, strength};
-      materialData->patternRange = {rangeLow, rangeHigh, 0.0f, 0.0f};
+    if (materialData_) {
+      materialData_->patternGlow = {color.x, color.y, color.z, strength};
+      materialData_->patternRange = {rangeLow, rangeHigh, 0.0f, 0.0f};
     }
   }
 
@@ -292,16 +292,16 @@ public:
   };
 
   void SetWound(const Wound &wound) {
-    if (materialData) {
-      materialData->woundCenter = {wound.center.x, wound.center.y,
+    if (materialData_) {
+      materialData_->woundCenter = {wound.center.x, wound.center.y,
                                    wound.center.z, wound.radius};
-      materialData->woundNormal = {wound.normal.x, wound.normal.y,
+      materialData_->woundNormal = {wound.normal.x, wound.normal.y,
                                    wound.normal.z, wound.crackLength};
-      materialData->woundTangent = {wound.tangent.x, wound.tangent.y,
+      materialData_->woundTangent = {wound.tangent.x, wound.tangent.y,
                                     wound.tangent.z, wound.open};
-      materialData->woundGlow = {wound.glowColor.x, wound.glowColor.y,
+      materialData_->woundGlow = {wound.glowColor.x, wound.glowColor.y,
                                  wound.glowColor.z, wound.glow};
-      materialData->woundShape = {wound.crackWidth, wound.rimWidth,
+      materialData_->woundShape = {wound.crackWidth, wound.rimWidth,
                                   wound.rimJag, wound.spill};
     }
   }
@@ -311,8 +311,8 @@ public:
   /// </summary>
   /// <param name="enable">trueで有効、falseで無効</param>
   void SetEnableDissolve(bool enable) {
-    if (materialData) {
-      materialData->enableDissolve = enable ? kDissolveMask_ : 0;
+    if (materialData_) {
+      materialData_->enableDissolve = enable ? kDissolveMask : 0;
     }
   }
 
@@ -324,10 +324,10 @@ public:
   /// <param name="radius">消す半径（ワールドの長さ）</param>
   /// <param name="noise">境目を模様の画像でずらす幅（ワールドの長さ）</param>
   void SetDissolveSphere(const Engine::Vector3& center, float radius, float noise) {
-    if (materialData) {
-      materialData->enableDissolve = kDissolveSphere_;
-      materialData->dissolveSphere = {center.x, center.y, center.z, radius};
-      materialData->dissolveNoise = noise;
+    if (materialData_) {
+      materialData_->enableDissolve = kDissolveSphere;
+      materialData_->dissolveSphere = {center.x, center.y, center.z, radius};
+      materialData_->dissolveNoise = noise;
     }
   }
 
@@ -336,8 +336,8 @@ public:
   /// </summary>
   /// <param name="threshold">0.0f（完全表示）～ 1.0f（完全消失）</param>
   void SetDissolveThreshold(float threshold) {
-    if (materialData) {
-      materialData->dissolveThreshold = threshold;
+    if (materialData_) {
+      materialData_->dissolveThreshold = threshold;
     }
   }
 
@@ -346,8 +346,8 @@ public:
   /// </summary>
   /// <param name="range">エッジの太さ（例: 0.05f）</param>
   void SetDissolveEdgeRange(float range) {
-    if (materialData) {
-      materialData->dissolveEdgeRange = range;
+    if (materialData_) {
+      materialData_->dissolveEdgeRange = range;
     }
   }
 
@@ -356,8 +356,8 @@ public:
   /// </summary>
   /// <param name="color">RGBAカラー</param>
   void SetDissolveEdgeColor(const Engine::Vector4& color) {
-    if (materialData) {
-      materialData->dissolveEdgeColor = color;
+    if (materialData_) {
+      materialData_->dissolveEdgeColor = color;
     }
   }
 
@@ -372,15 +372,15 @@ public:
   /// </summary>
   /// <param name="transform">UVの移動量（X, Y）</param>
   void SetMaskTransform(Engine::Vector2 transform) {
-    if (materialData) {
-      materialData->maskTransform = transform;
+    if (materialData_) {
+      materialData_->maskTransform = transform;
     }
   }
 
 private:
   // enableDissolve の値（Common.hlsli の kDissolveMask・kDissolveSphere と同じ）
-  static constexpr int32_t kDissolveMask_ = 1;   // 模様の画像としきい値で消す
-  static constexpr int32_t kDissolveSphere_ = 2; // 点からの距離で消す
+  static constexpr int32_t kDissolveMask = 1;   // 模様の画像としきい値で消す
+  static constexpr int32_t kDissolveSphere = 2; // 点からの距離で消す
 
   std::string maskTexturePath_ = "resources/noise0.png";
   std::string modelFilePath_ = "";

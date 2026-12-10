@@ -62,16 +62,16 @@ void ModelManager::Finalize() {
   }
 
   ModelManager *instance = GetInstance();
-  instance->modelRenderer.reset();
-  instance->models.clear();
+  instance->modelRenderer_.reset();
+  instance->models_.clear();
 
   isFinalized_ = true;
 }
 
 void ModelManager::Initialize(Engine::Dx12Core *dx12Core) {
 
-  modelRenderer = std::make_unique<ModelRenderer>();
-  modelRenderer->Initialize(dx12Core);
+  modelRenderer_ = std::make_unique<ModelRenderer>();
+  modelRenderer_->Initialize(dx12Core);
 
   CreateBuiltinPrimitives();
 }
@@ -79,8 +79,8 @@ void ModelManager::Initialize(Engine::Dx12Core *dx12Core) {
 void ModelManager::CreateBuiltinPrimitives() {
   auto registerPrimitive = [this](const std::string &name, const Model::ModelData &data) {
     auto model = std::make_unique<Model>();
-    model->InitializeFromModelData(modelRenderer.get(), data);
-    models[name] = std::move(model);
+    model->InitializeFromModelData(modelRenderer_.get(), data);
+    models_[name] = std::move(model);
   };
 
   constexpr uint32_t kDefaultPrimitiveSegments = 16;
@@ -100,7 +100,7 @@ void ModelManager::LoadModel(const std::string &filePath) {
 
   const std::string resolved = ResolveModelPath(filePath);
 
-  if (models.contains(resolved) || failedModels_.contains(resolved)) {
+  if (models_.contains(resolved) || failedModels_.contains(resolved)) {
     // 読み込み済み、または前に失敗したパスなら早期リターン
     return;
   }
@@ -124,8 +124,8 @@ void ModelManager::LoadModel(const std::string &filePath) {
 
   std::unique_ptr<Model> model = std::make_unique<Model>();
   try {
-      model->Initialize(modelRenderer.get(), directoryPath, filename);
-      models.insert(std::make_pair(resolved, std::move(model)));
+      model->Initialize(modelRenderer_.get(), directoryPath, filename);
+      models_.insert(std::make_pair(resolved, std::move(model)));
   } catch (const std::exception& e) {
       // 失敗した場合はエラーログを出力し、マップには登録せず、失敗したパスとして覚える
       Engine::Logger::Log(std::string("[ModelManager] Failed to load model: ") + resolved + " - " + e.what() + "\n");
@@ -134,10 +134,10 @@ void ModelManager::LoadModel(const std::string &filePath) {
 
   //// モデルの生成とファイル読み込み、初期化
   // std::unique_ptr<Model> model = std::make_unique<Model>();
-  // model->Initialize(modelRenderer, "resources", filePath);
+  // model->Initialize(modelRenderer_, "resources", filePath);
 
   //// モデルをmapコンテナに格納
-  // models.insert(std::make_pair(filePath, std::move(model)));
+  // models_.insert(std::make_pair(filePath, std::move(model)));
 }
 
 Model *ModelManager::FindModel(const std::string &filePath) {
@@ -145,9 +145,9 @@ Model *ModelManager::FindModel(const std::string &filePath) {
   const std::string resolved = ResolveModelPath(filePath);
 
   // 読み込み済みモデルを検索
-  if (models.contains(resolved)) {
+  if (models_.contains(resolved)) {
     // 読み込みモデルを戻り値としてリターン
-    return models.at(resolved).get();
+    return models_.at(resolved).get();
   }
 
   // ファイル名一致なし
