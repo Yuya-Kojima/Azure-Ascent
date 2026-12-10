@@ -648,6 +648,49 @@ void Dx12Core::InitializeImGui() {
   //);
 }
 
+Microsoft::WRL::ComPtr<ID3D12RootSignature>
+Dx12Core::CreateRootSignature(const D3D12_ROOT_SIGNATURE_DESC &desc) {
+  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
+  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
+  HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1,
+                                           signatureBlob.GetAddressOf(),
+                                           errorBlob.GetAddressOf());
+  if (FAILED(hr)) {
+    if (errorBlob) {
+      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
+    }
+    assert(false);
+    return nullptr;
+  }
+
+  Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature;
+  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
+                                   signatureBlob->GetBufferSize(),
+                                   IID_PPV_ARGS(&rootSignature));
+  assert(SUCCEEDED(hr));
+  return rootSignature;
+}
+
+Microsoft::WRL::ComPtr<ID3D12PipelineState> Dx12Core::CreateComputePipeline(
+    const Microsoft::WRL::ComPtr<ID3D12RootSignature> &rootSignature,
+    const std::wstring &computeShaderPath) {
+  // CompileShader が返す blob の持ち主はここなので、ComPtr に預けて最後に解放する
+  Microsoft::WRL::ComPtr<IDxcBlob> computeShaderBlob;
+  computeShaderBlob.Attach(CompileShader(computeShaderPath, L"cs_6_0"));
+  assert(computeShaderBlob != nullptr);
+
+  D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{};
+  psoDesc.pRootSignature = rootSignature.Get();
+  psoDesc.CS = {computeShaderBlob->GetBufferPointer(),
+                computeShaderBlob->GetBufferSize()};
+
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState;
+  HRESULT hr = device->CreateComputePipelineState(
+      &psoDesc, IID_PPV_ARGS(&pipelineState));
+  assert(SUCCEEDED(hr));
+  return pipelineState;
+}
+
 IDxcBlob *Dx12Core::CompileShader(const std::wstring &filePath,
                                   const wchar_t *profile) {
 
@@ -741,46 +784,29 @@ IDxcBlob *Dx12Core::CompileShader(const std::wstring &filePath,
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
 Dx12Core::CreateBufferResource(size_t sizeInBytes) {
-
-  D3D12_HEAP_PROPERTIES uploadHeapProperties{};
-  uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
-
-  D3D12_RESOURCE_DESC bufferResourceDesc{};
-
-  bufferResourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  bufferResourceDesc.Width = sizeInBytes;
-
-  bufferResourceDesc.Height = 1;
-  bufferResourceDesc.DepthOrArraySize = 1;
-  bufferResourceDesc.MipLevels = 1;
-  bufferResourceDesc.SampleDesc.Count = 1;
-
-  bufferResourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-  Microsoft::WRL::ComPtr<ID3D12Resource> bufferResource = nullptr;
-
-  HRESULT hr = device->CreateCommittedResource(
-      &uploadHeapProperties, D3D12_HEAP_FLAG_NONE, &bufferResourceDesc,
-      D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-      IID_PPV_ARGS(&bufferResource));
-  if (FAILED(hr)) {
-      char msg[256];
-      sprintf_s(msg, "CreateBufferResource failed! HRESULT: 0x%08X", hr);
-      MessageBoxA(nullptr, msg, "DirectX 12 Error", MB_OK | MB_ICONERROR);
-      abort();
-  }
-
-  // 初期状態を記録
-  resourceStates_[bufferResource.Get()] = D3D12_RESOURCE_STATE_GENERIC_READ;
-
-  return bufferResource;
+  return CreateCommittedBuffer(sizeInBytes, D3D12_HEAP_TYPE_UPLOAD,
+                               D3D12_RESOURCE_FLAG_NONE,
+                               D3D12_RESOURCE_STATE_GENERIC_READ,
+                               "CreateBufferResource");
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
 Dx12Core::CreateUAVBufferResource(size_t sizeInBytes) {
+  // UAVとして使用するためにフラグを設定
+  return CreateCommittedBuffer(sizeInBytes, D3D12_HEAP_TYPE_DEFAULT,
+                               D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+                               D3D12_RESOURCE_STATE_COMMON,
+                               "CreateUAVBufferResource");
+}
 
-  D3D12_HEAP_PROPERTIES defaultHeapProperties{};
-  defaultHeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
+Microsoft::WRL::ComPtr<ID3D12Resource>
+Dx12Core::CreateCommittedBuffer(size_t sizeInBytes, D3D12_HEAP_TYPE heapType,
+                                D3D12_RESOURCE_FLAGS flags,
+                                D3D12_RESOURCE_STATES initialState,
+                                const char *callerName) {
+
+  D3D12_HEAP_PROPERTIES heapProperties{};
+  heapProperties.Type = heapType;
 
   D3D12_RESOURCE_DESC bufferResourceDesc{};
 
@@ -793,24 +819,23 @@ Dx12Core::CreateUAVBufferResource(size_t sizeInBytes) {
   bufferResourceDesc.SampleDesc.Count = 1;
 
   bufferResourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-  // UAVとして使用するためにフラグを設定
-  bufferResourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+  bufferResourceDesc.Flags = flags;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> bufferResource = nullptr;
 
   HRESULT hr = device->CreateCommittedResource(
-      &defaultHeapProperties, D3D12_HEAP_FLAG_NONE, &bufferResourceDesc,
-      D3D12_RESOURCE_STATE_COMMON, nullptr,
+      &heapProperties, D3D12_HEAP_FLAG_NONE, &bufferResourceDesc,
+      initialState, nullptr,
       IID_PPV_ARGS(&bufferResource));
   if (FAILED(hr)) {
       char msg[256];
-      sprintf_s(msg, "CreateUAVBufferResource failed! HRESULT: 0x%08X", hr);
+      sprintf_s(msg, "%s failed! HRESULT: 0x%08X", callerName, hr);
       MessageBoxA(nullptr, msg, "DirectX 12 Error", MB_OK | MB_ICONERROR);
       abort();
   }
 
   // 初期状態を記録
-  resourceStates_[bufferResource.Get()] = D3D12_RESOURCE_STATE_COMMON;
+  resourceStates_[bufferResource.Get()] = initialState;
 
   return bufferResource;
 }

@@ -9,7 +9,7 @@
 void MeshParticleEmitter::InitializeAsPlane(const std::string& textureFilePath) {
     BaseInitialize(textureFilePath, kDefaultMaxParticles);
     materialData_->isBillboard = 0;
-    CreateVertexDataFromPlane();
+    CreateVertexBuffer(MakeQuadVertices());
 }
 
 void MeshParticleEmitter::InitializeAsRing(const std::string& textureFilePath, 
@@ -19,7 +19,7 @@ void MeshParticleEmitter::InitializeAsRing(const std::string& textureFilePath,
     
     Ring ring;
     ring.Build(divide, outerRadius, innerRadius);
-    CreateVertexDataFromVertices(ring.GetVertices());
+    CreateVertexBuffer(ring.GetVertices());
 }
 
 void MeshParticleEmitter::InitializeAsSphere(const std::string& textureFilePath, uint32_t divide, float radius) {
@@ -28,7 +28,7 @@ void MeshParticleEmitter::InitializeAsSphere(const std::string& textureFilePath,
 
     Sphere sphere;
     sphere.Build(divide, radius);
-    CreateVertexDataFromVertices(sphere.GetVertices());
+    CreateVertexBuffer(sphere.GetVertices());
 }
 
 void MeshParticleEmitter::InitializeAsCylinder(const std::string& textureFilePath, 
@@ -38,62 +38,7 @@ void MeshParticleEmitter::InitializeAsCylinder(const std::string& textureFilePat
     
     Cylinder cylinder;
     cylinder.Build(divide, topRadius, bottomRadius, height);
-    CreateVertexDataFromVertices(cylinder.GetVertices());
-}
-
-void MeshParticleEmitter::CreateVertexDataFromPlane() {
-    auto dx12Core = ParticleManager::GetInstance()->GetDx12Core();
-
-    vertexResource_ = dx12Core->CreateBufferResource(sizeof(VertexData) * 6);
-
-    vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
-    vertexBufferView_.SizeInBytes = sizeof(VertexData) * 6;
-    vertexBufferView_.StrideInBytes = sizeof(VertexData);
-
-    VertexData* vertexData = nullptr;
-    vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
-
-    vertexData[0].position = { -1.0f, 1.0f, 0.0f, 1.0f };
-    vertexData[0].texcoord = { 0.0f, 0.0f };
-    vertexData[0].normal = { 0.0f, 0.0f, 1.0f };
-
-    vertexData[1].position = { 1.0f, 1.0f, 0.0f, 1.0f };
-    vertexData[1].texcoord = { 1.0f, 0.0f };
-    vertexData[1].normal = { 0.0f, 0.0f, 1.0f };
-
-    vertexData[2].position = { -1.0f, -1.0f, 0.0f, 1.0f };
-    vertexData[2].texcoord = { 0.0f, 1.0f };
-    vertexData[2].normal = { 0.0f, 0.0f, 1.0f };
-
-    vertexData[3].position = { -1.0f, -1.0f, 0.0f, 1.0f };
-    vertexData[3].texcoord = { 0.0f, 1.0f };
-    vertexData[3].normal = { 0.0f, 0.0f, 1.0f };
-
-    vertexData[4].position = { 1.0f, 1.0f, 0.0f, 1.0f };
-    vertexData[4].texcoord = { 1.0f, 0.0f };
-    vertexData[4].normal = { 0.0f, 0.0f, 1.0f };
-
-    vertexData[5].position = { 1.0f, -1.0f, 0.0f, 1.0f };
-    vertexData[5].texcoord = { 1.0f, 1.0f };
-    vertexData[5].normal = { 0.0f, 0.0f, 1.0f };
-
-    vertexCount_ = 6;
-}
-
-void MeshParticleEmitter::CreateVertexDataFromVertices(const std::vector<VertexData>& vertices) {
-    auto dx12Core = ParticleManager::GetInstance()->GetDx12Core();
-    
-    vertexCount_ = static_cast<uint32_t>(vertices.size());
-    if (vertexCount_ == 0) return;
-
-    vertexResource_ = dx12Core->CreateBufferResource(sizeof(VertexData) * vertices.size());
-    vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
-    vertexBufferView_.SizeInBytes = UINT(sizeof(VertexData) * vertices.size());
-    vertexBufferView_.StrideInBytes = sizeof(VertexData);
-
-    VertexData* dst = nullptr;
-    vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&dst));
-    std::memcpy(dst, vertices.data(), sizeof(VertexData) * vertices.size());
+    CreateVertexBuffer(cylinder.GetVertices());
 }
 
 void MeshParticleEmitter::Update(const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix) {

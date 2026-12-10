@@ -20,11 +20,7 @@ void Model::Initialize(ModelRenderer* modelRenderer,
 
 	CreateVertexData();
 
-	defaultMaterial_.color = Vector4(1, 1, 1, 1);
-	defaultMaterial_.enableLighting = true;
-	defaultMaterial_.uvTransform = MakeIdentity4x4();
-	defaultMaterial_.shininess = 30.0f;
-	defaultMaterial_.environmentCoefficient = 0.0f;
+	ResetDefaultMaterial();
 
 	// objデータが参照しているテクスチャ読み込み
 	if (!modelData_.material.textureFilePath.empty()) {
@@ -55,11 +51,7 @@ void Model::InitializeFromVertices(ModelRenderer* modelRenderer, const std::vect
 
 	CreateVertexData();
 
-	defaultMaterial_.color = Vector4(1, 1, 1, 1);
-	defaultMaterial_.enableLighting = true;
-	defaultMaterial_.uvTransform = MakeIdentity4x4();
-	defaultMaterial_.shininess = 30.0f;
-	defaultMaterial_.environmentCoefficient = 0.0f;
+	ResetDefaultMaterial();
 }
 
 void Model::InitializeFromModelData(ModelRenderer* modelRenderer, const ModelData& modelData) {
@@ -74,6 +66,10 @@ void Model::InitializeFromModelData(ModelRenderer* modelRenderer, const ModelDat
 
 	CreateVertexData();
 
+	ResetDefaultMaterial();
+}
+
+void Model::ResetDefaultMaterial() {
 	defaultMaterial_.color = Vector4(1, 1, 1, 1);
 	defaultMaterial_.enableLighting = true;
 	defaultMaterial_.uvTransform = MakeIdentity4x4();
@@ -446,7 +442,10 @@ Animation LoadAnimationFile(const std::string& directoryPath, const std::string&
 	return animation;
 }
 
-Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time) {
+namespace {
+// time の前後のキーを探し、interpolate で補間する（範囲の外は端のキーの値）
+template <typename T, typename Interpolate>
+T InterpolateKeyframes(const std::vector<Keyframe<T>>& keyframes, float time, Interpolate interpolate) {
     assert(!keyframes.empty()); // キーがないものはダメ
     if (keyframes.size() == 1 || time <= keyframes[0].time) {
         return keyframes[0].value;
@@ -456,24 +455,19 @@ Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time
         size_t nextIndex = index + 1;
         if (keyframes[index].time <= time && time <= keyframes[nextIndex].time) {
             float t = (time - keyframes[index].time) / (keyframes[nextIndex].time - keyframes[index].time);
-            return Lerp(keyframes[index].value, keyframes[nextIndex].value, t);
+            return interpolate(keyframes[index].value, keyframes[nextIndex].value, t);
         }
     }
     return (*keyframes.rbegin()).value;
 }
+} // namespace
+
+Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time) {
+    return InterpolateKeyframes(keyframes, time,
+        [](const Vector3& a, const Vector3& b, float t) { return Lerp(a, b, t); });
+}
 
 Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, float time) {
-    assert(!keyframes.empty());
-    if (keyframes.size() == 1 || time <= keyframes[0].time) {
-        return keyframes[0].value;
-    }
-
-    for (size_t index = 0; index < keyframes.size() - 1; ++index) {
-        size_t nextIndex = index + 1;
-        if (keyframes[index].time <= time && time <= keyframes[nextIndex].time) {
-            float t = (time - keyframes[index].time) / (keyframes[nextIndex].time - keyframes[index].time);
-            return Slerp(keyframes[index].value, keyframes[nextIndex].value, t);
-        }
-    }
-    return (*keyframes.rbegin()).value;
+    return InterpolateKeyframes(keyframes, time,
+        [](const Quaternion& a, const Quaternion& b, float t) { return Slerp(a, b, t); });
 }

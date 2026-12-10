@@ -4,9 +4,42 @@
 #include "Debug/Logger.h"
 #include "Math/MathUtil.h"
 #include <algorithm>
+#include <cstring>
 
 IParticleEmitter::~IParticleEmitter() {
     ParticleManager::GetInstance()->UnregisterEmitter(this);
+}
+
+void IParticleEmitter::CreateVertexBuffer(const std::vector<VertexData>& vertices) {
+    auto dx12Core = ParticleManager::GetInstance()->GetDx12Core();
+    
+    vertexCount_ = static_cast<uint32_t>(vertices.size());
+    if (vertexCount_ == 0) return;
+
+    vertexResource_ = dx12Core->CreateBufferResource(sizeof(VertexData) * vertices.size());
+    vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
+    vertexBufferView_.SizeInBytes = UINT(sizeof(VertexData) * vertices.size());
+    vertexBufferView_.StrideInBytes = sizeof(VertexData);
+
+    VertexData* dst = nullptr;
+    vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&dst));
+    std::memcpy(dst, vertices.data(), sizeof(VertexData) * vertices.size());
+}
+
+std::vector<VertexData> IParticleEmitter::MakeQuadVertices() {
+    const Vector3 kNormal = { 0.0f, 0.0f, 1.0f };
+    const Vector4 kLeftTop = { -1.0f, 1.0f, 0.0f, 1.0f };
+    const Vector4 kRightTop = { 1.0f, 1.0f, 0.0f, 1.0f };
+    const Vector4 kLeftBottom = { -1.0f, -1.0f, 0.0f, 1.0f };
+    const Vector4 kRightBottom = { 1.0f, -1.0f, 0.0f, 1.0f };
+    return {
+        { kLeftTop, { 0.0f, 0.0f }, kNormal },
+        { kRightTop, { 1.0f, 0.0f }, kNormal },
+        { kLeftBottom, { 0.0f, 1.0f }, kNormal },
+        { kLeftBottom, { 0.0f, 1.0f }, kNormal },
+        { kRightTop, { 1.0f, 0.0f }, kNormal },
+        { kRightBottom, { 1.0f, 1.0f }, kNormal },
+    };
 }
 
 void IParticleEmitter::BaseInitialize(const std::string& textureFilePath, uint32_t maxParticles) {

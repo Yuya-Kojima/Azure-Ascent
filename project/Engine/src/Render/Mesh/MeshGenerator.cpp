@@ -5,6 +5,27 @@
 
 namespace RC {
 
+namespace {
+// (slices + 1) x (stacks + 1) の格子に並んだ頂点を、四角 1 つにつき三角形 2 枚でつなぐ
+void AppendGridIndices(std::vector<uint32_t>& indices, uint32_t slices, uint32_t stacks) {
+  for (uint32_t y = 0; y < stacks; ++y) {
+    for (uint32_t x = 0; x < slices; ++x) {
+      uint32_t lb = y * (slices + 1) + x;
+      uint32_t rb = lb + 1;
+      uint32_t lt = (y + 1) * (slices + 1) + x;
+      uint32_t rt = lt + 1;
+
+      indices.push_back(lb);
+      indices.push_back(rb);
+      indices.push_back(lt);
+      indices.push_back(lt);
+      indices.push_back(rb);
+      indices.push_back(rt);
+    }
+  }
+}
+} // namespace
+
 Model::ModelData MeshGenerator::GeneratePlane(float width, float height,
                                               uint32_t segmentsW, uint32_t segmentsH) {
   Model::ModelData data;
@@ -179,21 +200,7 @@ Model::ModelData MeshGenerator::GenerateSphere(float radius, uint32_t slices, ui
     }
   }
 
-  for (uint32_t y = 0; y < stacks; ++y) {
-    for (uint32_t x = 0; x < slices; ++x) {
-      uint32_t lb = y * (slices + 1) + x;
-      uint32_t rb = lb + 1;
-      uint32_t lt = (y + 1) * (slices + 1) + x;
-      uint32_t rt = lt + 1;
-
-      data.indices.push_back(lb);
-      data.indices.push_back(rb);
-      data.indices.push_back(lt);
-      data.indices.push_back(lt);
-      data.indices.push_back(rb);
-      data.indices.push_back(rt);
-    }
-  }
+  AppendGridIndices(data.indices, slices, stacks);
   data.rootNode.name = "Sphere";
   data.rootNode.localMatrix = MakeIdentity4x4();
   return data;
@@ -306,21 +313,7 @@ Model::ModelData MeshGenerator::GenerateCapsule(float radius, float height, uint
     }
   }
 
-  for (uint32_t y = 0; y < stacks; ++y) {
-    for (uint32_t x = 0; x < slices; ++x) {
-      uint32_t lb = y * (slices + 1) + x;
-      uint32_t rb = lb + 1;
-      uint32_t lt = (y + 1) * (slices + 1) + x;
-      uint32_t rt = lt + 1;
-
-      data.indices.push_back(lb);
-      data.indices.push_back(rb);
-      data.indices.push_back(lt);
-      data.indices.push_back(lt);
-      data.indices.push_back(rb);
-      data.indices.push_back(rt);
-    }
-  }
+  AppendGridIndices(data.indices, slices, stacks);
   data.rootNode.name = "Capsule";
   data.rootNode.localMatrix = MakeIdentity4x4();
   return data;

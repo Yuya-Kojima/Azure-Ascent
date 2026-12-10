@@ -46,6 +46,4 @@ public:
     void Update(const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix) override;
 
 private:
-    void CreateVertexDataFromPlane();
-    void CreateVertexDataFromVertices(const std::vector<VertexData>& vertices);
 };

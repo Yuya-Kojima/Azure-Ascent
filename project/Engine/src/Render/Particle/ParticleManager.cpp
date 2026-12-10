@@ -72,8 +72,6 @@ void ParticleManager::Finalize() {
 // Old clear and emit methods removed
 void ParticleManager::CreateRootSignature() {
 
-  HRESULT hr;
-
   // RootSignatureを作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
@@ -143,23 +141,7 @@ void ParticleManager::CreateRootSignature() {
   descriptionRootSignature.pStaticSamplers = staticSamplers;
   descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-  ID3DBlob *signatureBlobPart = nullptr;
-  ID3DBlob *errorBlobPart = nullptr;
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, // Particle 用記述子を渡す
-      D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlobPart, &errorBlobPart);
-
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlobPart->GetBufferPointer()));
-    assert(false);
-  }
-
-  rootSignature_ = nullptr;
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlobPart->GetBufferPointer(),
-      signatureBlobPart->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void ParticleManager::CreatePSO() {
@@ -295,8 +277,6 @@ void ParticleManager::CreatePSO() {
 }
 
 void ParticleManager::CreateComputePipeline() {
-  HRESULT hr;
-
   // Compute用のRootSignature作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
@@ -330,36 +310,10 @@ void ParticleManager::CreateComputePipeline() {
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  ID3DBlob *signatureBlob = nullptr;
-  ID3DBlob *errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    assert(false);
-  }
-
-  computeRootSignature_ = nullptr;
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&computeRootSignature_));
-  assert(SUCCEEDED(hr));
+  computeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 
   // ComputeShaderのコンパイルとPSO作成
-  IDxcBlob *computeShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/InitializeParticle.CS.hlsl", L"cs_6_0");
-
-  D3D12_COMPUTE_PIPELINE_STATE_DESC computePipeLineStateDesc{};
-  computePipeLineStateDesc.pRootSignature = computeRootSignature_.Get();
-  computePipeLineStateDesc.CS = {computeShaderBlob->GetBufferPointer(),
-                                 computeShaderBlob->GetBufferSize()};
-
-  initializeComputePipelineState_ = nullptr;
-  hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &computePipeLineStateDesc,
-      IID_PPV_ARGS(&initializeComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  initializeComputePipelineState_ = dx12Core_->CreateComputePipeline(computeRootSignature_, L"resources/shaders/InitializeParticle.CS.hlsl");
 }
 
 void ParticleManager::InitializeSharedResources() {
@@ -419,8 +373,6 @@ void ParticleManager::Update() {
 }
 
 void ParticleManager::CreateEmitComputePipeline() {
-  HRESULT hr = S_FALSE;
-
   // 1. RootSignature の作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
@@ -463,40 +415,13 @@ void ParticleManager::CreateEmitComputePipeline() {
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    assert(false);
-  }
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&emitComputeRootSignature_));
-  assert(SUCCEEDED(hr));
+  emitComputeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 
   // 2. Compute Shader のコンパイル
-  Microsoft::WRL::ComPtr<IDxcBlob> computeShaderBlob = nullptr;
-  computeShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/EmitParticle.CS.hlsl", L"cs_6_0");
-  assert(computeShaderBlob != nullptr);
-
-  // 3. PSO の作成
-  D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc = {};
-  psoDesc.pRootSignature = emitComputeRootSignature_.Get();
-  psoDesc.CS = {computeShaderBlob->GetBufferPointer(),
-                computeShaderBlob->GetBufferSize()};
-
-  hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &psoDesc, IID_PPV_ARGS(&emitComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  emitComputePipelineState_ = dx12Core_->CreateComputePipeline(emitComputeRootSignature_, L"resources/shaders/EmitParticle.CS.hlsl");
 }
 
 void ParticleManager::CreateUpdateComputePipeline() {
-  HRESULT hr;
-
   // Update用のRootSignature作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
@@ -540,35 +465,10 @@ void ParticleManager::CreateUpdateComputePipeline() {
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    assert(false);
-  }
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&updateComputeRootSignature_));
-  assert(SUCCEEDED(hr));
+  updateComputeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 
   // Compute Shader のコンパイル
-  Microsoft::WRL::ComPtr<IDxcBlob> computeShaderBlob = nullptr;
-  computeShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/UpdateParticle.CS.hlsl", L"cs_6_0");
-  assert(computeShaderBlob != nullptr);
-
-  // PSO の作成
-  D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc = {};
-  psoDesc.pRootSignature = updateComputeRootSignature_.Get();
-  psoDesc.CS = {computeShaderBlob->GetBufferPointer(),
-                computeShaderBlob->GetBufferSize()};
-
-  hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &psoDesc, IID_PPV_ARGS(&updateComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  updateComputePipelineState_ = dx12Core_->CreateComputePipeline(updateComputeRootSignature_, L"resources/shaders/UpdateParticle.CS.hlsl");
 }
 
 void ParticleManager::Emit() {

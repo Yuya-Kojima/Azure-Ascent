@@ -18,10 +18,6 @@ void Object3dRenderer::Initialize(Dx12Core *dx12Core,
 
 void Object3dRenderer::CreateRootSignature() {
 
-  HRESULT hr;
-
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   // RootSignatureを作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
@@ -150,25 +146,7 @@ void Object3dRenderer::CreateRootSignature() {
   descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
   // シリアライズしてバイナリにする
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  // バイナリを元に生成
-  rootSignature_ = nullptr;
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                   signatureBlob->GetBufferSize(),
-                                   IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void Object3dRenderer::CreatePSO() {
@@ -401,9 +379,6 @@ void Object3dRenderer::CreateDirectionalLightData() {
 }
 
 void Object3dRenderer::CreateSkinningComputeRootSignature() {
-  HRESULT hr;
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
@@ -465,37 +440,13 @@ void Object3dRenderer::CreateSkinningComputeRootSignature() {
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  skinningComputeRootSignature_ = nullptr;
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&skinningComputeRootSignature_));
-  assert(SUCCEEDED(hr));
+  skinningComputeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void Object3dRenderer::CreateSkinningComputePSO() {
-  HRESULT hr;
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   CreateSkinningComputeRootSignature();
 
-  IDxcBlob *computeShaderBlob = dx12Core_->CompileShader(L"resources/shaders/Skinning.CS.hlsl", L"cs_6_0");
-  assert(computeShaderBlob != nullptr);
-
-  D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
-  computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
-  computePipelineStateDesc.pRootSignature = skinningComputeRootSignature_.Get();
-
-  skinningComputePipelineState_ = nullptr;
-  hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&skinningComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  skinningComputePipelineState_ = dx12Core_->CreateComputePipeline(skinningComputeRootSignature_, L"resources/shaders/Skinning.CS.hlsl");
 }
 
 void Object3dRenderer::CreateFogData() {

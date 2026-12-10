@@ -329,6 +329,19 @@ public:
   IDxcBlob *CompileShader(const std::wstring &filePath, const wchar_t *profile);
 
   /// <summary>
+  /// desc をシリアライズしてルートシグネチャを作る。失敗したらエラーの文をログに出して止める
+  /// </summary>
+  Microsoft::WRL::ComPtr<ID3D12RootSignature>
+  CreateRootSignature(const D3D12_ROOT_SIGNATURE_DESC &desc);
+
+  /// <summary>
+  /// computeShaderPath の CS をコンパイルし、rootSignature で Compute パイプラインを作る
+  /// </summary>
+  Microsoft::WRL::ComPtr<ID3D12PipelineState>
+  CreateComputePipeline(const Microsoft::WRL::ComPtr<ID3D12RootSignature> &rootSignature,
+                        const std::wstring &computeShaderPath);
+
+  /// <summary>
   /// リソースの生成
   /// </summary>
   /// <param name="device"></param>
@@ -384,6 +397,13 @@ public:
   };
 
 private:
+  // heapType のヒープにバッファを作り、初期状態を記録する。失敗したら callerName を出して止める
+  Microsoft::WRL::ComPtr<ID3D12Resource>
+  CreateCommittedBuffer(size_t sizeInBytes, D3D12_HEAP_TYPE heapType,
+                        D3D12_RESOURCE_FLAGS flags,
+                        D3D12_RESOURCE_STATES initialState,
+                        const char *callerName);
+
   // FPS固定初期化
   void InitializeFixFPS();
 

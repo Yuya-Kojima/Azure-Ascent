@@ -4,6 +4,7 @@
 #include "Math/MathUtil.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Vector4.h"
+#include "Math/VertexData.h"
 #include "Particle/Particle.h"
 #include <string>
 #include <list>
@@ -239,6 +240,16 @@ protected:
     void BaseInitialize(const std::string& textureFilePath, uint32_t maxParticles);
     void CreateInstancingResource();
     void CreateMaterialResource();
+
+    /// <summary>
+    /// vertices を頂点バッファに入れて、描く頂点の数を合わせる（空なら何も作らない）
+    /// </summary>
+    void CreateVertexBuffer(const std::vector<VertexData>& vertices);
+
+    /// <summary>
+    /// -1〜1 の正方形の板（+Z 向き、三角形 2 枚で頂点 6 つ）
+    /// </summary>
+    static std::vector<VertexData> MakeQuadVertices();
 
     // isBillboard の値（Particle.hlsli の同じ名前の値と同じ）
     static constexpr int32_t kBillboardFlat_ = 1; // カメラへ向け、粒の回転は無視する

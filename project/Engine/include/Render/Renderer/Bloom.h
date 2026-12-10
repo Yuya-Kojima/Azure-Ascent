@@ -62,4 +62,8 @@ private:
 
   void CreateExtractPipeline(Dx12Core* dx12Core);
   void CreateBlurPipeline(Dx12Core* dx12Core);
+  // 画面全体に 1 枚描くパイプラインを、ピクセルシェーダー pixelShaderPath で作る（定数バッファ b0・テクスチャ t0）
+  void CreateFullscreenPipeline(Dx12Core* dx12Core, const std::wstring& pixelShaderPath,
+                                Microsoft::WRL::ComPtr<ID3D12RootSignature>& rootSignature,
+                                Microsoft::WRL::ComPtr<ID3D12PipelineState>& pipelineState);
 };

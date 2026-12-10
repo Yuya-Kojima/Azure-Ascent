@@ -177,6 +177,11 @@ private:
   /// </summary>
   void CreateVertexData();
 
+  /// <summary>
+  /// 既定のマテリアル（白・ライティングあり）に戻す
+  /// </summary>
+  void ResetDefaultMaterial();
+
 private:
   Material defaultMaterial_;
 

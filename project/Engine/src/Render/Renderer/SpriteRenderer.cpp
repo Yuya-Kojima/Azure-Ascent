@@ -12,8 +12,6 @@ void SpriteRenderer::Initialize(Dx12Core *dx12Core) {
 
 void SpriteRenderer::CreateSpriteRootSignature() {
 
-  HRESULT hr;
-
   // RootSignatureを作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
@@ -70,25 +68,7 @@ void SpriteRenderer::CreateSpriteRootSignature() {
   descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
   // シリアライズしてバイナリにする
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  // バイナリを元に生成
-  rootSignature_ = nullptr;
-  hr = device_->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                    signatureBlob->GetBufferSize(),
-                                    IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void SpriteRenderer::CreateSpritePSO() {

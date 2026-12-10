@@ -31,10 +31,6 @@ void CloudSeaRenderer::Initialize(Dx12Core *dx12Core,
 }
 
 void CloudSeaRenderer::CreateRootSignature() {
-
-  HRESULT hr;
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
@@ -90,24 +86,7 @@ void CloudSeaRenderer::CreateRootSignature() {
   descriptionRootSignature.pStaticSamplers = &staticSampler;
   descriptionRootSignature.NumStaticSamplers = 1;
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                   signatureBlob->GetBufferSize(),
-                                   IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void CloudSeaRenderer::CreatePSO() {

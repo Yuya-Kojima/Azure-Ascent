@@ -66,9 +66,61 @@ struct LevelData {
     // 敵配列
     std::vector<EnemySpawnData> enemies;
 
+    // Blender の座標（Z が上）の値を、Y が上の座標に入れ替えて読む
+    static Vector3 ReadBlenderVector(const nlohmann::json& value) {
+        return { (float)value[0], (float)value[2], (float)value[1] };
+    }
+
+    // Blender の回転（度）を、符号を反転し YとZを入れ替えてラジアンで読む
+    static Vector3 ReadBlenderRotation(const nlohmann::json& value) {
+        return { DegToRad(-(float)value[0]), DegToRad(-(float)value[2]), DegToRad(-(float)value[1]) };
+    }
+
+    // 無効フラグが設定されているか
+    static bool IsDisabled(const nlohmann::json& objectJson) {
+        return objectJson.contains("disabled") && objectJson["disabled"].get<bool>();
+    }
+
+    // 自キャラ・敵キャラの発生ポイントなら players・enemies に足して true を返す（描画オブジェクトには含めない）
+    bool TryParseSpawnPoint(nlohmann::json& objectJson) {
+        std::string type;
+        if (objectJson.contains("type")) {
+            type = objectJson["type"].get<std::string>();
+        }
+
+        // 自キャラ発生ポイント
+        if (type == "PlayerSpawn") {
+            if (objectJson.contains("transform")) {
+                nlohmann::json& transform = objectJson["transform"];
+                PlayerSpawnData spawnData;
+                spawnData.translation = ReadBlenderVector(transform["translation"]);
+                spawnData.rotation = ReadBlenderRotation(transform["rotation"]);
+                players.push_back(spawnData);
+            }
+            return true;
+        }
+        // 敵キャラ発生ポイント
+        if (type == "EnemySpawn") {
+            if (objectJson.contains("transform")) {
+                nlohmann::json& transform = objectJson["transform"];
+                EnemySpawnData spawnData;
+                spawnData.translation = ReadBlenderVector(transform["translation"]);
+                spawnData.rotation = ReadBlenderRotation(transform["rotation"]);
+
+                if (objectJson.contains("file_name")) {
+                    spawnData.fileName = objectJson["file_name"].get<std::string>();
+                }
+
+                enemies.push_back(spawnData);
+            }
+            return true;
+        }
+        return false;
+    }
+
     // 再帰的にオブジェクトをパースする関数
     void ParseObjectRecursive(nlohmann::json& jsonObject, ObjectData& objectData) {
-        
+
         // オブジェクト名
         if (jsonObject.contains("name")) {
             objectData.name = jsonObject["name"].get<std::string>();
@@ -87,18 +139,9 @@ struct LevelData {
         // トランスフォームのパラメータ読み込み
         if (jsonObject.contains("transform")) {
             nlohmann::json& transform = jsonObject["transform"];
-            // 平行移動 (BlenderのYとZを入れ替え)
-            objectData.translation.x = (float)transform["translation"][0];
-            objectData.translation.y = (float)transform["translation"][2];
-            objectData.translation.z = (float)transform["translation"][1];
-            // 回転角 (符号を反転、YとZを入れ替え、度数法からラジアンに変換)
-            objectData.rotation.x = DegToRad(-(float)transform["rotation"][0]);
-            objectData.rotation.y = DegToRad(-(float)transform["rotation"][2]);
-            objectData.rotation.z = DegToRad(-(float)transform["rotation"][1]);
-            // スケーリング (YとZを入れ替え)
-            objectData.scaling.x = (float)transform["scaling"][0];
-            objectData.scaling.y = (float)transform["scaling"][2];
-            objectData.scaling.z = (float)transform["scaling"][1];
+            objectData.translation = ReadBlenderVector(transform["translation"]);
+            objectData.rotation = ReadBlenderRotation(transform["rotation"]);
+            objectData.scaling = ReadBlenderVector(transform["scaling"]);
         }
 
         // コライダーのパラメータ読み込み
@@ -106,16 +149,12 @@ struct LevelData {
             objectData.hasCollider = true;
             nlohmann::json& colliderJson = jsonObject["collider"];
             objectData.collider.type = colliderJson["type"].get<std::string>();
-            
+
             if (colliderJson.contains("center")) {
-                objectData.collider.center.x = (float)colliderJson["center"][0];
-                objectData.collider.center.y = (float)colliderJson["center"][2];
-                objectData.collider.center.z = (float)colliderJson["center"][1];
+                objectData.collider.center = ReadBlenderVector(colliderJson["center"]);
             }
             if (objectData.collider.type == "BOX" && colliderJson.contains("size")) {
-                objectData.collider.size.x = (float)colliderJson["size"][0];
-                objectData.collider.size.y = (float)colliderJson["size"][2];
-                objectData.collider.size.z = (float)colliderJson["size"][1];
+                objectData.collider.size = ReadBlenderVector(colliderJson["size"]);
             }
             if (objectData.collider.type == "SPHERE" && colliderJson.contains("radius")) {
                 objectData.collider.radius = (float)colliderJson["radius"];
@@ -128,53 +167,9 @@ struct LevelData {
             assert(jsonChildren.is_array());
 
             for (nlohmann::json& childJson : jsonChildren) {
-                // 無効フラグが設定されていればパースをスキップ
-                if (childJson.contains("disabled")) {
-                    bool disabled = childJson["disabled"].get<bool>();
-                    if (disabled) {
-                        continue;
-                    }
-                }
-
-                std::string type;
-                if (childJson.contains("type")) {
-                    type = childJson["type"].get<std::string>();
-                }
-
-                // 自キャラ発生ポイント
-                if (type == "PlayerSpawn") {
-                    if (childJson.contains("transform")) {
-                        nlohmann::json& transform = childJson["transform"];
-                        PlayerSpawnData spawnData;
-                        spawnData.translation.x = (float)transform["translation"][0];
-                        spawnData.translation.y = (float)transform["translation"][2];
-                        spawnData.translation.z = (float)transform["translation"][1];
-                        spawnData.rotation.x = DegToRad(-(float)transform["rotation"][0]);
-                        spawnData.rotation.y = DegToRad(-(float)transform["rotation"][2]);
-                        spawnData.rotation.z = DegToRad(-(float)transform["rotation"][1]);
-                        players.push_back(spawnData);
-                    }
-                    continue; // 描画オブジェクトには含めない
-                }
-                // 敵キャラ発生ポイント
-                else if (type == "EnemySpawn") {
-                    if (childJson.contains("transform")) {
-                        nlohmann::json& transform = childJson["transform"];
-                        EnemySpawnData spawnData;
-                        spawnData.translation.x = (float)transform["translation"][0];
-                        spawnData.translation.y = (float)transform["translation"][2];
-                        spawnData.translation.z = (float)transform["translation"][1];
-                        spawnData.rotation.x = DegToRad(-(float)transform["rotation"][0]);
-                        spawnData.rotation.y = DegToRad(-(float)transform["rotation"][2]);
-                        spawnData.rotation.z = DegToRad(-(float)transform["rotation"][1]);
-
-                        if (childJson.contains("file_name")) {
-                            spawnData.fileName = childJson["file_name"].get<std::string>();
-                        }
-                        
-                        enemies.push_back(spawnData);
-                    }
-                    continue; // 描画オブジェクトには含めない
+                // 無効なものと発生ポイントは描画オブジェクトに含めない
+                if (IsDisabled(childJson) || TryParseSpawnPoint(childJson)) {
+                    continue;
                 }
 
                 // 子用のObjectDataを作成してパース
@@ -208,53 +203,9 @@ struct LevelData {
 
         // シーン直下のオブジェクトから再帰パース開始
         for (nlohmann::json& objectJson : jsonObjects) {
-            // 無効フラグが設定されていればパースをスキップ
-            if (objectJson.contains("disabled")) {
-                bool disabled = objectJson["disabled"].get<bool>();
-                if (disabled) {
-                    continue;
-                }
-            }
-
-            std::string type;
-            if (objectJson.contains("type")) {
-                type = objectJson["type"].get<std::string>();
-            }
-
-            // 自キャラ発生ポイント
-            if (type == "PlayerSpawn") {
-                if (objectJson.contains("transform")) {
-                    nlohmann::json& transform = objectJson["transform"];
-                    PlayerSpawnData spawnData;
-                    spawnData.translation.x = (float)transform["translation"][0];
-                    spawnData.translation.y = (float)transform["translation"][2];
-                    spawnData.translation.z = (float)transform["translation"][1];
-                    spawnData.rotation.x = DegToRad(-(float)transform["rotation"][0]);
-                    spawnData.rotation.y = DegToRad(-(float)transform["rotation"][2]);
-                    spawnData.rotation.z = DegToRad(-(float)transform["rotation"][1]);
-                    players.push_back(spawnData);
-                }
-                continue; // 描画オブジェクトには含めない
-            }
-            // 敵キャラ発生ポイント
-            else if (type == "EnemySpawn") {
-                if (objectJson.contains("transform")) {
-                    nlohmann::json& transform = objectJson["transform"];
-                    EnemySpawnData spawnData;
-                    spawnData.translation.x = (float)transform["translation"][0];
-                    spawnData.translation.y = (float)transform["translation"][2];
-                    spawnData.translation.z = (float)transform["translation"][1];
-                    spawnData.rotation.x = DegToRad(-(float)transform["rotation"][0]);
-                    spawnData.rotation.y = DegToRad(-(float)transform["rotation"][2]);
-                    spawnData.rotation.z = DegToRad(-(float)transform["rotation"][1]);
-
-                    if (objectJson.contains("file_name")) {
-                        spawnData.fileName = objectJson["file_name"].get<std::string>();
-                    }
-
-                    enemies.push_back(spawnData);
-                }
-                continue; // 描画オブジェクトには含めない
+            // 無効なものと発生ポイントは描画オブジェクトに含めない
+            if (IsDisabled(objectJson) || TryParseSpawnPoint(objectJson)) {
+                continue;
             }
 
             ObjectData objectData;

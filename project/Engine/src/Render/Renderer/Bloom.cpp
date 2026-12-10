@@ -25,90 +25,22 @@ void Bloom::Initialize(Dx12Core *dx12Core, SrvManager *srvManager,
 }
 
 void Bloom::CreateExtractPipeline(Dx12Core *dx12Core) {
-  HRESULT hr;
   extractConstBuffer_ = dx12Core->CreateBufferResource(sizeof(ExtractData));
-
-  D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
-  descriptorRange[0].BaseShaderRegister = 0; // t0
-  descriptorRange[0].NumDescriptors = 1;
-  descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-  descriptorRange[0].OffsetInDescriptorsFromTableStart =
-      D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-
-  D3D12_ROOT_PARAMETER rootParameter[2] = {};
-  rootParameter[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[0].Descriptor.ShaderRegister = 0; // b0
-
-  rootParameter[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[1].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameter[1].DescriptorTable.NumDescriptorRanges =
-      _countof(descriptorRange);
-
-  D3D12_STATIC_SAMPLER_DESC staticSampler = {};
-  staticSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-  staticSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-  staticSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-  staticSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-  staticSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
-  staticSampler.MaxLOD = D3D12_FLOAT32_MAX;
-  staticSampler.ShaderRegister = 0; // s0
-  staticSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-
-  D3D12_ROOT_SIGNATURE_DESC rootSignatureDesc{};
-  rootSignatureDesc.Flags =
-      D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-  rootSignatureDesc.pParameters = rootParameter;
-  rootSignatureDesc.NumParameters = _countof(rootParameter);
-  rootSignatureDesc.pStaticSamplers = &staticSampler;
-  rootSignatureDesc.NumStaticSamplers = 1;
-
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-  hr = D3D12SerializeRootSignature(&rootSignatureDesc,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  assert(SUCCEEDED(hr));
-
-  hr = dx12Core->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&extractRootSignature_));
-  assert(SUCCEEDED(hr));
-
-  IDxcBlob *vsBlob = dx12Core->CompileShader(
-      L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0");
-  IDxcBlob *psBlob = dx12Core->CompileShader(
-      L"resources/shaders/LuminanceExtract.PS.hlsl", L"ps_6_0");
-
-  D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-  psoDesc.pRootSignature = extractRootSignature_.Get();
-  psoDesc.VS = {vsBlob->GetBufferPointer(), vsBlob->GetBufferSize()};
-  psoDesc.PS = {psBlob->GetBufferPointer(), psBlob->GetBufferSize()};
-
-  D3D12_BLEND_DESC blendDesc{};
-  blendDesc.RenderTarget[0].RenderTargetWriteMask =
-      D3D12_COLOR_WRITE_ENABLE_ALL;
-  psoDesc.BlendState = blendDesc;
-
-  psoDesc.RasterizerState.CullMode = D3D12_CULL_MODE_BACK;
-  psoDesc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-  psoDesc.DepthStencilState.DepthEnable = false;
-
-  psoDesc.NumRenderTargets = 1;
-  psoDesc.RTVFormats[0] = DXGI_FORMAT_R16G16B16A16_FLOAT;
-  psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-  psoDesc.SampleDesc.Count = 1;
-  psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-
-  hr = dx12Core->GetDevice()->CreateGraphicsPipelineState(
-      &psoDesc, IID_PPV_ARGS(&extractPipelineState_));
-  assert(SUCCEEDED(hr));
+  CreateFullscreenPipeline(dx12Core, L"resources/shaders/LuminanceExtract.PS.hlsl",
+                           extractRootSignature_, extractPipelineState_);
 }
 
 void Bloom::CreateBlurPipeline(Dx12Core *dx12Core) {
-  HRESULT hr;
   blurConstBuffer_ = dx12Core->CreateBufferResource(sizeof(BlurData));
+  CreateFullscreenPipeline(dx12Core, L"resources/shaders/GaussianBlur.PS.hlsl",
+                           blurRootSignature_, blurPipelineState_);
+}
+
+void Bloom::CreateFullscreenPipeline(
+    Dx12Core *dx12Core, const std::wstring &pixelShaderPath,
+    Microsoft::WRL::ComPtr<ID3D12RootSignature> &rootSignature,
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> &pipelineState) {
+  HRESULT hr;
 
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
   descriptorRange[0].BaseShaderRegister = 0; // t0
@@ -146,25 +78,15 @@ void Bloom::CreateBlurPipeline(Dx12Core *dx12Core) {
   rootSignatureDesc.pStaticSamplers = &staticSampler;
   rootSignatureDesc.NumStaticSamplers = 1;
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-  hr = D3D12SerializeRootSignature(&rootSignatureDesc,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  assert(SUCCEEDED(hr));
-
-  hr = dx12Core->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&blurRootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature = dx12Core->CreateRootSignature(rootSignatureDesc);
 
   IDxcBlob *vsBlob = dx12Core->CompileShader(
       L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0");
   IDxcBlob *psBlob = dx12Core->CompileShader(
-      L"resources/shaders/GaussianBlur.PS.hlsl", L"ps_6_0");
+      pixelShaderPath, L"ps_6_0");
 
   D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-  psoDesc.pRootSignature = blurRootSignature_.Get();
+  psoDesc.pRootSignature = rootSignature.Get();
   psoDesc.VS = {vsBlob->GetBufferPointer(), vsBlob->GetBufferSize()};
   psoDesc.PS = {psBlob->GetBufferPointer(), psBlob->GetBufferSize()};
 
@@ -184,9 +106,10 @@ void Bloom::CreateBlurPipeline(Dx12Core *dx12Core) {
   psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
   hr = dx12Core->GetDevice()->CreateGraphicsPipelineState(
-      &psoDesc, IID_PPV_ARGS(&blurPipelineState_));
+      &psoDesc, IID_PPV_ARGS(&pipelineState));
   assert(SUCCEEDED(hr));
 }
+
 
 uint32_t Bloom::Draw(Dx12Core *dx12Core, SrvManager *srvManager,
                      uint32_t srcSrvIndex) {

@@ -149,8 +149,6 @@ void TrailRenderer::Render(const Matrix4x4& viewProjectionMatrix, D3D12_GPU_DESC
 }
 
 void TrailRenderer::CreateRootSignature() {
-    auto device = dx12Core_->GetDevice();
-
     // ルートパラメータの設定
     D3D12_ROOT_PARAMETER rootParameters[2] = {};
 
@@ -187,16 +185,7 @@ void TrailRenderer::CreateRootSignature() {
     rootSignatureDesc.pStaticSamplers = staticSamplers;
     rootSignatureDesc.NumStaticSamplers = _countof(staticSamplers);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-    HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-    if (FAILED(hr)) {
-        if (errorBlob) Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-        assert(false);
-    }
-
-    hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = dx12Core_->CreateRootSignature(rootSignatureDesc);
 }
 
 void TrailRenderer::CreatePSO() {

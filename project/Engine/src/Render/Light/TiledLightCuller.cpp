@@ -84,8 +84,6 @@ void TiledLightCuller::CreateTileLightsBuffer() {
 }
 
 void TiledLightCuller::CreateComputePipeline() {
-	ID3D12Device *device = dx12Core_->GetDevice();
-
 	D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
 
 	rootParameters[kRootParams_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
@@ -120,29 +118,9 @@ void TiledLightCuller::CreateComputePipeline() {
 	rootSignatureDesc.pParameters = rootParameters;
 	rootSignatureDesc.NumParameters = _countof(rootParameters);
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-	Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1,
-	                                         signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-	                                 IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = dx12Core_->CreateRootSignature(rootSignatureDesc);
 
-	IDxcBlob *computeShaderBlob = dx12Core_->CompileShader(L"resources/shaders/LightCulling.CS.hlsl", L"cs_6_0");
-	assert(computeShaderBlob != nullptr);
-
-	D3D12_COMPUTE_PIPELINE_STATE_DESC pipelineDesc{};
-	pipelineDesc.pRootSignature = rootSignature_.Get();
-	pipelineDesc.CS = {computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize()};
-	hr = device->CreateComputePipelineState(&pipelineDesc, IID_PPV_ARGS(&pipelineState_));
-	assert(SUCCEEDED(hr));
-	computeShaderBlob->Release();
+	pipelineState_ = dx12Core_->CreateComputePipeline(rootSignature_, L"resources/shaders/LightCulling.CS.hlsl");
 
 	// 定数バッファは 256 バイト単位で作る
 	const size_t paramsSize = (sizeof(CullingParams) + 255) & ~size_t(255);

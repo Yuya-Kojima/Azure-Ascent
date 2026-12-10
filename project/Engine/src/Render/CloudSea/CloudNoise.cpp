@@ -78,8 +78,6 @@ void CloudNoise::CreateTexture(NoiseTexture &texture, uint32_t size,
 }
 
 void CloudNoise::CreateRootSignature() {
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   //========================
   // RootParameter
   // 0 : 作り方の指示（b0、32 ビットの値 2 つ）
@@ -110,48 +108,16 @@ void CloudNoise::CreateRootSignature() {
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  HRESULT hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                   signatureBlob->GetBufferSize(),
-                                   IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void CloudNoise::CreatePSO() {
   CreateRootSignature();
 
-  IDxcBlob *computeShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/CloudNoise.CS.hlsl", L"cs_6_0");
-  assert(computeShaderBlob != nullptr);
-
-  D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{};
-  psoDesc.CS = {computeShaderBlob->GetBufferPointer(),
-                computeShaderBlob->GetBufferSize()};
-  psoDesc.pRootSignature = rootSignature_.Get();
-
-  HRESULT hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &psoDesc, IID_PPV_ARGS(&pipelineState_));
-  assert(SUCCEEDED(hr));
-
-  IDxcBlob *topShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/CloudTopNoise.CS.hlsl", L"cs_6_0");
-  assert(topShaderBlob != nullptr);
-  psoDesc.CS = {topShaderBlob->GetBufferPointer(),
-                topShaderBlob->GetBufferSize()};
-  hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &psoDesc, IID_PPV_ARGS(&topPipelineState_));
-  assert(SUCCEEDED(hr));
+  pipelineState_ = dx12Core_->CreateComputePipeline(
+      rootSignature_, L"resources/shaders/CloudNoise.CS.hlsl");
+  topPipelineState_ = dx12Core_->CreateComputePipeline(
+      rootSignature_, L"resources/shaders/CloudTopNoise.CS.hlsl");
 }
 
 void CloudNoise::Dispatch(const NoiseTexture &texture, uint32_t kind,
