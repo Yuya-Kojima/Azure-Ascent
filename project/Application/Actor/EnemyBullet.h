@@ -11,9 +11,9 @@
 #include <vector>
 
 class Player;
-class Object3d;
-class Object3dRenderer;
-class SphereCollider;
+namespace Engine { class Object3d; }
+namespace Engine { class Object3dRenderer; }
+namespace Engine { class SphereCollider; }
 
 enum class EnemyBulletType {
   NormalDestructible, // 通常ショットで破壊可能
@@ -21,7 +21,7 @@ enum class EnemyBulletType {
   Indestructible      // 破壊不可
 };
 
-class EnemyBullet : public BaseActor,
+class EnemyBullet : public Engine::BaseActor,
                     public ILockOnHittable,
                     public IPlayerBulletHittable,
                     public IPlayerContact,
@@ -31,11 +31,11 @@ public:
   /// 弾 1 種類ぶんの見た目と強さ
   /// </summary>
   struct Look {
-    Vector3 scale;              // 見た目の大きさ（ロックオンで壊せる弾は結晶の大きさ）
-    Vector4 color;              // 色（自己発光）
+    Engine::Vector3 scale;              // 見た目の大きさ（ロックオンで壊せる弾は結晶の大きさ）
+    Engine::Vector4 color;              // 色（自己発光）
     float colliderRadius;       // 当たりの半径（m）
     int hp;                     // 壊れるまでの HP
-    Vector4 explodeColor;       // 壊れたときの爆発の色
+    Engine::Vector4 explodeColor;       // 壊れたときの爆発の色
 
     template <class Visitor> void Visit(Visitor &&visit) {
       visit("scale", scale);
@@ -65,11 +65,11 @@ public:
     float missileHomingGain = 0.008f;    // 1 フレームごとに、向きを寄せる割合に足す量
     float missileMaxHoming = 0.12f;      // 向きを寄せる割合のいちばん大きな値
     float missileGiveUpDistance = 40.0f; // 自機とすれ違ったとき、この距離より近ければ追うのをやめる（m）
-    Vector4 missileMuzzleColor = {1.0f, 1.0f, 1.0f, 1.0f}; // 撃ち出したときの輪の色
+    Engine::Vector4 missileMuzzleColor = {1.0f, 1.0f, 1.0f, 1.0f}; // 撃ち出したときの輪の色
     float missileSpinSpeed = 0.2f;       // 結晶が回る速さ（rad/フレーム）
     float trailHeadWidth = 2.6f;         // 軌跡の弾のすぐ後ろの太さ（m）
     float trailTailWidth = 0.3f;         // 軌跡の末尾の太さ（m）
-    Vector3 trailColor = {0.6f, 2.8f, 5.5f}; // 軌跡の色（末尾へ向かって透明にする）
+    Engine::Vector3 trailColor = {0.6f, 2.8f, 5.5f}; // 軌跡の色（末尾へ向かって透明にする）
 
     template <class Visitor> void Visit(Visitor &&visit) {
       normal.Visit([&visit](const std::string &key, auto &value) { visit("normal." + key, value); });
@@ -107,13 +107,13 @@ public:
   EnemyBullet();
   ~EnemyBullet() override;
 
-  void Initialize(Object3dRenderer* renderer, const Vector3& startPos, const Vector3& velocity, const Player* player, EnemyBulletType type = EnemyBulletType::NormalDestructible);
+  void Initialize(Engine::Object3dRenderer* renderer, const Engine::Vector3& startPos, const Engine::Vector3& velocity, const Player* player, EnemyBulletType type = EnemyBulletType::NormalDestructible);
 
   /// <summary>
   /// 入れ物から弾を 1 発取り出して撃つ（ActorManager に登録する）
   /// </summary>
   /// <param name="swarmWaitFrames">誘導弾が展開してから撃ち出されるまでのフレーム数（誘導弾のときだけ使う）</param>
-  static void Spawn(const Vector3& startPos, const Vector3& velocity, const Player* player,
+  static void Spawn(const Engine::Vector3& startPos, const Engine::Vector3& velocity, const Player* player,
                     EnemyBulletType type = EnemyBulletType::NormalDestructible, int swarmWaitFrames = 0);
   
   void Update() override;
@@ -147,16 +147,16 @@ private:
 
   static Config config_; // すべての敵の弾で共有する調整値
   // 見た目と transform を direction（+Z が前）へ向ける。長さがほぼ 0 なら向きを変えない
-  void FaceDirection(const Vector3 &direction);
+  void FaceDirection(const Engine::Vector3 &direction);
 
-  std::unique_ptr<Object3d> object3d_;
-  std::unique_ptr<Object3d> crystalObject_; // 自転用子オブジェクト（進行軸と自転軸の分離）
-  std::unique_ptr<SphereCollider> collider_;
-  Vector3 velocity_ = {0.0f, 0.0f, 0.0f};
+  std::unique_ptr<Engine::Object3d> object3d_;
+  std::unique_ptr<Engine::Object3d> crystalObject_; // 自転用子オブジェクト（進行軸と自転軸の分離）
+  std::unique_ptr<Engine::SphereCollider> collider_;
+  Engine::Vector3 velocity_ = {0.0f, 0.0f, 0.0f};
   float rollAngle_ = 0.0f; // 自転角（Roll軸）
   int lifeTimer_ = 0;
   int hp_ = 1;
-  Object3dRenderer* renderer_ = nullptr;
+  Engine::Object3dRenderer* renderer_ = nullptr;
   const Player* player_ = nullptr;
   EnemyBulletType type_ = EnemyBulletType::NormalDestructible;
 
@@ -166,6 +166,6 @@ private:
   int swarmWaitFrames_ = 0;
 
   // トレイル（リボン軌跡）用パラメータ
-  std::vector<Vector3> trailHistory_;
+  std::vector<Engine::Vector3> trailHistory_;
   static constexpr size_t kMaxTrailPoints = 150; // 軌跡を保持するフレーム数（約2.5秒分）
 };

@@ -2,7 +2,9 @@
 #include "Debug/Logger.h"
 #include <cassert>
 
-void LineRenderer::Initialize(Dx12Core* dx12Core) {
+namespace Engine {
+
+void LineRenderer::Initialize(Engine::Dx12Core* dx12Core) {
     dx12Core_ = dx12Core;
 
     CreateRootSignature();
@@ -22,16 +24,16 @@ void LineRenderer::Finalize() {
     rootSignature_.Reset();
 }
 
-void LineRenderer::DrawLine(const Vector3& start, const Vector3& end, const Vector4& color) {
+void LineRenderer::DrawLine(const Engine::Vector3& start, const Engine::Vector3& end, const Engine::Vector4& color) {
     if (vertices_.size() + 2 > kMaxVertexCount) {
         return; // 上限超過時は追加しない
     }
 
-    vertices_.push_back({ Vector4(start.x, start.y, start.z, 1.0f), color });
-    vertices_.push_back({ Vector4(end.x, end.y, end.z, 1.0f), color });
+    vertices_.push_back({ Engine::Vector4(start.x, start.y, start.z, 1.0f), color });
+    vertices_.push_back({ Engine::Vector4(end.x, end.y, end.z, 1.0f), color });
 }
 
-void LineRenderer::Render(const Matrix4x4& viewProjectionMatrix) {
+void LineRenderer::Render(const Engine::Matrix4x4& viewProjectionMatrix) {
     if (vertices_.empty()) {
         return;
     }
@@ -144,7 +146,9 @@ void LineRenderer::CreateBuffer() {
     vertexBufferView_.SizeInBytes = vertexBufferSize;
     vertexBufferView_.StrideInBytes = sizeof(VertexDataLine);
 
-    UINT constBufferSize = AlignConstantBufferSize(sizeof(ConstBufferData));
+    UINT constBufferSize = Engine::AlignConstantBufferSize(sizeof(ConstBufferData));
     constBuffer_ = dx12Core_->CreateBufferResource(constBufferSize);
     constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap_));
 }
+
+} // namespace Engine

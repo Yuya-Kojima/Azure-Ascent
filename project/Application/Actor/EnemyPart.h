@@ -55,9 +55,9 @@ public:
   // 部品 1 個の決まり（役・持ち主の中の位置・半分の大きさ m・色）
   struct Spec {
     Role role;
-    Vector3 localPosition;
-    Vector3 halfSize;
-    Vector4 color;
+    Engine::Vector3 localPosition;
+    Engine::Vector3 halfSize;
+    Engine::Vector4 color;
   };
 
   EnemyPart();
@@ -67,7 +67,7 @@ public:
   /// 持ち主・番号・役・持ち主の中の位置・半分の大きさを決める（Initialize のあとに呼ぶ）
   /// </summary>
   void Setup(IEnemyPartOwner *owner, int index, Role role,
-             const Vector3 &localPosition, const Vector3 &halfSize);
+             const Engine::Vector3 &localPosition, const Engine::Vector3 &halfSize);
 
   void Update() override;
   void TakeDamage(int damage, bool isSelfDestruct = false) override;
@@ -85,7 +85,7 @@ public:
   void SetPulseScale(float k) { transform_.scale = baseScale_ * k; }
 
   Role GetRole() const { return role_; }
-  const Vector3 &GetLocalPosition() const { return localPosition_; }
+  const Engine::Vector3 &GetLocalPosition() const { return localPosition_; }
 
 private:
   /// <summary>
@@ -98,14 +98,14 @@ private:
   /// </summary>
   void UpdateFire();
 
-  static constexpr float kFrameTime_ = kFixedDeltaTime;       // 1 フレームの秒数
+  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime;       // 1 フレームの秒数
   static Config config_; // すべての部品で共有する調整値
 
   IEnemyPartOwner *owner_ = nullptr;
   int index_ = 0;
   Role role_ = Role::Balloon;
-  Vector3 localPosition_ = {0.0f, 0.0f, 0.0f};
-  Vector3 baseScale_ = {1.0f, 1.0f, 1.0f}; // Setup で決めた大きさ
+  Engine::Vector3 localPosition_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 baseScale_ = {1.0f, 1.0f, 1.0f}; // Setup で決めた大きさ
   float fireTimer_ = 0.0f; // 撃ってよい間に進める時間（秒）
 };
 
@@ -138,13 +138,13 @@ public:
   /// 部品の付く所の中の座標をワールド座標へ移す行列
   /// </summary>
   /// <param name="index">部品の番号</param>
-  virtual const Matrix4x4 &GetPartFrame(int index) const = 0;
+  virtual const Engine::Matrix4x4 &GetPartFrame(int index) const = 0;
 
   /// <summary>
   /// 部品のモデルの向き（オイラー角）
   /// </summary>
   /// <param name="index">部品の番号</param>
-  virtual Vector3 GetPartRotation(int index) const = 0;
+  virtual Engine::Vector3 GetPartRotation(int index) const = 0;
 
   /// <summary>
   /// 撃つ役の部品が撃ってよいか

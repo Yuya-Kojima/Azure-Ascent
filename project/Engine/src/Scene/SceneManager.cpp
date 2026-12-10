@@ -6,6 +6,8 @@
 #include "Scene/BaseScene.h"
 #include <cassert>
 
+namespace Engine {
+
 //=========================
 // 遷移の段階
 //=========================
@@ -142,11 +144,11 @@ SceneManager *SceneManager::GetInstance() {
   return &instance;
 }
 
-void SceneManager::Initialize(EngineBase *engine) {
+void SceneManager::Initialize(Engine::EngineBase *engine) {
   engine_ = engine;
   assert(engine_);
 
-  SpriteRenderer *spriteRenderer = engine_->GetSpriteRenderer();
+  Engine::SpriteRenderer *spriteRenderer = engine_->GetSpriteRenderer();
   assert(spriteRenderer);
 
   fade_.Initialize(spriteRenderer, "resources/white1x1.png");
@@ -174,14 +176,14 @@ void SceneManager::Finalize() {
 
 void SceneManager::Update() {
 
-  fade_.Update(kFixedDeltaTime);
+  fade_.Update(Engine::kFixedDeltaTime);
 
   // 切り替えた後の数フレームは、前のフレームからの実時間をログに出す
   auto now = std::chrono::steady_clock::now();
   if (framesToLog_ > 0) {
     float frameMs =
         std::chrono::duration<float, std::milli>(now - lastUpdateTime_).count();
-    Logger::Log("[SceneManager] frame " +
+    Engine::Logger::Log("[SceneManager] frame " +
                 std::to_string(kFramesToLogAfterSwitch_ - framesToLog_ + 1) +
                 " after switch: " + std::to_string(frameMs) + " ms\n");
     --framesToLog_;
@@ -189,7 +191,7 @@ void SceneManager::Update() {
   lastUpdateTime_ = now;
 
   // 今の遷移の段階を進め、次の段階が返ってきたら入れ替える
-  if (std::unique_ptr<TransitionState> next = state_->Update(kFixedDeltaTime)) {
+  if (std::unique_ptr<TransitionState> next = state_->Update(Engine::kFixedDeltaTime)) {
     ChangeState(std::move(next));
   }
 
@@ -225,7 +227,7 @@ float SceneManager::SwitchScene() {
 
   auto initializeEnd = std::chrono::steady_clock::now();
   using Ms = std::chrono::duration<float, std::milli>;
-  Logger::Log("[SceneManager] " + currentSceneName_ + " switch: finalize " +
+  Engine::Logger::Log("[SceneManager] " + currentSceneName_ + " switch: finalize " +
               std::to_string(Ms(finalizeEnd - switchStart).count()) +
               " ms / initialize " +
               std::to_string(Ms(initializeEnd - finalizeEnd).count()) +
@@ -253,11 +255,11 @@ bool SceneManager::IsTransitioning() const {
 
 void SceneManager::ResetTransitionSettings() {
   transitionDurationSec_ = 0.35f;
-  transitionColor_ = Vector4{0.0f, 0.0f, 0.0f, 1.0f};
-  transitionFadeType_ = Fade::FadeType::Solid;
-  transitionEasing_ = Fade::EasingType::EaseInOutCubic;
-  transitionCloudShadowColor_ = Fade::kDefaultCloudShadowColor;
-  transitionCloudGlowColor_ = Fade::kDefaultCloudGlowColor;
+  transitionColor_ = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
+  transitionFadeType_ = Engine::Fade::FadeType::Solid;
+  transitionEasing_ = Engine::Fade::EasingType::EaseInOutCubic;
+  transitionCloudShadowColor_ = Engine::Fade::kDefaultCloudShadowColor;
+  transitionCloudGlowColor_ = Engine::Fade::kDefaultCloudGlowColor;
 }
 
 void SceneManager::Draw() {
@@ -290,12 +292,12 @@ void SceneManager::ChangeScene(const std::string &sceneName) {
   assert(sceneFactory_);
 
   if (state_->IsTransitioning()) {
-    Logger::Log("SceneManager::ChangeScene ignored: transitioning\n");
+    Engine::Logger::Log("SceneManager::ChangeScene ignored: transitioning\n");
     return;
   }
 
   if (nextScene_) {
-    Logger::Log("SceneManager::ChangeScene ignored: nextScene already set\n");
+    Engine::Logger::Log("SceneManager::ChangeScene ignored: nextScene already set\n");
     return;
   }
 
@@ -304,16 +306,16 @@ void SceneManager::ChangeScene(const std::string &sceneName) {
   nextSceneName_ = sceneName;
 }
 
-PostProcess* SceneManager::GetCurrentScenePostProcess() const {
+Engine::PostProcess* SceneManager::GetCurrentScenePostProcess() const {
   if (scene_) {
     return scene_->GetPostProcess();
   }
   return nullptr;
 }
 
-void SceneManager::SetNextTransitionFade(float durationSec, Fade::FadeType type,
-                                         const Vector4 &color,
-                                         Fade::EasingType easing) {
+void SceneManager::SetNextTransitionFade(float durationSec, Engine::Fade::FadeType type,
+                                         const Engine::Vector4 &color,
+                                         Engine::Fade::EasingType easing) {
   constexpr float kMinTransitionSec = 0.0001f; // 割り算に使う長さの下限（秒）
   transitionDurationSec_ = (std::max)(durationSec, kMinTransitionSec);
   transitionFadeType_ = type;
@@ -321,8 +323,10 @@ void SceneManager::SetNextTransitionFade(float durationSec, Fade::FadeType type,
   transitionEasing_ = easing;
 }
 
-void SceneManager::SetNextTransitionCloudShade(const Vector4 &shadowColor,
-                                               const Vector4 &glowColor) {
+void SceneManager::SetNextTransitionCloudShade(const Engine::Vector4 &shadowColor,
+                                               const Engine::Vector4 &glowColor) {
   transitionCloudShadowColor_ = shadowColor;
   transitionCloudGlowColor_ = glowColor;
 }
+
+} // namespace Engine

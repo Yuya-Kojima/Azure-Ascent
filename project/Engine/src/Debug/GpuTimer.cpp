@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cassert>
 
+namespace Engine {
+
 void GpuTimer::Initialize(Dx12Core *dx12Core) {
   dx12Core_ = dx12Core;
   ID3D12Device *device = dx12Core_->GetDevice();
@@ -100,3 +102,5 @@ void GpuTimer::ReadPendingResult() {
     windowCount_ = 0;
   }
 }
+
+} // namespace Engine

@@ -1,5 +1,7 @@
 #include "Framework/BaseActor.h"
 
+namespace Engine {
+
 BaseActor::BaseActor() {
     // 初期値の設定
     transform_.scale = {1.0f, 1.0f, 1.0f};
@@ -24,14 +26,16 @@ void BaseActor::PrepareForPool() {
     lifeToken_ = std::make_shared<char>(0);
 }
 
-Vector3 BaseActor::CalculateVelocityForCollision() {
+Engine::Vector3 BaseActor::CalculateVelocityForCollision() {
     if (!hasInitializedPreviousPos_) {
         previousPos_ = transform_.translate; // 1フレーム目は移動量ゼロにする
         hasInitializedPreviousPos_ = true;
     }
-    Vector3 vel = {transform_.translate.x - previousPos_.x,
+    Engine::Vector3 vel = {transform_.translate.x - previousPos_.x,
                    transform_.translate.y - previousPos_.y,
                    transform_.translate.z - previousPos_.z};
     previousPos_ = transform_.translate;
     return vel;
 }
+
+} // namespace Engine

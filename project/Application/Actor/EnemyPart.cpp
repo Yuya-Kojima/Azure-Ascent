@@ -26,7 +26,7 @@ EnemyPart::EnemyPart() = default;
 EnemyPart::~EnemyPart() = default;
 
 void EnemyPart::Setup(IEnemyPartOwner *owner, int index, Role role,
-                      const Vector3 &localPosition, const Vector3 &halfSize) {
+                      const Engine::Vector3 &localPosition, const Engine::Vector3 &halfSize) {
   owner_ = owner;
   index_ = index;
   role_ = role;
@@ -85,12 +85,12 @@ void EnemyPart::UpdateFire() {
     return;
   }
   const RailCamera *rail = GetCamera();
-  const Vector3 myPos = transform_.translate;
+  const Engine::Vector3 myPos = transform_.translate;
   const Player *player = GetPlayer();
-  const Vector3 playerPos = player->GetTransform().translate;
+  const Engine::Vector3 playerPos = player->GetTransform().translate;
 
   // 自機より十分前にいて、弾が消えない距離にいて、画面に映り、カメラから見て陰にいないときだけ撃つ
-  const Vector3 toPlayer = playerPos - myPos;
+  const Engine::Vector3 toPlayer = playerPos - myPos;
   const float forwardFromPlayer = -Dot(toPlayer, GetBaseForward());
   const bool canShoot = forwardFromPlayer >= config_.minFairDistance &&
                         Length(toPlayer) <= config_.maxShotDistance &&
@@ -106,7 +106,7 @@ void EnemyPart::UpdateFire() {
   fireTimer_ = 0.0f;
 
   // 弾が届くころの自機の位置へ撃つ（BehaviorTurret と同じ先読み）
-  const Vector3 aim =
+  const Engine::Vector3 aim =
       BehaviorTurret::PredictPlayerPos(rail, myPos, playerPos, config_.bulletSpeed) - myPos;
   const float aimLength = Length(aim);
   if (aimLength <= kMinAimLength) {

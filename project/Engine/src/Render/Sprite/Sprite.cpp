@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <array>
 
+namespace Engine {
+
 namespace {
 constexpr size_t kQuadVertexCount = 4; // 四角の頂点の数
 constexpr size_t kQuadIndexCount = 6;  // 四角を 2 枚の三角形で描く頂点番号の数
@@ -13,7 +15,7 @@ constexpr size_t kQuadIndexCount = 6;  // 四角を 2 枚の三角形で描く�
 
 std::unique_ptr<Sprite> Sprite::Create(SpriteRenderer *spriteRenderer,
                                        const std::string &textureFilePath,
-                                       Vector2 anchor) {
+                                       Engine::Vector2 anchor) {
   auto sprite = std::make_unique<Sprite>();
   sprite->Initialize(spriteRenderer, textureFilePath);
   sprite->SetAnchorPoint(anchor);
@@ -24,7 +26,7 @@ void Sprite::Initialize(SpriteRenderer *spriteRenderer,
                         const std::string &textureFilePath) {
 
   if (!spriteRenderer) {
-    Logger::Log("[Sprite] Initialize: spriteRenderer is null\n");
+    Engine::Logger::Log("[Sprite] Initialize: spriteRenderer is null\n");
     assert(false && "Sprite::Initialize: spriteRenderer is null");
     return;
   }
@@ -34,7 +36,7 @@ void Sprite::Initialize(SpriteRenderer *spriteRenderer,
   dx12Core_ = spriteRenderer->GetDx12Core();
 
   if (!dx12Core_) {
-    Logger::Log("[Sprite] Initialize: dx12Core is null\n");
+    Engine::Logger::Log("[Sprite] Initialize: dx12Core is null\n");
     assert(false && "Sprite::Initialize: dx12Core is null");
     return;
   }
@@ -55,7 +57,7 @@ void Sprite::Initialize(SpriteRenderer *spriteRenderer,
   AdjustTextureSize();
 }
 
-void Sprite::Update(const Transform &uvTransform) {
+void Sprite::Update(const Engine::Transform &uvTransform) {
 
   assert(dx12Core_ && "Sprite::Update: not initialized");
   assert(vertexData && "Sprite::Update: vertexData is null");
@@ -103,31 +105,31 @@ void Sprite::Update(const Transform &uvTransform) {
   vertexData[3].position = {right, top, 0.0f, 1.0f}; // 右上
   vertexData[3].texcoord = {texRight, texTop};
 
-  Vector3 finalScale = {size_.x * transform_.scale.x,
+  Engine::Vector3 finalScale = {size_.x * transform_.scale.x,
                         size_.y * transform_.scale.y, 1.0f};
 
   // TransformからWorldMatrixを作る
-  Matrix4x4 worldMatrix =
-      MakeAffineMatrix(finalScale, transform_.rotate, transform_.translate);
+  Engine::Matrix4x4 worldMatrix =
+      Engine::MakeAffineMatrix(finalScale, transform_.rotate, transform_.translate);
 
   // ViewMatrixを作って単位行列を代入
-  Matrix4x4 viewMatrix = MakeIdentity4x4();
+  Engine::Matrix4x4 viewMatrix = Engine::MakeIdentity4x4();
 
   // ProjectionMatrixを作って並列投影行列を書き込む
-  Matrix4x4 projectionMatrix =
-      MakeOrthographicMatrix(0.0f, 0.0f, float(WindowSystem::kClientWidth),
-                             float(WindowSystem::kClientHeight), SpriteRenderer::kOrthoNear_, SpriteRenderer::kOrthoFar_);
+  Engine::Matrix4x4 projectionMatrix =
+      Engine::MakeOrthographicMatrix(0.0f, 0.0f, float(Engine::WindowSystem::kClientWidth),
+                             float(Engine::WindowSystem::kClientHeight), SpriteRenderer::kOrthoNear_, SpriteRenderer::kOrthoFar_);
 
   // Sprite用のWorldViewProjectionMatrixを作る
-  Matrix4x4 worldViewProjectionMatrix =
-      Multiply(Multiply(worldMatrix, viewMatrix), projectionMatrix);
+  Engine::Matrix4x4 worldViewProjectionMatrix =
+      Engine::Multiply(Engine::Multiply(worldMatrix, viewMatrix), projectionMatrix);
 
   // uvTransformの情報
-  Matrix4x4 uvTransformMatrix = MakeScaleMatrix(uvTransform.scale);
+  Engine::Matrix4x4 uvTransformMatrix = Engine::MakeScaleMatrix(uvTransform.scale);
   uvTransformMatrix =
-      Multiply(uvTransformMatrix, MakeRotateZMatrix(uvTransform.rotate.z));
+      Engine::Multiply(uvTransformMatrix, Engine::MakeRotateZMatrix(uvTransform.rotate.z));
   uvTransformMatrix =
-      Multiply(uvTransformMatrix, MakeTranslateMatrix(uvTransform.translate));
+      Engine::Multiply(uvTransformMatrix, Engine::MakeTranslateMatrix(uvTransform.translate));
   materialData->uvTransform = uvTransformMatrix;
 
   // データに代入
@@ -218,8 +220,8 @@ void Sprite::SetDissolveParams(float progress, float edgeWidth, bool flip,
   }
 }
 
-void Sprite::SetCloudShadeColors(const Vector4 &shadowColor,
-                                 const Vector4 &glowColor) {
+void Sprite::SetCloudShadeColors(const Engine::Vector4 &shadowColor,
+                                 const Engine::Vector4 &glowColor) {
   if (uiEffectParamsData_) {
     uiEffectParamsData_->cloudShadowColor = shadowColor;
     uiEffectParamsData_->cloudGlowColor = glowColor;
@@ -280,7 +282,7 @@ void Sprite::CreateVertexData() {
 
 void Sprite::CreateMaterialData() {
 
-  UINT materialSize = AlignConstantBufferSize(sizeof(Material));
+  UINT materialSize = Engine::AlignConstantBufferSize(sizeof(Material));
 
   // リソースを作る
   materialResource = dx12Core_->CreateBufferResource(materialSize);
@@ -292,14 +294,14 @@ void Sprite::CreateMaterialData() {
   assert(materialData);
 
   // マテリアルデータの初期値を書き込む
-  materialData->color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
-  materialData->uvTransform = MakeIdentity4x4();
+  materialData->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+  materialData->uvTransform = Engine::MakeIdentity4x4();
 }
 
 void Sprite::CreateTransformationMatrixData() {
 
   // リソースサイズ
-  UINT transformationMatrixSize = AlignConstantBufferSize(sizeof(TransformationMatrix));
+  UINT transformationMatrixSize = Engine::AlignConstantBufferSize(sizeof(TransformationMatrix));
 
   // リソースを作る
   transformationMatrixResource =
@@ -312,7 +314,7 @@ void Sprite::CreateTransformationMatrixData() {
   assert(transformationMatrixData);
 
   // 単位行列を書き込んでおく
-  transformationMatrixData->WVP = MakeIdentity4x4();
+  transformationMatrixData->WVP = Engine::MakeIdentity4x4();
 }
 
 void Sprite::CreateUIEffectParamsData() {
@@ -346,8 +348,8 @@ void Sprite::CreateUIEffectParamsData() {
   uiEffectParamsData_->glowStrength = 1.0f;
   uiEffectParamsData_->dissolveDescend = 0.0f;
   // 雲ディゾルブの色は、使う側（Fade）が描く前に SetCloudShadeColors で決める
-  uiEffectParamsData_->cloudShadowColor = Vector4{0.0f, 0.0f, 0.0f, 1.0f};
-  uiEffectParamsData_->cloudGlowColor = Vector4{0.0f, 0.0f, 0.0f, 1.0f};
+  uiEffectParamsData_->cloudShadowColor = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
+  uiEffectParamsData_->cloudGlowColor = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
 }
 
 void Sprite::ChangeTexture(const std::string &textureFilePath) {
@@ -372,3 +374,5 @@ void Sprite::AdjustTextureSize() {
 
   size_ = textureSize;
 }
+
+} // namespace Engine

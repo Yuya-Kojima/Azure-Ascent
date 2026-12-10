@@ -17,7 +17,7 @@ const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/RoarDistortionConfig.json";
 
 // 1 フレームの秒（StageIntro の時計と同じ）
-const float kFrameSec = kFixedDeltaTime;
+const float kFrameSec = Engine::kFixedDeltaTime;
 // 輪の長さのうち、強さが最大になるまでの割合
 const float kRingAttackRatio = 0.08f;
 // 同時に出せる輪の上限（PostProcess の上限）
@@ -69,8 +69,8 @@ float RoarDistortion::BlurStrength(float time) const {
 }
 
 void RoarDistortion::Update(std::optional<float> timeSinceRoar,
-                            const Vector3 &headWorldPos, const ICamera *camera,
-                            PostProcess *postProcess) {
+                            const Engine::Vector3 &headWorldPos, const Engine::ICamera *camera,
+                            Engine::PostProcess *postProcess) {
   // 「ゆがみだけ再生」中は、その経過秒を吠え声からの秒として使う
   if (previewTime_) {
     timeSinceRoar = previewTime_;
@@ -113,7 +113,7 @@ void RoarDistortion::Update(std::optional<float> timeSinceRoar,
   // 放射状のぼかし（頭を中心に、外側だけ）
   if (blurStrength > 0.0f) {
     const Blur &blur = config_.blur;
-    const Vector2 center =
+    const Engine::Vector2 center =
         EffectManager::WorldToScreenUV(headWorldPos, camera);
     postProcess->SetUseRadialBlur(true);
     postProcess->SetRadialBlurCenter(center.x, center.y);

@@ -1,6 +1,8 @@
 #pragma once
 #include <stdint.h>
 
+namespace Engine {
+
 // 衝突属性（自分が誰か）とマスク（誰と当たるか）をビットフラグで定義
 enum CollisionAttribute : uint32_t {
   kCollisionAttributePlayer = 0b00000001,       // 1: 自機
@@ -12,3 +14,5 @@ enum CollisionAttribute : uint32_t {
   // 全てと当たる
   kCollisionAttributeAll = 0xFFFFFFFF,
 };
+
+} // namespace Engine

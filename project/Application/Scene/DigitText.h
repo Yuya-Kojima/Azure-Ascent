@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// 数字画像（0〜9・カンマ・%・/ を横 1 列に並べた 1 枚の画像）から 1 文字ずつ切り出して並べ、数を出す
@@ -30,7 +30,7 @@ public:
   /// 初期化
   /// </summary>
   /// <param name="maxChars">一度に出せる文字数</param>
-  void Initialize(SpriteRenderer *spriteRenderer, Style style,
+  void Initialize(Engine::SpriteRenderer *spriteRenderer, Style style,
                   size_t maxChars);
 
   /// <summary>
@@ -40,8 +40,8 @@ public:
   /// <param name="pos">横は alignX で決める基準の位置、縦は文字の縦の中心（px）</param>
   /// <param name="size">文字の大きさ（px）</param>
   /// <param name="alignX">0: pos が左端、0.5: 中央、1: 右端（縁の余白を除いた文字の幅で）</param>
-  void Set(const std::string &text, Vector2 pos, float size,
-           float alignX, const Vector4 &color);
+  void Set(const std::string &text, Engine::Vector2 pos, float size,
+           float alignX, const Engine::Vector4 &color);
 
   /// <summary>
   /// 文字の幅（縁の余白を除く、px）
@@ -74,6 +74,6 @@ private:
   float height_ = 0.0f;      // 画像の高さ（px）
   Glyph glyphs_[128]{};
   bool hasGlyph_[128]{};
-  std::vector<std::unique_ptr<Sprite>> sprites_;
+  std::vector<std::unique_ptr<Engine::Sprite>> sprites_;
   size_t usedCount_ = 0; // Set で置いた文字の数
 };

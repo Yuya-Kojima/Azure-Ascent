@@ -1,6 +1,10 @@
 #pragma once
 #include "Math/MathUtil.h"
 
+namespace Engine {
+
 struct CameraForGPU {
-  Vector3 worldPosition;
+  Engine::Vector3 worldPosition;
 };
+
+} // namespace Engine

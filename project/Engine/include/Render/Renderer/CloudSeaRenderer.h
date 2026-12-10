@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <memory>
 
+namespace Engine {
+
 class Object3dRenderer;
 class SrvManager;
 
@@ -17,8 +19,8 @@ class SrvManager;
 class CloudSeaRenderer {
 
 public:
-  void Initialize(Dx12Core *dx12Core, Object3dRenderer *object3dRenderer,
-                  SrvManager *srvManager);
+  void Initialize(Engine::Dx12Core *dx12Core, Object3dRenderer *object3dRenderer,
+                  Engine::SrvManager *srvManager);
 
   /// <summary>
   /// 雲を描く前の処理。深度を読める状態にし、描画先を半分の解像度の雲のテクスチャにして、
@@ -37,7 +39,7 @@ public:
   /// </summary>
   void End();
 
-  Dx12Core *GetDx12Core() const { return dx12Core_; }
+  Engine::Dx12Core *GetDx12Core() const { return dx12Core_; }
 
   /// <summary>
   /// 雲海の描画に GPU でかかった時間（ミリ秒。前のフレームまでの値を慣らしたもの）
@@ -47,7 +49,7 @@ public:
   /// <summary>
   /// 雲海の描画に GPU でかかった時間の、直近の区切り（GpuTimer::GetWindowSampleCount() フレーム分）の平均・最小・最大
   /// </summary>
-  GpuTimer::WindowStats GetGpuWindowStats() { return gpuTimer_.GetWindowStats(); }
+  Engine::GpuTimer::WindowStats GetGpuWindowStats() { return gpuTimer_.GetWindowStats(); }
 
 private:
   // ルートシグネチャの番号
@@ -71,13 +73,13 @@ private:
   void SetViewport(uint32_t width, uint32_t height);
 
 private:
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
   Object3dRenderer *object3dRenderer_ = nullptr;
-  SrvManager *srvManager_ = nullptr;
+  Engine::SrvManager *srvManager_ = nullptr;
 
   CloudNoise noise_;
-  GpuTimer gpuTimer_;
-  SrvHandle depthSrv_;
+  Engine::GpuTimer gpuTimer_;
+  Engine::SrvHandle depthSrv_;
   // 半分の解像度で描いた雲（rgb: 雲の光、a: 後ろの光が残る割合）
   std::unique_ptr<RenderTexture> cloudTexture_;
   uint32_t cloudWidth_ = 0;
@@ -89,3 +91,5 @@ private:
   // 雲を元の大きさの画面へ重ねる PSO
   Microsoft::WRL::ComPtr<ID3D12PipelineState> compositePipelineState_ = nullptr;
 };
+
+} // namespace Engine

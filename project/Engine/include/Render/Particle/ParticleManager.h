@@ -10,6 +10,8 @@
 #include <string>
 #include <unordered_map>
 
+namespace Engine {
+
 class SrvManager;
 class IParticleEmitter;
 
@@ -34,7 +36,7 @@ public:
 	/// <summary>
 	/// 初期化
 	/// </summary>
-	void Initialize(Dx12Core* dx12Core, SrvManager* srvManager);
+	void Initialize(Engine::Dx12Core* dx12Core, Engine::SrvManager* srvManager);
 
 	/// <summary>
 	/// 終了
@@ -79,8 +81,8 @@ private:
 
 
 private:
-	Dx12Core* dx12Core_ = nullptr;
-	SrvManager* srvManager_ = nullptr;
+	Engine::Dx12Core* dx12Core_ = nullptr;
+	Engine::SrvManager* srvManager_ = nullptr;
 
 	// ルートシグネチャ (Graphics)
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
@@ -108,11 +110,11 @@ private:
 
 	// PerView 用構造体とリソース
 	struct PerView {
-		Matrix4x4 viewProjection;  // 64 bytes
-		Matrix4x4 billboardMatrix; // 64 bytes
-		Vector3 cameraPosition;    // 12 bytes
+		Engine::Matrix4x4 viewProjection;  // 64 bytes
+		Engine::Matrix4x4 billboardMatrix; // 64 bytes
+		Engine::Vector3 cameraPosition;    // 12 bytes
 		float padding;             // 4 bytes
-		Vector4 padding2[7];       // 112 bytes (合計 256 bytes)
+		Engine::Vector4 padding2[7];       // 112 bytes (合計 256 bytes)
 	};
 	Microsoft::WRL::ComPtr<ID3D12Resource> perViewResource_ = nullptr;
 	PerView* perViewData_ = nullptr;
@@ -131,8 +133,8 @@ private:
 	static constexpr uint32_t kEmitGroupSize_ = 256;
 
 public:
-	Dx12Core* GetDx12Core() const { return dx12Core_; }
-	SrvManager* GetSrvManager() const { return srvManager_; }
+	Engine::Dx12Core* GetDx12Core() const { return dx12Core_; }
+	Engine::SrvManager* GetSrvManager() const { return srvManager_; }
 	ID3D12RootSignature* GetRootSignature() const { return rootSignature_.Get(); }
 	ID3D12PipelineState* GetPipelineState() const { return graphicsPipeLineState_.Get(); }
 	ID3D12PipelineState* GetAlphaPipelineState() const { return alphaPipelineState_.Get(); }
@@ -175,7 +177,7 @@ public:
 	/// <summary>
 	/// パーティクルの発生・更新・描画に GPU でかかった時間の、直近の区切り（GpuTimer::GetWindowSampleCount() フレーム分）の平均・最小・最大
 	/// </summary>
-	GpuTimer::WindowStats GetGpuWindowStats() { return gpuTimer_->GetWindowStats(); }
+	Engine::GpuTimer::WindowStats GetGpuWindowStats() { return gpuTimer_->GetWindowStats(); }
 
 	/// <summary>
 	/// 1 フレームに積まれた出す頼みの数と、出すように頼まれた粒の数
@@ -231,7 +233,9 @@ private:
 	std::list<IParticleEmitter*> emitters_;
 
 	// パーティクルの発生・更新・描画にかかる GPU の時間を測る
-	std::unique_ptr<GpuTimer> gpuTimer_;
+	std::unique_ptr<Engine::GpuTimer> gpuTimer_;
 	EmitStats lastEmitStats_;
 	EmitStats peakEmitStats_;
 };
+
+} // namespace Engine

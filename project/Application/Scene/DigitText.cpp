@@ -7,7 +7,7 @@
 
 namespace {
 // UV は切り出した範囲をそのまま使う
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 // 空白の幅（数字 1 文字の送り幅に対する割合）
 const float kSpaceAdvanceRate = 0.5f;
@@ -27,7 +27,7 @@ DigitText::DigitText() = default;
 
 DigitText::~DigitText() = default;
 
-void DigitText::Initialize(SpriteRenderer *spriteRenderer, Style style,
+void DigitText::Initialize(Engine::SpriteRenderer *spriteRenderer, Style style,
                            size_t maxChars) {
   const std::string base =
       std::string("resources/UI/Score/") + kStyleNames[static_cast<size_t>(style)];
@@ -60,7 +60,7 @@ void DigitText::Initialize(SpriteRenderer *spriteRenderer, Style style,
 
   sprites_.clear();
   for (size_t i = 0; i < maxChars; ++i) {
-    auto sprite = std::make_unique<Sprite>();
+    auto sprite = std::make_unique<Engine::Sprite>();
     sprite->Initialize(spriteRenderer, texturePath_);
     sprite->SetAnchorPoint({0.0f, 0.5f});
     sprites_.push_back(std::move(sprite));
@@ -90,8 +90,8 @@ float DigitText::GetWidth(const std::string &text, float size) const {
   return width * scale;
 }
 
-void DigitText::Set(const std::string &text, Vector2 pos, float size,
-                    float alignX, const Vector4 &color) {
+void DigitText::Set(const std::string &text, Engine::Vector2 pos, float size,
+                    float alignX, const Engine::Vector4 &color) {
   const float scale = size / baseSize_;
   const Glyph *zero = FindGlyph('0');
   float penX = pos.x - GetWidth(text, size) * alignX;
@@ -110,7 +110,7 @@ void DigitText::Set(const std::string &text, Vector2 pos, float size,
     // 文字の形（縁の余白を除いた幅）を送り幅の真ん中に置く
     const float inkWidth = glyph->width - pad_ * 2.0f;
     const float left = penX + ((glyph->advance - inkWidth) * 0.5f - pad_) * scale;
-    Sprite &sprite = *sprites_[usedCount_++];
+    Engine::Sprite &sprite = *sprites_[usedCount_++];
     sprite.SetTextureLeftTop({glyph->x, 0.0f});
     sprite.SetTextureSize({glyph->width, height_});
     sprite.SetSize({glyph->width * scale, height_ * scale});

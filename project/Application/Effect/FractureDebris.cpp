@@ -27,24 +27,24 @@ std::mt19937 &GetRandomEngine() {
 }
 
 // 回転と位置だけの行列の回転を、MakeRotateMatrix（X → Y → Z の順に回す）のオイラー角に直す
-Vector3 ToEulerXYZ(const Matrix4x4 &m) {
+Engine::Vector3 ToEulerXYZ(const Engine::Matrix4x4 &m) {
   return {std::atan2(m.m[1][2], m.m[2][2]),
           std::asin(std::clamp(-m.m[0][2], -1.0f, 1.0f)),
           std::atan2(m.m[0][1], m.m[0][0])};
 }
 
 // 色に明るさの割合をかける（不透明度はそのまま）
-Vector4 ScaleColor(const Vector4 &color, float rate) {
+Engine::Vector4 ScaleColor(const Engine::Vector4 &color, float rate) {
   return {color.x * rate, color.y * rate, color.z * rate, color.w};
 }
 } // namespace
 
-FractureDebris::FractureDebris(Object3dRenderer *renderer,
+FractureDebris::FractureDebris(Engine::Object3dRenderer *renderer,
                                const FracturePieceSet &pieceSet,
-                               const Vector3 &position,
-                               const Vector3 &rotation, const Vector3 &scale,
+                               const Engine::Vector3 &position,
+                               const Engine::Vector3 &rotation, const Engine::Vector3 &scale,
                                const Look &look,
-                               const Vector3 &inheritedVelocity,
+                               const Engine::Vector3 &inheritedVelocity,
                                const Params &params)
     : pieceSet_(&pieceSet) {
   gravity_ = params.gravity;
@@ -60,7 +60,7 @@ FractureDebris::FractureDebris(Object3dRenderer *renderer,
   CreatePieces(renderer, scale, look);
 
   // 敵の行列と同じ、拡大 → 回転 → 移動の順に置く（回り始めの向きは敵の回転と同じ）
-  boxWorld_ = MakeAffineMatrix({1.0f, 1.0f, 1.0f}, rotation, position);
+  boxWorld_ = Engine::MakeAffineMatrix({1.0f, 1.0f, 1.0f}, rotation, position);
   for (Piece &piece : pieces_) {
     piece.position = TransformPoint(piece.localCenter, boxWorld_);
     piece.rotation = rotation;
@@ -69,9 +69,9 @@ FractureDebris::FractureDebris(Object3dRenderer *renderer,
   Release(inheritedVelocity);
 }
 
-FractureDebris::FractureDebris(Object3dRenderer *renderer,
+FractureDebris::FractureDebris(Engine::Object3dRenderer *renderer,
                                const FracturePieceSet &pieceSet,
-                               const Matrix4x4 &boxWorld, const Vector3 &scale,
+                               const Engine::Matrix4x4 &boxWorld, const Engine::Vector3 &scale,
                                const Look &look, const Params &params)
     : pieceSet_(&pieceSet) {
   gravity_ = params.gravity;
@@ -92,7 +92,7 @@ FractureDebris::FractureDebris(Object3dRenderer *renderer,
 
 FractureDebris::~FractureDebris() = default;
 
-void FractureDebris::CreatePieces(Object3dRenderer *renderer, const Vector3 &scale,
+void FractureDebris::CreatePieces(Engine::Object3dRenderer *renderer, const Engine::Vector3 &scale,
                                   const Look &look) {
   scale_ = scale;
   capGlowColor_ = look.capGlowColor;
@@ -103,7 +103,7 @@ void FractureDebris::CreatePieces(Object3dRenderer *renderer, const Vector3 &sca
     Piece piece;
 
     // 形は形セットのものを借りる（Model は共有、Object3d だけ自分で持つ）
-    piece.object = std::make_unique<Object3d>();
+    piece.object = std::make_unique<Engine::Object3d>();
     piece.object->Initialize(renderer);
     piece.object->SetModel(shape.model.get());
     piece.object->SetScale(scale);
@@ -113,7 +113,7 @@ void FractureDebris::CreatePieces(Object3dRenderer *renderer, const Vector3 &sca
 
     // 割れ口の面は、光らせる色があればライティングなしでその色のまま、なければ外側と同じ見た目
     if (shape.capModel) {
-      piece.capObject = std::make_unique<Object3d>();
+      piece.capObject = std::make_unique<Engine::Object3d>();
       piece.capObject->Initialize(renderer);
       piece.capObject->SetModel(shape.capModel.get());
       piece.capObject->SetScale(scale);
@@ -144,22 +144,22 @@ void FractureDebris::Update() {
 
   // 寿命を減らしてから判定する（先に判定すると1フレーム余計に生きる）
   // 消えると決めたフレームでは、もう動かさない
-  lifeTimer_ -= kFixedDeltaTime;
+  lifeTimer_ -= Engine::kFixedDeltaTime;
   if (lifeTimer_ <= 0.0f) {
     Destroy();
     return;
   }
-  releasedTime_ += kFixedDeltaTime;
+  releasedTime_ += Engine::kFixedDeltaTime;
 
   for (Piece &piece : pieces_) {
     // 半陰的オイラー法: 速度を先に更新し、新しい速度で位置を動かす
     // どれも「1秒あたりの量」なので、1フレームの時間を掛けてから足す
-    piece.velocity += gravity_ * kFixedDeltaTime;
+    piece.velocity += gravity_ * Engine::kFixedDeltaTime;
 
     // 空気抵抗で速度を減らす
-    piece.velocity = piece.velocity * (1.0f - drag_ * kFixedDeltaTime);
-    piece.position += piece.velocity * kFixedDeltaTime;
-    piece.rotation += piece.angularVelocity * kFixedDeltaTime;
+    piece.velocity = piece.velocity * (1.0f - drag_ * Engine::kFixedDeltaTime);
+    piece.position += piece.velocity * Engine::kFixedDeltaTime;
+    piece.rotation += piece.angularVelocity * Engine::kFixedDeltaTime;
 
     ApplyTransform(piece);
     if (burning_) {
@@ -177,13 +177,13 @@ void FractureDebris::Draw3D() {
   }
 }
 
-void FractureDebris::Hold(const Matrix4x4 &boxWorld, const Opening &opening) {
+void FractureDebris::Hold(const Engine::Matrix4x4 &boxWorld, const Opening &opening) {
   if (!isHeld_) {
     return;
   }
   boxWorld_ = boxWorld;
   openGap_ = opening.gap;
-  const Vector3 rotation = ToEulerXYZ(boxWorld);
+  const Engine::Vector3 rotation = ToEulerXYZ(boxWorld);
   for (Piece &piece : pieces_) {
     // 前線が重心を過ぎた距離に合わせて開く
     const float distance =
@@ -201,7 +201,7 @@ void FractureDebris::Hold(const Matrix4x4 &boxWorld, const Opening &opening) {
   }
 }
 
-void FractureDebris::Release(const Vector3 &inheritedVelocity) {
+void FractureDebris::Release(const Engine::Vector3 &inheritedVelocity) {
   isHeld_ = false;
   releasedTime_ = 0.0f;
   std::uniform_real_distribution<float> angularDist(-maxAngularSpeed_, maxAngularSpeed_);
@@ -209,7 +209,7 @@ void FractureDebris::Release(const Vector3 &inheritedVelocity) {
     // 外向きに飛ばす速度に、引き継ぐ速度を足す
     // （ゲームではカメラが進み続けるので、引き継がないと破片が後ろへ流れて見える）
     piece.velocity =
-        TransformNormal(piece.localOutward, boxWorld_) * explosionSpeed_ + inheritedVelocity;
+        Engine::TransformNormal(piece.localOutward, boxWorld_) * explosionSpeed_ + inheritedVelocity;
 
     // 角速度は各軸ランダム（破片ごとに違う回り方にする）
     std::mt19937 &engine = GetRandomEngine();
@@ -224,8 +224,8 @@ void FractureDebris::Release(const Vector3 &inheritedVelocity) {
   }
 }
 
-bool FractureDebris::PickOpenCrackPoint(std::mt19937 &random, Vector3 &point,
-                                        Vector3 &normal) const {
+bool FractureDebris::PickOpenCrackPoint(std::mt19937 &random, Engine::Vector3 &point,
+                                        Engine::Vector3 &normal) const {
   if (!pieceSet_) {
     return false;
   }
@@ -255,15 +255,15 @@ bool FractureDebris::PickOpenCrackPoint(std::mt19937 &random, Vector3 &point,
   const FracturePieceSet::CrackSegment &crack =
       cracks[std::uniform_int_distribution<size_t>(0, cracks.size() - 1)(random)];
   const float t = std::uniform_real_distribution<float>(0.0f, 1.0f)(random);
-  const Vector3 onLine = crack.start + (crack.end - crack.start) * t;
-  const Vector3 local = Vector3{onLine.x * scale_.x, onLine.y * scale_.y, onLine.z * scale_.z} +
+  const Engine::Vector3 onLine = crack.start + (crack.end - crack.start) * t;
+  const Engine::Vector3 local = Engine::Vector3{onLine.x * scale_.x, onLine.y * scale_.y, onLine.z * scale_.z} +
                         piece.localOutward * (openGap_ * piece.openRate);
   point = TransformPoint(local, boxWorld_);
 
   // 面の外向きは、箱の大きさで割ってから回す（拡大のかかった面の向きの直し方）
-  const Vector3 scaledNormal = {crack.normal.x / scale_.x, crack.normal.y / scale_.y,
+  const Engine::Vector3 scaledNormal = {crack.normal.x / scale_.x, crack.normal.y / scale_.y,
                                 crack.normal.z / scale_.z};
-  normal = SafeNormalize(TransformNormal(SafeNormalize(scaledNormal), boxWorld_));
+  normal = SafeNormalize(Engine::TransformNormal(SafeNormalize(scaledNormal), boxWorld_));
   return true;
 }
 
@@ -280,9 +280,9 @@ void FractureDebris::UpdateBurning(Piece &piece) {
   // 炎と黒煙は燃え始めが一番多く、寿命の終わりへ 0 に減る
   const float remain =
       std::clamp(1.0f - releasedTime_ / (std::max)(lifetime_, kMinDurationSec), 0.0f, 1.0f);
-  const Vector3 trailVelocity = piece.velocity * burning.trailInherit;
-  piece.flameCarry += burning.flameRate * remain * kFixedDeltaTime;
-  piece.smokeCarry += burning.smokeRate * remain * kFixedDeltaTime;
+  const Engine::Vector3 trailVelocity = piece.velocity * burning.trailInherit;
+  piece.flameCarry += burning.flameRate * remain * Engine::kFixedDeltaTime;
+  piece.smokeCarry += burning.smokeRate * remain * Engine::kFixedDeltaTime;
   for (; piece.flameCarry >= 1.0f; piece.flameCarry -= 1.0f) {
     BigEnemyDeath::EmitFlame(PickCapPoint(piece), trailVelocity, 1);
   }
@@ -291,7 +291,7 @@ void FractureDebris::UpdateBurning(Piece &piece) {
   }
 }
 
-Vector3 FractureDebris::PickCapPoint(const Piece &piece) const {
+Engine::Vector3 FractureDebris::PickCapPoint(const Piece &piece) const {
   if (!piece.capShape || piece.capShape->indices.size() < kTriangleVertexCount) {
     return piece.position;
   }
@@ -306,14 +306,14 @@ Vector3 FractureDebris::PickCapPoint(const Piece &piece) const {
     u = 1.0f - u;
     v = 1.0f - v;
   }
-  const Vector4 &a = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 0]].position;
-  const Vector4 &b = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 1]].position;
-  const Vector4 &c = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 2]].position;
-  const Vector3 onCap = {a.x + (b.x - a.x) * u + (c.x - a.x) * v,
+  const Engine::Vector4 &a = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 0]].position;
+  const Engine::Vector4 &b = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 1]].position;
+  const Engine::Vector4 &c = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 2]].position;
+  const Engine::Vector3 onCap = {a.x + (b.x - a.x) * u + (c.x - a.x) * v,
                          a.y + (b.y - a.y) * u + (c.y - a.y) * v,
                          a.z + (b.z - a.z) * u + (c.z - a.z) * v};
   // 破片の Object3d と同じ、拡大 → 回転 → 移動の順にワールドへ直す
-  return TransformPoint(onCap, MakeAffineMatrix(scale_, piece.rotation, piece.position));
+  return TransformPoint(onCap, Engine::MakeAffineMatrix(scale_, piece.rotation, piece.position));
 }
 
 void FractureDebris::ApplyTransform(Piece &piece) {

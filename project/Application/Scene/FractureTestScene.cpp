@@ -34,15 +34,15 @@ const SourceModelEntry kSourceModels[] = {
 const char *const kCheckerTexturePath = "resources/uvChecker.png";
 
 // カメラの初期位置（原点の Cube を斜め上から見下ろす）
-const Vector3 kCameraStartPosition = {0.0f, 2.0f, -6.0f};
+const Engine::Vector3 kCameraStartPosition = {0.0f, 2.0f, -6.0f};
 
 // ライトの向き（光が進む方向）
 // 面ごとに明るさが変わるよう斜めにし、カメラから見える前面・上面・左面に当てる
-const Vector3 kLightDirection = {0.4f, -1.0f, 0.6f};
+const Engine::Vector3 kLightDirection = {0.4f, -1.0f, 0.6f};
 
 // 切断平面の法線の初期値
 // 軸に沿わない斜めの向きにして、断面が三角形や五角形になる場合も確認できるようにする
-const Vector3 kDefaultPlaneNormal = {0.3f, 1.0f, 0.2f};
+const Engine::Vector3 kDefaultPlaneNormal = {0.3f, 1.0f, 0.2f};
 
 // 破片を切り口から離す距離の初期値
 const float kDefaultSeparation = 0.3f;
@@ -81,16 +81,16 @@ const float kMaxDebrisScale = 5.0f;
 
 FractureTestScene::~FractureTestScene() = default;
 
-void FractureTestScene::Initialize(EngineBase *engine) {
+void FractureTestScene::Initialize(Engine::EngineBase *engine) {
 
   // 基底クラスの初期化（PostProcessの生成など）
-  BaseScene::Initialize(engine);
+  Engine::BaseScene::Initialize(engine);
 
   // 参照をコピー
   engine_ = engine;
 
   // デバッグカメラ
-  debugCamera_ = std::make_unique<DebugCamera>();
+  debugCamera_ = std::make_unique<Engine::DebugCamera>();
   debugCamera_->Initialize(kCameraStartPosition);
   engine_->GetObject3dRenderer()->SetDefaultCamera(debugCamera_->GetCamera());
 
@@ -100,16 +100,16 @@ void FractureTestScene::Initialize(EngineBase *engine) {
     dl->direction = Normalize(kLightDirection);
     dl->intensity = 1.0f;
   }
-  FogData fog{};
+  Engine::FogData fog{};
   fog.enabled = 0.0f;
   engine_->GetObject3dRenderer()->SetFog(fog);
 
   // 元メッシュ
-  sourceObject_ = std::make_unique<Object3d>();
+  sourceObject_ = std::make_unique<Engine::Object3d>();
   sourceObject_->Initialize(engine_->GetObject3dRenderer());
 
   // 衝撃点の目印（元メッシュを小さくして使う）
-  impactMarker_ = std::make_unique<Object3d>();
+  impactMarker_ = std::make_unique<Engine::Object3d>();
   impactMarker_->Initialize(engine_->GetObject3dRenderer());
   impactMarker_->SetScale(
       {kImpactMarkerScale, kImpactMarkerScale, kImpactMarkerScale});
@@ -131,9 +131,9 @@ void FractureTestScene::LoadSourceModel() {
   const SourceModelEntry &entry = kSourceModels[sourceModelIndex_];
 
   // ModelManager の共有データはそのまま残し、このシーン専用のコピーを作る
-  ModelManager *modelManager = ModelManager::GetInstance();
+  Engine::ModelManager *modelManager = Engine::ModelManager::GetInstance();
   modelManager->LoadModel(entry.path);
-  Model::ModelData sourceData =
+  Engine::Model::ModelData sourceData =
       modelManager->FindModel(entry.path)->GetModelData();
   if (entry.useChecker) {
     sourceData.material.textureFilePath = kCheckerTexturePath;
@@ -142,7 +142,7 @@ void FractureTestScene::LoadSourceModel() {
   // 古いモデルを使っている破片・爆発・表示を先に外してから作り直す
   debris_.reset();
   fragments_.clear();
-  auto newModel = std::make_unique<Model>();
+  auto newModel = std::make_unique<Engine::Model>();
   newModel->InitializeFromModelData(modelManager->GetModelRenderer(),
                                     sourceData);
   sourceObject_->SetModel(newModel.get());
@@ -194,7 +194,7 @@ void FractureTestScene::RebuildFragments() {
   // Update の時点では GPU がこのバッファを使っておらず安全
   fragments_.clear();
 
-  const Model::ModelData &source = sourceModel_->GetModelData();
+  const Engine::Model::ModelData &source = sourceModel_->GetModelData();
   switch (mode_) {
   case Mode::kPlane:
     BuildPlaneFragments(source);
@@ -209,7 +209,7 @@ void FractureTestScene::RebuildFragments() {
                     static_cast<uint32_t>(randomSeed_), seedBias_);
 }
 
-void FractureTestScene::BuildPlaneFragments(const Model::ModelData &source) {
+void FractureTestScene::BuildPlaneFragments(const Engine::Model::ModelData &source) {
 
   // 法線の長さが 0 だと平面にならないので、作らない
   if (LengthSq(SafeNormalize(planeNormal_)) == 0.0f) {
@@ -224,26 +224,26 @@ void FractureTestScene::BuildPlaneFragments(const Model::ModelData &source) {
   }
 }
 
-void FractureTestScene::BuildVoronoiFragments(const Model::ModelData &source) {
+void FractureTestScene::BuildVoronoiFragments(const Engine::Model::ModelData &source) {
 
   // 元メッシュを囲む箱の中に種をばらまく
-  Vector3 sourceMin, sourceMax;
+  Engine::Vector3 sourceMin, sourceMax;
   MeshFracture::ComputeBounds(source, sourceMin, sourceMax);
-  const std::vector<Vector3> seeds = MeshFracture::GenerateSeeds(
+  const std::vector<Engine::Vector3> seeds = MeshFracture::GenerateSeeds(
       sourceMin, sourceMax, static_cast<uint32_t>(seedCount_),
       static_cast<uint32_t>(randomSeed_), seedBias_, &impactPoint_);
 
   // 破片は「元メッシュの重心 → 破片の重心」の向きに離す（爆発したように見える）
-  const Vector3 sourceCenter = MeshFracture::ComputeCentroid(source);
-  for (const Model::ModelData &piece :
+  const Engine::Vector3 sourceCenter = MeshFracture::ComputeCentroid(source);
+  for (const Engine::Model::ModelData &piece :
        MeshFracture::VoronoiFracture(source, seeds)) {
-    const Vector3 pieceCenter = MeshFracture::ComputeCentroid(piece);
+    const Engine::Vector3 pieceCenter = MeshFracture::ComputeCentroid(piece);
     AddFragment(piece, SafeNormalize(pieceCenter - sourceCenter));
   }
 }
 
-void FractureTestScene::AddFragment(const Model::ModelData &data,
-                                    const Vector3 &separationDirection) {
+void FractureTestScene::AddFragment(const Engine::Model::ModelData &data,
+                                    const Engine::Vector3 &separationDirection) {
 
   // 何も残らなかった破片は作らない（頂点 0 個ではバッファを作れない）
   if (data.vertices.empty()) {
@@ -255,16 +255,16 @@ void FractureTestScene::AddFragment(const Model::ModelData &data,
   fragment.separationDirection = separationDirection;
 
   // 原点を重心に移す。ずらした分は basePosition に置いて見た目を元に戻す
-  Model::ModelData meshData = data;
+  Engine::Model::ModelData meshData = data;
   if (centerPivot_) {
     fragment.basePosition = MeshFracture::CenterMesh(meshData);
   }
 
-  fragment.model = std::make_unique<Model>();
+  fragment.model = std::make_unique<Engine::Model>();
   fragment.model->InitializeFromModelData(
-      ModelManager::GetInstance()->GetModelRenderer(), meshData);
+      Engine::ModelManager::GetInstance()->GetModelRenderer(), meshData);
 
-  fragment.object = std::make_unique<Object3d>();
+  fragment.object = std::make_unique<Engine::Object3d>();
   fragment.object->Initialize(engine_->GetObject3dRenderer());
   fragment.object->SetModel(fragment.model.get());
 
@@ -275,9 +275,9 @@ void FractureTestScene::Explode() {
 
   // 前の爆発が残っていれば、新しい爆発で置き換える
   // テストシーンは原点に置いた元メッシュを、指定した大きさの敵とみなして爆発させる
-  const Vector3 position = {0.0f, 0.0f, 0.0f};
-  const Vector3 rotation = {0.0f, 0.0f, 0.0f};
-  const Vector3 scale = {debrisScale_, debrisScale_, debrisScale_};
+  const Engine::Vector3 position = {0.0f, 0.0f, 0.0f};
+  const Engine::Vector3 rotation = {0.0f, 0.0f, 0.0f};
+  const Engine::Vector3 scale = {debrisScale_, debrisScale_, debrisScale_};
   FractureDebris::Look look; // 白（テクスチャの色のまま）、ふちの光なし
   debris_ = std::make_unique<FractureDebris>(
       engine_->GetObject3dRenderer(), *pieceSet_, position, rotation, scale,

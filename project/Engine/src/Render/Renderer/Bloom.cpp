@@ -1,13 +1,15 @@
 #include "Render/Renderer/Bloom.h"
 #include <cassert>
 
-void Bloom::Initialize(Dx12Core *dx12Core, SrvManager *srvManager,
+namespace Engine {
+
+void Bloom::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager,
                        uint32_t width, uint32_t height) {
   width_ = width;
   height_ = height;
 
   // 中間テクスチャの生成（今回はフル解像度で作成）
-  Vector4 clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
+  Engine::Vector4 clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
   luminanceTexture_ = std::make_unique<RenderTexture>();
   luminanceTexture_->Initialize(dx12Core, srvManager, width, height, clearColor,
                                 DXGI_FORMAT_R16G16B16A16_FLOAT);
@@ -24,20 +26,20 @@ void Bloom::Initialize(Dx12Core *dx12Core, SrvManager *srvManager,
   CreateBlurPipeline(dx12Core);
 }
 
-void Bloom::CreateExtractPipeline(Dx12Core *dx12Core) {
+void Bloom::CreateExtractPipeline(Engine::Dx12Core *dx12Core) {
   extractConstBuffer_ = dx12Core->CreateBufferResource(sizeof(ExtractData));
   CreateFullscreenPipeline(dx12Core, L"resources/shaders/LuminanceExtract.PS.hlsl",
                            extractRootSignature_, extractPipelineState_);
 }
 
-void Bloom::CreateBlurPipeline(Dx12Core *dx12Core) {
+void Bloom::CreateBlurPipeline(Engine::Dx12Core *dx12Core) {
   blurConstBuffer_ = dx12Core->CreateBufferResource(sizeof(BlurData));
   CreateFullscreenPipeline(dx12Core, L"resources/shaders/GaussianBlur.PS.hlsl",
                            blurRootSignature_, blurPipelineState_);
 }
 
 void Bloom::CreateFullscreenPipeline(
-    Dx12Core *dx12Core, const std::wstring &pixelShaderPath,
+    Engine::Dx12Core *dx12Core, const std::wstring &pixelShaderPath,
     Microsoft::WRL::ComPtr<ID3D12RootSignature> &rootSignature,
     Microsoft::WRL::ComPtr<ID3D12PipelineState> &pipelineState) {
   HRESULT hr;
@@ -111,7 +113,7 @@ void Bloom::CreateFullscreenPipeline(
 }
 
 
-uint32_t Bloom::Draw(Dx12Core *dx12Core, SrvManager *srvManager,
+uint32_t Bloom::Draw(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager,
                      uint32_t srcSrvIndex) {
   auto commandList = dx12Core->GetCommandList();
 
@@ -133,7 +135,7 @@ uint32_t Bloom::Draw(Dx12Core *dx12Core, SrvManager *srvManager,
       kRootParams_, extractConstBuffer_->GetGPUVirtualAddress());
   srvManager->SetGraphicsRootDescriptorTable(kRootSource_, srcSrvIndex);
 
-  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
   luminanceTexture_->TransitionToShaderResource(dx12Core);
 
   // ----- 2. 横ボカシ (luminanceTexture_ -> blurXTexture_) -----
@@ -158,7 +160,7 @@ uint32_t Bloom::Draw(Dx12Core *dx12Core, SrvManager *srvManager,
   srvManager->SetGraphicsRootDescriptorTable(kRootSource_,
                                              luminanceTexture_->GetSrvIndex());
 
-  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
   blurXTexture_->TransitionToShaderResource(dx12Core);
 
   // ----- 3. 縦ボカシ (blurXTexture_ -> blurYTexture_) -----
@@ -175,9 +177,11 @@ uint32_t Bloom::Draw(Dx12Core *dx12Core, SrvManager *srvManager,
   blurConstBuffer_->Unmap(0, nullptr);
 
   srvManager->SetGraphicsRootDescriptorTable(kRootSource_, blurXTexture_->GetSrvIndex());
-  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
   blurYTexture_->TransitionToShaderResource(dx12Core);
 
   // 最終的なボカシ結果のSRVを返す
   return blurYTexture_->GetSrvIndex();
 }
+
+} // namespace Engine

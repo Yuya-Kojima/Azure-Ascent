@@ -3,6 +3,8 @@
 #include <cmath>
 #include <numbers>
 
+namespace Engine {
+
 void Cylinder::Build(uint32_t divide, float topRadius, float bottomRadius,
 	float height) {
 	assert(divide >= 3);
@@ -55,3 +57,5 @@ void Cylinder::Build(uint32_t divide, float topRadius, float bottomRadius,
 		vertices_.push_back(VertexData{ top1,    uvTop1,    n1 });
 	}
 }
+
+} // namespace Engine

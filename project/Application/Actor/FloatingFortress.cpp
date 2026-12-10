@@ -65,7 +65,7 @@ public:
   /// 部品を全部壊された。次の状態へ移るなら、その状態を返す（このままなら nullptr）
   /// </summary>
   /// <param name="lastPartPosition">最後に壊れた部品の位置（砦の中の座標）</param>
-  virtual std::unique_ptr<State> OnAllPartsDestroyed(const Vector3 &lastPartPosition) {
+  virtual std::unique_ptr<State> OnAllPartsDestroyed(const Engine::Vector3 &lastPartPosition) {
     (void)lastPartPosition;
     return nullptr;
   }
@@ -128,7 +128,7 @@ public:
 /// </summary>
 class FloatingFortress::EnduringState : public FloatingFortress::State {
 public:
-  EnduringState(FloatingFortress &fortress, const Vector3 &lastPartPosition)
+  EnduringState(FloatingFortress &fortress, const Engine::Vector3 &lastPartPosition)
       : State(fortress), lastPartPosition_(lastPartPosition) {}
 
   void Enter() override { GetFortress().BeginEnduring(lastPartPosition_); }
@@ -141,7 +141,7 @@ public:
   }
 
 private:
-  Vector3 lastPartPosition_; // 最後に壊れた部品の位置（砦の中の座標）
+  Engine::Vector3 lastPartPosition_; // 最後に壊れた部品の位置（砦の中の座標）
 };
 
 /// <summary>
@@ -158,7 +158,7 @@ public:
     return nullptr;
   }
 
-  std::unique_ptr<State> OnAllPartsDestroyed(const Vector3 &lastPartPosition) override {
+  std::unique_ptr<State> OnAllPartsDestroyed(const Engine::Vector3 &lastPartPosition) override {
     return std::make_unique<EnduringState>(GetFortress(), lastPartPosition);
   }
 
@@ -183,9 +183,9 @@ std::array<FloatingFortress::PartSpec, FloatingFortress::kPartCount> FloatingFor
   return specs;
 }
 
-void FloatingFortress::Initialize(Object3dRenderer *renderer,
+void FloatingFortress::Initialize(Engine::Object3dRenderer *renderer,
                                   const RailCamera *railCamera,
-                                  const std::vector<Vector3> &path,
+                                  const std::vector<Engine::Vector3> &path,
                                   float spawnT, float pathSeconds,
                                   std::optional<float> heading) {
   path_ = path;
@@ -197,9 +197,9 @@ void FloatingFortress::Initialize(Object3dRenderer *renderer,
   parts_.fill(nullptr);
   aliveParts_ = 0;
 
-  root_ = std::make_unique<Object3d>();
+  root_ = std::make_unique<Engine::Object3d>();
   root_->Initialize(renderer);
-  tilt_ = std::make_unique<Object3d>();
+  tilt_ = std::make_unique<Engine::Object3d>();
   tilt_->Initialize(renderer);
   tilt_->SetParent(root_.get());
 
@@ -208,7 +208,7 @@ void FloatingFortress::Initialize(Object3dRenderer *renderer,
                 {config_.turretMountCenter, config_.turretMountHalf}};
   boxes_.clear();
   for (const BodyBox &b : bodyBoxes_) {
-    auto obj = std::make_unique<Object3d>();
+    auto obj = std::make_unique<Engine::Object3d>();
     obj->Initialize(renderer);
     obj->SetModel(kBoxModelPath);
     obj->SetTranslation(b.center);
@@ -225,8 +225,8 @@ void FloatingFortress::Initialize(Object3dRenderer *renderer,
   const BigEnemyDeath::Config &deathConfig = EffectManager::GetInstance()->GetDeathConfig();
   size_t largestIndex = 0;
   for (size_t i = 1; i < bodyBoxes_.size(); ++i) {
-    const Vector3 &h = bodyBoxes_[i].halfSize;
-    const Vector3 &largest = bodyBoxes_[largestIndex].halfSize;
+    const Engine::Vector3 &h = bodyBoxes_[i].halfSize;
+    const Engine::Vector3 &largest = bodyBoxes_[largestIndex].halfSize;
     if (h.x * h.y * h.z > largest.x * largest.y * largest.z) {
       largestIndex = i;
     }
@@ -260,10 +260,10 @@ void FloatingFortress::SetPart(int index, EnemyPart *part) {
   parts_[index] = part;
 }
 
-Vector3 FloatingFortress::PathPoint(float u) const {
+Engine::Vector3 FloatingFortress::PathPoint(float u) const {
   const int n = static_cast<int>(path_.size()) - 1;
   if (n <= 0) {
-    return path_.empty() ? Vector3{0.0f, 0.0f, 0.0f} : path_.front();
+    return path_.empty() ? Engine::Vector3{0.0f, 0.0f, 0.0f} : path_.front();
   }
   // 最後の点を過ぎたら、最後の 2 点を結ぶ向きにまっすぐ延ばす
   if (u > static_cast<float>(n)) {
@@ -273,10 +273,10 @@ Vector3 FloatingFortress::PathPoint(float u) const {
   const int i = (std::min)(static_cast<int>(u), n - 1);
   const float t = u - static_cast<float>(i);
   // 両端の外側の点は、端の 2 点を結ぶ向きにまっすぐ延ばして作る
-  const Vector3 p0 = i > 0 ? path_[i - 1] : path_[0] * 2.0f - path_[1];
-  const Vector3 &p1 = path_[i];
-  const Vector3 &p2 = path_[i + 1];
-  const Vector3 p3 = i + 2 <= n ? path_[i + 2] : path_[n] * 2.0f - path_[n - 1];
+  const Engine::Vector3 p0 = i > 0 ? path_[i - 1] : path_[0] * 2.0f - path_[1];
+  const Engine::Vector3 &p1 = path_[i];
+  const Engine::Vector3 &p2 = path_[i + 1];
+  const Engine::Vector3 p3 = i + 2 <= n ? path_[i + 2] : path_[n] * 2.0f - path_[n - 1];
   const float t2 = t * t;
   const float t3 = t2 * t;
   return (p1 * 2.0f + (p2 - p0) * t + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * t2 +
@@ -318,7 +318,7 @@ bool FloatingFortress::UpdateFly() {
     return true;
   }
 
-  const Vector3 next = PathPoint(u);
+  const Engine::Vector3 next = PathPoint(u);
   if (hasPosition_) {
     velocity_ = (next - position_) * (1.0f / kFrameTime_);
   }
@@ -328,7 +328,7 @@ bool FloatingFortress::UpdateFly() {
   if (heading_) {
     yaw_ = *heading_;
   } else {
-    const Vector3 d = PathPoint(u + kHeadingStep_) - PathPoint(u - kHeadingStep_);
+    const Engine::Vector3 d = PathPoint(u + kHeadingStep_) - PathPoint(u - kHeadingStep_);
     if (std::abs(d.x) + std::abs(d.z) > kHeadingEpsilon) {
       yaw_ = std::atan2(d.x, d.z);
     }
@@ -357,30 +357,30 @@ void FloatingFortress::FollowPathAfterDeath() {
 
   // 横の位置は道筋の上に置き、高さは道筋の上の高さから、割れ始めてから重力で落ちた分だけ下げる
   const float fallDepth = isFalling ? 0.5f * config_.deadGravity * fallTime_ * fallTime_ : 0.0f;
-  const Vector3 onPath = PathPoint(deadPathU_);
-  const Vector3 next = {onPath.x, deadPathHeight_ - fallDepth, onPath.z};
+  const Engine::Vector3 onPath = PathPoint(deadPathU_);
+  const Engine::Vector3 next = {onPath.x, deadPathHeight_ - fallDepth, onPath.z};
   velocity_ = (next - position_) * (1.0f / kFrameTime_);
   position_ = next;
 
   // 向きを、横に動く向きへだんだん回す
   const float horizontalSpeed = std::sqrt(velocity_.x * velocity_.x + velocity_.z * velocity_.z);
   if (horizontalSpeed > config_.deadTurnMinSpeed) {
-    yaw_ = LerpAngle(yaw_, std::atan2(velocity_.x, velocity_.z), config_.deadTurnFollow);
+    yaw_ = Engine::LerpAngle(yaw_, std::atan2(velocity_.x, velocity_.z), config_.deadTurnFollow);
   }
 
   // 傾きの目標を、倒されたときの傾きから落ちる向きの傾きへ傾いた割合だけ寄せ、左右と前後のふらつきを足す
   targetRoll_ = deadRollStart_ + (deadRollBase_ - deadRollStart_) * deadTiltRate_ +
-                config_.deadWobbleRoll * std::sin(kTwoPi * config_.deadWobbleRollHz * deadTime_);
+                config_.deadWobbleRoll * std::sin(Engine::kTwoPi * config_.deadWobbleRollHz * deadTime_);
   targetPitch_ = deadPitchStart_ + (config_.fallPitch - deadPitchStart_) * deadTiltRate_ +
-                 config_.deadWobblePitch * std::sin(kTwoPi * config_.deadWobblePitchHz * deadTime_);
+                 config_.deadWobblePitch * std::sin(Engine::kTwoPi * config_.deadWobblePitchHz * deadTime_);
 
   // 割れ目が走る間は、走った割合に合わせて大きくなる震えを、見た目の位置と傾きにだけ足す
   const float crackSeconds = EffectManager::GetInstance()->GetDeathConfig().crackSeconds;
   if (isFalling && fallTime_ < crackSeconds) {
     const float amount = fallTime_ / (std::max)(crackSeconds, kMinCrackSeconds);
-    const float phase = kTwoPi * config_.crackShakeHz * fallTime_;
+    const float phase = Engine::kTwoPi * config_.crackShakeHz * fallTime_;
     // 3 つの向きと 2 つの傾きで、周期と始まりをずらす
-    shakeOffset_ = Vector3{std::sin(phase), std::sin(phase * kShakeRateY + kShakePhaseY),
+    shakeOffset_ = Engine::Vector3{std::sin(phase), std::sin(phase * kShakeRateY + kShakePhaseY),
                            std::sin(phase * kShakeRateZ + kShakePhaseZ)} *
                    (config_.crackShakeDistance * amount);
     shakeRoll_ = config_.crackShakeAngle * amount * std::sin(phase * kShakeRollRate + kShakeRollPhase);
@@ -400,7 +400,7 @@ void FloatingFortress::AdvanceDeadPath(float &u, float &height, float thrust, fl
   const float uPerSecond = kPathTPerSecond_ / pathSpanT_ * n; // 生きている間に 1 秒に進む道筋の点の番号
 
   // 今いる所での、道筋自身の水平の速さ（m/秒）
-  const Vector3 d = PathPoint(u + kHeadingStep_) - PathPoint(u - kHeadingStep_);
+  const Engine::Vector3 d = PathPoint(u + kHeadingStep_) - PathPoint(u - kHeadingStep_);
   const float pathSpeed = std::sqrt(d.x * d.x + d.z * d.z) / (2.0f * kHeadingStep_) * uPerSecond;
 
   // 上限を決めたあと、道筋自身が上限より速い所では、上限の速さになるよう進む番号を減らす
@@ -418,14 +418,14 @@ void FloatingFortress::BuildDeathBoxes() {
   deathBoxes_.clear();
   for (size_t i = 0; i < bodyBoxes_.size(); ++i) {
     FractureDebris *chunks = i < heldChunks_.size() ? heldChunks_[i].get() : nullptr;
-    deathBoxes_.push_back({Multiply(MakeTranslateMatrix(bodyBoxes_[i].center), frame_),
+    deathBoxes_.push_back({Engine::Multiply(Engine::MakeTranslateMatrix(bodyBoxes_[i].center), frame_),
                            bodyBoxes_[i].halfSize, chunks});
   }
 }
 
 void FloatingFortress::CheckPassOver() {
-  const Vector3 toFortress = position_ - railCamera_->GetRailPosition();
-  if (Dot(toFortress, railCamera_->GetRailForward()) < config_.passOverDistance) {
+  const Engine::Vector3 toFortress = position_ - railCamera_->GetRailPosition();
+  if (Engine::Dot(toFortress, railCamera_->GetRailForward()) < config_.passOverDistance) {
     hasPassedOver_ = true;
   }
 }
@@ -460,13 +460,13 @@ bool FloatingFortress::UpdateEnduring() {
 
 bool FloatingFortress::UpdateDying() {
   FollowPathAfterDeath();
-  const Vector3 cameraPosition = railCamera_ ? railCamera_->GetTranslate() : position_;
+  const Engine::Vector3 cameraPosition = railCamera_ ? railCamera_->GetTranslate() : position_;
   death_.Update(frame_, deathBoxes_, velocity_, cameraPosition);
 
   // 大爆発を、砦の出来事としてシーンへ伝える（ヒットストップは倒された瞬間に伝えてある）
   for (BigEnemyDeath::Event event : death_.TakeEvents()) {
     if (event == BigEnemyDeath::Event::Blast) {
-      SoundManager::GetInstance()->PlaySE("boss_explosion");
+      Engine::SoundManager::GetInstance()->PlaySE("boss_explosion");
       ReleaseChunks();
       events_.push_back(Event::Exploded);
     }
@@ -490,11 +490,11 @@ bool FloatingFortress::KeepsClearOfCamera() const {
     if (f > 0) {
       AdvanceDeadPath(u, height, std::exp(-config_.deadThrustLossRate * s), kFrameTime_);
     }
-    const Vector3 onPath = PathPoint(u);
-    const Vector3 body = {onPath.x, height - 0.5f * config_.deadGravity * s * s, onPath.z};
-    Vector3 camera = railCamera_->CalcPosition(railCamera_->GetT() + cameraTPerSecond * s);
+    const Engine::Vector3 onPath = PathPoint(u);
+    const Engine::Vector3 body = {onPath.x, height - 0.5f * config_.deadGravity * s * s, onPath.z};
+    Engine::Vector3 camera = railCamera_->CalcPosition(railCamera_->GetT() + cameraTPerSecond * s);
     camera.y += RailCamera::kRailHeight_;
-    if (Length(body - camera) < config_.deathMinClearance) {
+    if (Engine::Length(body - camera) < config_.deathMinClearance) {
       return false;
     }
   }
@@ -506,12 +506,12 @@ bool FloatingFortress::IsInDeathView() const {
     return true;
   }
   // カメラから見た奥行きが足りなければ、まだ近すぎる
-  const Vector3 inView = TransformPoint(position_, railCamera_->GetViewMatrix());
+  const Engine::Vector3 inView = Engine::TransformPoint(position_, railCamera_->GetViewMatrix());
   if (inView.z < config_.deathViewDistance) {
     return false;
   }
   // 中心が画面のふちから config_.deathViewMarginUV より内側にあるか
-  const Vector2 uv = EffectManager::WorldToScreenUV(position_, railCamera_);
+  const Engine::Vector2 uv = EffectManager::WorldToScreenUV(position_, railCamera_);
   return uv.x >= config_.deathViewMarginUV && uv.x <= 1.0f - config_.deathViewMarginUV &&
          uv.y >= config_.deathViewMarginUV && uv.y <= 1.0f - config_.deathViewMarginUV;
 }
@@ -520,9 +520,9 @@ bool FloatingFortress::IsOnScreen() const {
   if (!railCamera_) {
     return true;
   }
-  const Matrix4x4 &viewProjection = railCamera_->GetViewProjectionMatrix();
+  const Engine::Matrix4x4 &viewProjection = railCamera_->GetViewProjectionMatrix();
   // 点を画面の座標（w で割る前）に直し、w が正で x と y が -w から w の間なら画面の中
-  const auto isInside = [&](const Vector3 &p) {
+  const auto isInside = [&](const Engine::Vector3 &p) {
     const auto &m = viewProjection.m;
     const float x = p.x * m[0][0] + p.y * m[1][0] + p.z * m[2][0] + m[3][0];
     const float y = p.x * m[0][1] + p.y * m[1][1] + p.z * m[2][1] + m[3][1];
@@ -534,7 +534,7 @@ bool FloatingFortress::IsOnScreen() const {
   }
   // 中心から config_.screenExitHalf の箱の 8 つの角
   for (int i = 0; i < kBoxCornerCount; ++i) {
-    const Vector3 corner = {(i & 1) ? config_.screenExitHalf : -config_.screenExitHalf,
+    const Engine::Vector3 corner = {(i & 1) ? config_.screenExitHalf : -config_.screenExitHalf,
                             (i & 2) ? config_.screenExitHalf : -config_.screenExitHalf,
                             (i & 4) ? config_.screenExitHalf : -config_.screenExitHalf};
     if (isInside(position_ + corner)) {
@@ -551,15 +551,15 @@ void FloatingFortress::UpdateTilt() {
 
 void FloatingFortress::BuildFrame() {
   // 震えは見た目の位置と傾きにだけ足し、動きの計算（位置と速さ）には入れない
-  const Vector3 shownPosition = position_ + shakeOffset_;
+  const Engine::Vector3 shownPosition = position_ + shakeOffset_;
   const float shownPitch = pitch_ + shakePitch_;
   const float shownRoll = roll_ + shakeRoll_;
   root_->SetTranslation(shownPosition);
   root_->SetRotation({0.0f, yaw_, 0.0f});
   tilt_->SetRotation({shownPitch, 0.0f, shownRoll});
-  frame_ = Multiply(MakeAffineMatrix(Vector3{1.0f, 1.0f, 1.0f}, Vector3{shownPitch, 0.0f, shownRoll},
-                                     Vector3{0.0f, 0.0f, 0.0f}),
-                    MakeAffineMatrix(Vector3{1.0f, 1.0f, 1.0f}, Vector3{0.0f, yaw_, 0.0f},
+  frame_ = Engine::Multiply(Engine::MakeAffineMatrix(Engine::Vector3{1.0f, 1.0f, 1.0f}, Engine::Vector3{shownPitch, 0.0f, shownRoll},
+                                     Engine::Vector3{0.0f, 0.0f, 0.0f}),
+                    Engine::MakeAffineMatrix(Engine::Vector3{1.0f, 1.0f, 1.0f}, Engine::Vector3{0.0f, yaw_, 0.0f},
                                      shownPosition));
   UpdateTransform();
 }
@@ -593,20 +593,20 @@ void FloatingFortress::Draw() {
   }
 }
 
-void FloatingFortress::AppendOccluders(std::vector<Matrix4x4> &worldToBoxes) const {
+void FloatingFortress::AppendOccluders(std::vector<Engine::Matrix4x4> &worldToBoxes) const {
   if (state_->IsFinished() || !death_.IsBodyVisible()) {
     return;
   }
   // 箱のモデルは -0.5〜0.5 の立方体なので、箱のワールド行列の逆のあとに 2 倍して -1〜1 にそろえる
-  const Matrix4x4 toUnitCube = MakeScaleMatrix({2.0f, 2.0f, 2.0f});
+  const Engine::Matrix4x4 toUnitCube = Engine::MakeScaleMatrix({2.0f, 2.0f, 2.0f});
   for (const BodyBox &b : bodyBoxes_) {
-    const Matrix4x4 boxWorld = Multiply(
-        MakeAffineMatrix(b.halfSize * 2.0f, Vector3{0.0f, 0.0f, 0.0f}, b.center), frame_);
-    worldToBoxes.push_back(Multiply(Inverse(boxWorld), toUnitCube));
+    const Engine::Matrix4x4 boxWorld = Engine::Multiply(
+        Engine::MakeAffineMatrix(b.halfSize * 2.0f, Engine::Vector3{0.0f, 0.0f, 0.0f}, b.center), frame_);
+    worldToBoxes.push_back(Engine::Multiply(Engine::Inverse(boxWorld), toUnitCube));
   }
 }
 
-Vector3 FloatingFortress::GetPartRotation(int) const {
+Engine::Vector3 FloatingFortress::GetPartRotation(int) const {
   return {pitch_, yaw_, roll_};
 }
 
@@ -634,7 +634,7 @@ void FloatingFortress::OnPartDestroyed(int index) {
   }
 }
 
-void FloatingFortress::BeginEnduring(const Vector3 &lastPartPosition) {
+void FloatingFortress::BeginEnduring(const Engine::Vector3 &lastPartPosition) {
   deadRollStart_ = targetRoll_;
   deadPitchStart_ = targetPitch_;
   deadRollBase_ = (targetRoll_ < 0.0f ? -1.0f : 1.0f) * config_.fallRoll;
@@ -649,25 +649,25 @@ void FloatingFortress::BeginEnduring(const Vector3 &lastPartPosition) {
   events_.push_back(Event::Killed);
 }
 
-void FloatingFortress::StartDeath(const Vector3 &lastPartPosition) {
+void FloatingFortress::StartDeath(const Engine::Vector3 &lastPartPosition) {
   // 本体の箱それぞれで、部品の位置を箱の中へ押し込んだ点（箱の表面で一番近い点）を求め、一番近い箱の点を使う
   float bestDistance = (std::numeric_limits<float>::max)();
-  Vector3 bestPoint = lastPartPosition;
-  Vector3 bestNormal = {0.0f, 1.0f, 0.0f};
+  Engine::Vector3 bestPoint = lastPartPosition;
+  Engine::Vector3 bestNormal = {0.0f, 1.0f, 0.0f};
   for (const BodyBox &b : bodyBoxes_) {
-    const Vector3 local = lastPartPosition - b.center;
-    const Vector3 clamped = {std::clamp(local.x, -b.halfSize.x, b.halfSize.x),
+    const Engine::Vector3 local = lastPartPosition - b.center;
+    const Engine::Vector3 clamped = {std::clamp(local.x, -b.halfSize.x, b.halfSize.x),
                              std::clamp(local.y, -b.halfSize.y, b.halfSize.y),
                              std::clamp(local.z, -b.halfSize.z, b.halfSize.z)};
-    const Vector3 outside = local - clamped;
-    const float distance = Length(outside);
+    const Engine::Vector3 outside = local - clamped;
+    const float distance = Engine::Length(outside);
     if (distance >= bestDistance) {
       continue;
     }
     bestDistance = distance;
     bestPoint = clamped + b.center;
     // 外向きは、箱からはみ出した量が一番大きい軸の面の向き
-    const Vector3 a = {std::abs(outside.x), std::abs(outside.y), std::abs(outside.z)};
+    const Engine::Vector3 a = {std::abs(outside.x), std::abs(outside.y), std::abs(outside.z)};
     if (a.x >= a.y && a.x >= a.z && a.x > 0.0f) {
       bestNormal = {outside.x > 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f};
     } else if (a.y >= a.z && a.y > 0.0f) {
@@ -689,7 +689,7 @@ std::vector<FloatingFortress::Event> FloatingFortress::TakeEvents() {
 }
 
 void FloatingFortress::EmitThrusterFlames() {
-  if (Length(velocity_) < config_.thrustSpeed) {
+  if (Engine::Length(velocity_) < config_.thrustSpeed) {
     flameTimer_ = 0;
     return;
   }
@@ -708,15 +708,15 @@ void FloatingFortress::EmitThrusterFlames() {
 
 void FloatingFortress::EmitThrusterFlame(int index) {
   const PartSpec spec = GetPartSpecs()[index];
-  const Vector3 local =
-      spec.localPosition + Vector3{0.0f, 0.0f, -(spec.halfSize.z + config_.flameBack)};
-  EffectManager::GetInstance()->PlayEffect(EffectType::HitSpark, TransformPoint(local, frame_),
+  const Engine::Vector3 local =
+      spec.localPosition + Engine::Vector3{0.0f, 0.0f, -(spec.halfSize.z + config_.flameBack)};
+  EffectManager::GetInstance()->PlayEffect(EffectType::HitSpark, Engine::TransformPoint(local, frame_),
                                            config_.flameColor, config_.flameScale);
 }
 
 void FloatingFortress::BreakIntoChunks() {
   heldChunks_.clear();
-  Object3dRenderer *renderer = PrefabManager::GetInstance()->GetObject3dRenderer();
+  Engine::Object3dRenderer *renderer = PrefabManager::GetInstance()->GetObject3dRenderer();
   if (!renderer) {
     return;
   }
@@ -726,7 +726,7 @@ void FloatingFortress::BreakIntoChunks() {
   FractureDebris::Look look;
   look.color = {config_.bodyColor.x * config.chunkColorRate, config_.bodyColor.y * config.chunkColorRate,
                 config_.bodyColor.z * config.chunkColorRate, config_.bodyColor.w};
-  look.capGlowColor = Vector4{config.chunkCapColor.x * config.chunkCapIntensity,
+  look.capGlowColor = Engine::Vector4{config.chunkCapColor.x * config.chunkCapIntensity,
                               config.chunkCapColor.y * config.chunkCapIntensity,
                               config.chunkCapColor.z * config.chunkCapIntensity, 1.0f};
 
@@ -757,7 +757,7 @@ void FloatingFortress::BreakIntoChunks() {
       continue;
     }
     heldChunks_.push_back(std::make_unique<FractureDebris>(
-        renderer, *pieceSet, Multiply(MakeTranslateMatrix(bodyBoxes_[i].center), frame_),
+        renderer, *pieceSet, Engine::Multiply(Engine::MakeTranslateMatrix(bodyBoxes_[i].center), frame_),
         bodyBoxes_[i].halfSize * 2.0f, look, params));
     heldChunks_.back()->SetBurning(burning);
   }
@@ -770,7 +770,7 @@ void FloatingFortress::ReleaseChunks() {
       continue;
     }
     chunks->Release(velocity_);
-    ActorManager::GetInstance()->AddActor(std::move(chunks));
+    Engine::ActorManager::GetInstance()->AddActor(std::move(chunks));
   }
   heldChunks_.clear();
 }

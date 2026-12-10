@@ -14,9 +14,9 @@
 
 namespace {
 // 1フレームの時間（秒）
-const float kFrameSec = kFixedDeltaTime;
+const float kFrameSec = Engine::kFixedDeltaTime;
 // 真上
-const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
+const Engine::Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 
 /// <summary>
 /// 目標カード（画面の上に「第一空域」と「天空を奪還せよ」）の画像（時刻と置き場所は StageIntro の調整値で入れる）
@@ -32,18 +32,18 @@ CaptionCard::Settings MakeObjectiveCardSettings() {
 const char *const kStageIntroConfigPath = "resources/config/StageIntroConfig.json";
 } // namespace
 
-StageIntro::StageIntro() : camera_(std::make_unique<GameCamera>()) {}
+StageIntro::StageIntro() : camera_(std::make_unique<Engine::GameCamera>()) {}
 
 StageIntro::~StageIntro() = default;
 
-void StageIntro::Initialize(SpriteRenderer *spriteRenderer,
+void StageIntro::Initialize(Engine::SpriteRenderer *spriteRenderer,
                             CloudSeaEvents *cloudSeaEvents) {
   cloudSeaEvents_ = cloudSeaEvents;
   LoadConfigFile(kStageIntroConfigPath, config_);
 
-  cloudParticles_ = std::make_unique<BillboardParticleEmitter>();
+  cloudParticles_ = std::make_unique<Engine::BillboardParticleEmitter>();
   cloudParticles_->Initialize("resources/cloud_puff.png");
-  cloudParticles_->SetBlendMode(IParticleEmitter::BlendMode::Alpha);
+  cloudParticles_->SetBlendMode(Engine::IParticleEmitter::BlendMode::Alpha);
 
   text_ = std::make_unique<CaptionCard>();
   CaptionCard::Settings cardSettings = MakeObjectiveCardSettings();
@@ -57,8 +57,8 @@ void StageIntro::Initialize(SpriteRenderer *spriteRenderer,
 }
 
 void StageIntro::Start(const RailCamera &railCamera,
-                       const Vector3 &dragonEndPos,
-                       const Vector3 &dragonEndRot, float seaHeight) {
+                       const Engine::Vector3 &dragonEndPos,
+                       const Engine::Vector3 &dragonEndRot, float seaHeight) {
   timer_ = 0.0f;
   isFinished_ = false;
   hasBurst_ = false;
@@ -71,9 +71,9 @@ void StageIntro::Start(const RailCamera &railCamera,
   dragonEndRot_ = dragonEndRot;
 
   // レールの右・前を水平にする（雲海の面に対して上下がずれないようにする）
-  Vector3 forward = railCamera.GetRailForward();
-  railForward_ = Normalize(Vector3{forward.x, 0.0f, forward.z});
-  railRight_ = Normalize(Cross(kWorldUp, railForward_));
+  Engine::Vector3 forward = railCamera.GetRailForward();
+  railForward_ = Engine::Normalize(Engine::Vector3{forward.x, 0.0f, forward.z});
+  railRight_ = Engine::Normalize(Engine::Cross(kWorldUp, railForward_));
   liveRailForward_ = railForward_;
   liveRailRight_ = railRight_;
 
@@ -95,8 +95,8 @@ void StageIntro::Start(const RailCamera &railCamera,
   revealLookPos_ = ToWorld(hoverPos_, config_.revealLookOffset);
 
   // 雲の粒を飛ばす向き：S4・S5 のカメラから突き破る点へ向かう水平の向き
-  Vector3 away = burstPos_ - lowCameraPos_;
-  awayFromCamera_ = Normalize(Vector3{away.x, 0.0f, away.z});
+  Engine::Vector3 away = burstPos_ - lowCameraPos_;
+  awayFromCamera_ = Engine::Normalize(Engine::Vector3{away.x, 0.0f, away.z});
 
   // 上昇を始める時刻：雲海の面を通る時刻が config_.burstTime になるよう逆算する
   // 上昇は EaseOutQuad（進んだ割合 = 1 - (1 - s)^2）なので、
@@ -149,9 +149,9 @@ void StageIntro::Update(const RailCamera &railCamera) {
 
   // 今のレールの位置・向き（右・前は水平にする）と、今のレールカメラ
   liveRailOrigin_ = railCamera.GetRailPosition();
-  Vector3 forward = railCamera.GetRailForward();
-  liveRailForward_ = Normalize(Vector3{forward.x, 0.0f, forward.z});
-  liveRailRight_ = Normalize(Cross(kWorldUp, liveRailForward_));
+  Engine::Vector3 forward = railCamera.GetRailForward();
+  liveRailForward_ = Engine::Normalize(Engine::Vector3{forward.x, 0.0f, forward.z});
+  liveRailRight_ = Engine::Normalize(Engine::Cross(kWorldUp, liveRailForward_));
   // 曲がった角度は -π 〜 π に収める
   railYawDelta_ = std::remainder(
       std::atan2(liveRailForward_.x, liveRailForward_.z) -
@@ -190,10 +190,10 @@ void StageIntro::UpdateDragon() {
     // 機首は上昇の終わりの方で水平に戻す
     //===========================
     float progress = (timer_ - riseStartTime_) / config_.riseSec;
-    dragonPos_ = Lerp(riseStartPos_, hoverPos_, EaseOutQuad(progress));
-    float levelOff = EaseInOutCubic(std::clamp(
+    dragonPos_ = Engine::Lerp(riseStartPos_, hoverPos_, Engine::EaseOutQuad(progress));
+    float levelOff = Engine::EaseInOutCubic(std::clamp(
         (progress - config_.levelOffStart) / (1.0f - config_.levelOffStart), 0.0f, 1.0f));
-    dragonRot_ = {Lerp(config_.risePitch, config_.hoverPitch, levelOff), dragonEndRot_.y,
+    dragonRot_ = {Engine::Lerp(config_.risePitch, config_.hoverPitch, levelOff), dragonEndRot_.y,
                   0.0f};
   } else if (timer_ < config_.turnStartTime) {
     //===========================
@@ -210,36 +210,36 @@ void StageIntro::UpdateDragon() {
     // B(e) = (1-e)^2 * 始点 + 2(1-e)e * 中間 + e^2 * 終点
     //===========================
     float progress = (std::min)((timer_ - config_.turnStartTime) / config_.turnSec, 1.0f);
-    float ease = EaseInOutCubic(progress);
+    float ease = Engine::EaseInOutCubic(progress);
 
     float bobY = 0.0f;
     float roll = 0.0f;
     CalcHover(config_.turnStartTime - riseEndTime, bobY, roll);
-    Vector3 from = hoverPos_ + kWorldUp * bobY;
-    Vector3 mid = (from + dragonEndPos_) * 0.5f - kWorldUp * config_.diveDepth;
+    Engine::Vector3 from = hoverPos_ + kWorldUp * bobY;
+    Engine::Vector3 mid = (from + dragonEndPos_) * 0.5f - kWorldUp * config_.diveDepth;
 
     float inv = 1.0f - ease;
     dragonPos_ = from * (inv * inv) + mid * (2.0f * inv * ease) +
                  dragonEndPos_ * (ease * ease);
 
     // 進む向き：ベジェ曲線の接線 B'(e) = 2(1-e)(中間 - 始点) + 2e(終点 - 中間)
-    Vector3 tangent =
+    Engine::Vector3 tangent =
         (mid - from) * (2.0f * inv) + (dragonEndPos_ - mid) * (2.0f * ease);
     float horizontal = std::sqrt(tangent.x * tangent.x + tangent.z * tangent.z);
     float pathPitch = std::clamp(std::atan2(-tangent.y, horizontal),
                                  -config_.maxTurnPitch, config_.maxTurnPitch);
     // 体の傾き：横（レールの右）へ進む割合に合わせて、進む側の翼を下げる（右へ進むと負）
-    float sideRatio = horizontal > 0.0f ? Dot(tangent, railRight_) / horizontal
+    float sideRatio = horizontal > 0.0f ? Engine::Dot(tangent, railRight_) / horizontal
                                         : 0.0f;
     float bankRoll = -config_.turnBank * sideRatio;
 
     // 機首：止まっていたときの角度 → 進む向き → 終了時の角度
-    float enter = EaseInOutCubic((std::min)(progress / config_.enterRatio, 1.0f));
-    float settle = EaseInOutCubic(std::clamp(
+    float enter = Engine::EaseInOutCubic((std::min)(progress / config_.enterRatio, 1.0f));
+    float settle = Engine::EaseInOutCubic(std::clamp(
         (progress - config_.settleStart) / (1.0f - config_.settleStart), 0.0f, 1.0f));
-    float pitch = Lerp(Lerp(config_.hoverPitch, pathPitch, enter), dragonEndRot_.x,
+    float pitch = Engine::Lerp(Engine::Lerp(config_.hoverPitch, pathPitch, enter), dragonEndRot_.x,
                        settle);
-    float bank = Lerp(Lerp(roll, bankRoll, enter), dragonEndRot_.z, settle);
+    float bank = Engine::Lerp(Engine::Lerp(roll, bankRoll, enter), dragonEndRot_.z, settle);
     dragonRot_ = {pitch, dragonEndRot_.y, bank};
 
     if (progress >= 1.0f) {
@@ -269,16 +269,16 @@ void StageIntro::UpdateDragon() {
   dragonRot_.y += railYawDelta_;
 }
 
-Vector3 StageIntro::FollowRail(const Vector3 &startPosition) const {
+Engine::Vector3 StageIntro::FollowRail(const Engine::Vector3 &startPosition) const {
   // Start の時点のレールから見た右・上・前の量を求め、今のレールの右・上・前で組み立て直す
-  Vector3 offset = startPosition - railOrigin_;
-  float right = Dot(offset, railRight_);
-  float forward = Dot(offset, railForward_);
+  Engine::Vector3 offset = startPosition - railOrigin_;
+  float right = Engine::Dot(offset, railRight_);
+  float forward = Engine::Dot(offset, railForward_);
   return liveRailOrigin_ + liveRailRight_ * right + kWorldUp * offset.y +
          liveRailForward_ * forward;
 }
 
-Vector3 StageIntro::GetDragonEndPosition() const {
+Engine::Vector3 StageIntro::GetDragonEndPosition() const {
   return FollowRail(dragonEndPos_);
 }
 
@@ -286,7 +286,7 @@ float StageIntro::GetHudAlpha() const {
   if (isFinished_) {
     return 1.0f;
   }
-  return EaseInOutCubic(
+  return Engine::EaseInOutCubic(
       std::clamp((timer_ - config_.hudStartTime) / config_.hudSec, 0.0f, 1.0f));
 }
 
@@ -320,23 +320,23 @@ DragonWingAnimator::Gesture StageIntro::GetGesture() const {
   if (timer_ < config_.crouchPeakTime) {
     // 通常 → 溜め
     gesture.crouch =
-        EaseInOutCubic(progress(config_.crouchStartTime, config_.crouchPeakTime));
+        Engine::EaseInOutCubic(progress(config_.crouchStartTime, config_.crouchPeakTime));
   } else if (timer_ < config_.roarPeakTime) {
     // 溜め → 吠える（声が大きくなるまでに一気に起こす）
-    float rise = EaseOutCubic(progress(config_.crouchPeakTime, config_.roarPeakTime));
+    float rise = Engine::EaseOutCubic(progress(config_.crouchPeakTime, config_.roarPeakTime));
     gesture.crouch = 1.0f - rise;
     gesture.roar = rise;
   } else if (timer_ < config_.roarEndTime) {
     gesture.roar = 1.0f;
   } else if (timer_ < config_.launchPeakTime) {
     // 吠える → 飛び出しの一打ち（翼を打ち下ろす）
-    float beat = EaseInOutCubic(progress(config_.roarEndTime, config_.launchPeakTime));
+    float beat = Engine::EaseInOutCubic(progress(config_.roarEndTime, config_.launchPeakTime));
     gesture.roar = 1.0f - beat;
     gesture.launch = beat;
   } else {
     // 一打ち → 通常の飛行（羽ばたきが戻ってくる）
     gesture.launch =
-        1.0f - EaseInOutCubic(progress(config_.launchPeakTime, config_.gestureEndTime));
+        1.0f - Engine::EaseInOutCubic(progress(config_.launchPeakTime, config_.gestureEndTime));
   }
   gesture.tremble = CalcTremble();
   return gesture;
@@ -367,7 +367,7 @@ float StageIntro::GetRailSpeedRatio() const {
   if (isFinished_) {
     return 1.0f;
   }
-  return EaseInOutCubic(
+  return Engine::EaseInOutCubic(
       std::clamp((timer_ - config_.railStartTime) / config_.railRampSec, 0.0f, 1.0f));
 }
 
@@ -375,7 +375,7 @@ float StageIntro::GetControlRatio() const {
   if (isFinished_) {
     return 1.0f;
   }
-  return EaseInOutCubic(
+  return Engine::EaseInOutCubic(
       std::clamp((timer_ - config_.controlStartTime) / config_.controlSec, 0.0f, 1.0f));
 }
 
@@ -388,8 +388,8 @@ bool StageIntro::ConsumeRoarCue() {
 }
 
 void StageIntro::UpdateCamera() {
-  Vector3 cameraPos = lowCameraPos_;
-  Vector3 lookPos = lowLookPos_;
+  Engine::Vector3 cameraPos = lowCameraPos_;
+  Engine::Vector3 lookPos = lowLookPos_;
   float fov = config_.lowCameraFov;
 
   if (timer_ >= config_.burstTime) {
@@ -398,7 +398,7 @@ void StageIntro::UpdateCamera() {
     // 毎フレーム、差の (1 - e^(-1フレーム/時定数)) だけ近づける
     //===========================
     float follow = 1.0f - std::exp(-kFrameSec / config_.followLagSec);
-    followLookPos_ = Lerp(followLookPos_, dragonPos_, follow);
+    followLookPos_ = Engine::Lerp(followLookPos_, dragonPos_, follow);
     lookPos = followLookPos_;
   }
 
@@ -408,10 +408,10 @@ void StageIntro::UpdateCamera() {
     // 見る点は、カメラが移動の途中まで上がってからドラゴンから前方の空へ移す
     //===========================
     float progress = (std::min)((timer_ - config_.craneStartTime) / config_.craneSec, 1.0f);
-    cameraPos = Lerp(lowCameraPos_, revealCameraPos_, EaseInOutCubic(progress));
-    float lookEase = EaseInOutCubic(std::clamp(
+    cameraPos = Engine::Lerp(lowCameraPos_, revealCameraPos_, Engine::EaseInOutCubic(progress));
+    float lookEase = Engine::EaseInOutCubic(std::clamp(
         (progress - config_.craneLookDelay) / (1.0f - config_.craneLookDelay), 0.0f, 1.0f));
-    lookPos = Lerp(followLookPos_, revealLookPos_, lookEase);
+    lookPos = Engine::Lerp(followLookPos_, revealLookPos_, lookEase);
   }
 
   if (timer_ >= config_.turnStartTime) {
@@ -419,17 +419,17 @@ void StageIntro::UpdateCamera() {
     // S7 位置・見る点・画角を、吠える間のカメラ（レールカメラか、右後ろの低い位置）へ移す
     // 見る点を補間するので、途中もドラゴンが画面に残る
     //===========================
-    Vector3 roarCameraPos = railCameraPos_;
-    Vector3 roarLookPos = railLookPos_;
+    Engine::Vector3 roarCameraPos = railCameraPos_;
+    Engine::Vector3 roarLookPos = railLookPos_;
     if (static_cast<RoarCamera>(config_.roarCamera) == RoarCamera::Showcase) {
       roarCameraPos = ToWorld(dragonEndPos_, config_.roarCameraOffset);
       roarLookPos = ToWorld(dragonEndPos_, config_.roarLookOffset);
     }
-    float ease = EaseInOutCubic(
+    float ease = Engine::EaseInOutCubic(
         (std::min)((timer_ - config_.turnStartTime) / config_.turnSec, 1.0f));
-    cameraPos = Lerp(revealCameraPos_, roarCameraPos, ease);
-    lookPos = Lerp(revealLookPos_, roarLookPos, ease);
-    fov = Lerp(config_.lowCameraFov, railCameraFov_, ease);
+    cameraPos = Engine::Lerp(revealCameraPos_, roarCameraPos, ease);
+    lookPos = Engine::Lerp(revealLookPos_, roarLookPos, ease);
+    fov = Engine::Lerp(config_.lowCameraFov, railCameraFov_, ease);
   }
 
   // ここまでは Start の時点のレールを基準に求めたので、今のレールの位置と向きへ移す
@@ -440,20 +440,20 @@ void StageIntro::UpdateCamera() {
   // S8 飛び出しに合わせて、今のレールカメラへ移る（移りきると操作中のカメラと同じになる）
   //===========================
   if (timer_ >= config_.cameraReturnTime) {
-    float ease = EaseInOutCubic(
+    float ease = Engine::EaseInOutCubic(
         (std::min)((timer_ - config_.cameraReturnTime) / config_.cameraReturnSec, 1.0f));
-    cameraPos = Lerp(cameraPos, liveRailCameraPos_, ease);
-    lookPos = Lerp(lookPos, liveRailLookPos_, ease);
-    fov = Lerp(fov, liveRailCameraFov_, ease);
+    cameraPos = Engine::Lerp(cameraPos, liveRailCameraPos_, ease);
+    lookPos = Engine::Lerp(lookPos, liveRailLookPos_, ease);
+    fov = Engine::Lerp(fov, liveRailCameraFov_, ease);
   }
 
-  Vector3 cameraRot = LookRotation(cameraPos, lookPos);
+  Engine::Vector3 cameraRot = Engine::LookRotation(cameraPos, lookPos);
 
   // 吠える間の揺れ：震えと同じ強さで、突き破った瞬間の揺れと同じ形に揺らす
   float roarPower = config_.roarShake * CalcTremble();
   if (roarPower > 0.0f) {
     float elapsed = timer_ - config_.roarSoundTime;
-    cameraPos += IrregularShake3D(elapsed) * roarPower;
+    cameraPos += Engine::IrregularShake3D(elapsed) * roarPower;
   }
 
   // 突き破った瞬間の揺れ：3つの周波数のsinでずらし、残り時間の2乗で弱める
@@ -461,7 +461,7 @@ void StageIntro::UpdateCamera() {
     float elapsed = timer_ - config_.burstTime;
     float remain = 1.0f - (std::min)(elapsed / config_.burstShakeSec, 1.0f);
     float power = config_.burstShake * remain * remain;
-    cameraPos += IrregularShake3D(elapsed) * power;
+    cameraPos += Engine::IrregularShake3D(elapsed) * power;
   }
 
   camera_->SetTranslate(cameraPos);
@@ -478,9 +478,9 @@ void StageIntro::EmitCloudParticles() {
   // 粒は小さく生んで広げる（不透明度は生まれたときが最大で、寿命に合わせて下がる）
   // 速さには、カメラから遠ざかる向き（awayFromCamera_）を乱れの幅より大きく入れる
   // spec の値に、場面ごとに計算した位置・出る範囲・初速を足して粒を出す
-  const auto emitPuff = [&](const CloudPuffSpec &spec, const Vector3 &position,
-                            const Vector3 &spawnRandom, const Vector3 &baseVelocity) {
-    ParticleEmitDesc desc{};
+  const auto emitPuff = [&](const CloudPuffSpec &spec, const Engine::Vector3 &position,
+                            const Engine::Vector3 &spawnRandom, const Engine::Vector3 &baseVelocity) {
+    Engine::ParticleEmitDesc desc{};
     desc.color = {config_.puffColor.x, config_.puffColor.y, config_.puffColor.z, 1.0f};
     desc.rotateRandom = {0.0f, 0.0f, kFullTurn};
     desc.position = position;
@@ -510,7 +510,7 @@ void StageIntro::EmitCloudParticles() {
     //===========================
     const CloudPuffSpec &puff = config_.swellPuff;
     float swell = (timer_ - swellStartTime) / config_.swellLeadSec;
-    Vector3 spread = puff.spawnRandom + Vector3{config_.swellSpreadGrow, 0.0f, config_.swellSpreadGrow} * swell;
+    Engine::Vector3 spread = puff.spawnRandom + Engine::Vector3{config_.swellSpreadGrow, 0.0f, config_.swellSpreadGrow} * swell;
     emitPuff(puff, burstPos_, spread,
              awayFromCamera_ * puff.awaySpeed + kWorldUp * (puff.upSpeed + config_.swellUpGrow * swell));
   } else if (hasBurst_ && timer_ < config_.burstTime + config_.trailSec) {
@@ -523,8 +523,8 @@ void StageIntro::EmitCloudParticles() {
   }
 }
 
-void StageIntro::UpdateParticles(const Matrix4x4 &viewMatrix,
-                                 const Matrix4x4 &projectionMatrix) {
+void StageIntro::UpdateParticles(const Engine::Matrix4x4 &viewMatrix,
+                                 const Engine::Matrix4x4 &projectionMatrix) {
   if (cloudParticles_) {
     cloudParticles_->Update(viewMatrix, projectionMatrix);
   }
@@ -548,7 +548,7 @@ void StageIntro::DrawCaption() {
   }
 }
 
-const ICamera *StageIntro::GetCamera() const { return camera_.get(); }
+const Engine::ICamera *StageIntro::GetCamera() const { return camera_.get(); }
 
 DragonWingAnimator::State StageIntro::GetWingState() const {
   if (timer_ < riseStartTime_ + config_.riseSec) {
@@ -564,7 +564,7 @@ DragonWingAnimator::State StageIntro::GetWingState() const {
 }
 
 CloudSeaEvents::Event StageIntro::MakeSwellEvent(float startTime,
-                                                 const Vector3 &center) const {
+                                                 const Engine::Vector3 &center) const {
   CloudSeaEvents::Event e;
   e.kind = CloudSeaEvents::Kind::Swell;
   e.startTime = startTime;
@@ -580,7 +580,7 @@ CloudSeaEvents::Event StageIntro::MakeSwellEvent(float startTime,
 }
 
 CloudSeaEvents::Event StageIntro::MakeTearEvent(float startTime,
-                                                const Vector3 &center) const {
+                                                const Engine::Vector3 &center) const {
   CloudSeaEvents::Event e;
   e.kind = CloudSeaEvents::Kind::Tear;
   e.startTime = startTime;
@@ -595,7 +595,7 @@ CloudSeaEvents::Event StageIntro::MakeTearEvent(float startTime,
   return e;
 }
 
-Vector3 StageIntro::ToWorld(const Vector3 &origin, const Vector3 &local) const {
+Engine::Vector3 StageIntro::ToWorld(const Engine::Vector3 &origin, const Engine::Vector3 &local) const {
   return origin + railRight_ * local.x + kWorldUp * local.y +
          railForward_ * local.z;
 }
@@ -691,8 +691,8 @@ void StageIntro::DrawImGui() {
 #endif
 }
 
-void StageIntro::DrawCloudSeaImGui(const Vector3 &focus,
-                                   const Vector3 &forward) {
+void StageIntro::DrawCloudSeaImGui(const Engine::Vector3 &focus,
+                                   const Engine::Vector3 &forward) {
 #ifdef USE_IMGUI
   ImGui::SeparatorText("Cloud Sea Events");
   if (ImGui::TreeNode("Swell / Tear")) {
@@ -714,8 +714,8 @@ void StageIntro::DrawCloudSeaImGui(const Vector3 &focus,
   // その場で起こす：盛り上がり・裂け目はドラゴンの前方に置く
   ImGui::DragFloat("Trigger Ahead Distance", &config_.triggerAheadDistance, 0.5f,
                    0.0f, 200.0f);
-  const Vector3 flatForward = Normalize(Vector3{forward.x, 0.0f, forward.z});
-  const Vector3 ahead = focus + flatForward * config_.triggerAheadDistance;
+  const Engine::Vector3 flatForward = Engine::Normalize(Engine::Vector3{forward.x, 0.0f, forward.z});
+  const Engine::Vector3 ahead = focus + flatForward * config_.triggerAheadDistance;
   const float now = cloudSeaEvents_->GetTime();
   if (ImGui::Button("Swell")) {
     cloudSeaEvents_->Add(MakeSwellEvent(now, ahead));

@@ -1,4 +1,7 @@
 #pragma once
+
+namespace Engine {
+
 class D3DResourceLeakChecker {
 
 public:
@@ -7,3 +10,5 @@ public:
   /// </summary>
   ~D3DResourceLeakChecker();
 };
+
+} // namespace Engine

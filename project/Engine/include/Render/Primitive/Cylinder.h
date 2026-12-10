@@ -5,10 +5,12 @@
 #include <cstdint>
 #include <vector>
 
+namespace Engine {
+
 class Cylinder {
 
 public:
-	const std::vector<VertexData>& GetVertices() const { return vertices_; }
+	const std::vector<Engine::VertexData>& GetVertices() const { return vertices_; }
 	uint32_t GetVertexCount() const {
 		return static_cast<uint32_t>(vertices_.size());
 	}
@@ -26,5 +28,7 @@ private:
 	float bottomRadius_ = 1.0f;
 	float height_ = 1.0f;
 
-	std::vector<VertexData> vertices_;
+	std::vector<Engine::VertexData> vertices_;
 };
+
+} // namespace Engine

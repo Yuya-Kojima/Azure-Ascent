@@ -23,14 +23,14 @@ void ReadFloat(const nlohmann::json &root, const char *key, float &value) {
   }
 }
 
-void ReadVector2(const nlohmann::json &root, const char *key, Vector2 &value) {
+void ReadVector2(const nlohmann::json &root, const char *key, Engine::Vector2 &value) {
   const auto it = root.find(key);
   if (it != root.end() && it->is_array() && it->size() == 2) {
     value = {(*it)[0].get<float>(), (*it)[1].get<float>()};
   }
 }
 
-void ReadVector3(const nlohmann::json &root, const char *key, Vector3 &value) {
+void ReadVector3(const nlohmann::json &root, const char *key, Engine::Vector3 &value) {
   const auto it = root.find(key);
   if (it != root.end() && it->is_array() && it->size() == 3) {
     value = {(*it)[0].get<float>(), (*it)[1].get<float>(),
@@ -43,10 +43,10 @@ float EaseLinear(float t) { return t; }
 
 // 緩急の種類ごとの関数の表。CloudSeaEvents::Ease の並びと同じ
 constexpr std::array<float (*)(float), 4> kEaseFunctions = {
-    EaseLinear,    // Linear
-    EaseInQuad,    // In
-    EaseOutQuad,   // Out
-    EaseInOutQuad, // InOut
+    EaseLinear,            // Linear
+    Engine::EaseInQuad,    // In
+    Engine::EaseOutQuad,   // Out
+    Engine::EaseInOutQuad, // InOut
 };
 } // namespace
 
@@ -91,8 +91,8 @@ float CloudSeaEvents::CalcStrength(const Event &event, float time) {
   return strength;
 }
 
-void CloudSeaEvents::Apply(CloudSea *cloudSea,
-                           const CloudSeaClearing &clearing) const {
+void CloudSeaEvents::Apply(Engine::CloudSea *cloudSea,
+                           const Engine::CloudSeaClearing &clearing) const {
   if (!cloudSea) {
     return;
   }
@@ -100,15 +100,15 @@ void CloudSeaEvents::Apply(CloudSea *cloudSea,
   cloudSea->SetHeight(c.height);
   cloudSea->SetRelief(c.amplitude, c.blobSize);
   cloudSea->SetWind(c.wind);
-  CloudSeaLook look;
+  Engine::CloudSeaLook look;
   look.thickness = c.thickness;
   look.edgeSoftness = c.edgeSoftness;
   look.density = c.density;
-  look.color = Lerp(c.color, c.clearColor, clearAmount_);
-  look.brightness = Lerp(c.brightness, c.clearBrightness, clearAmount_);
+  look.color = Engine::Lerp(c.color, c.clearColor, clearAmount_);
+  look.brightness = Engine::Lerp(c.brightness, c.clearBrightness, clearAmount_);
   look.powder = c.powder;
   look.valleyDarkness =
-      Lerp(c.valleyDarkness, c.clearValleyDarkness, clearAmount_);
+      Engine::Lerp(c.valleyDarkness, c.clearValleyDarkness, clearAmount_);
   look.forwardScatter = c.forwardScatter;
   look.rimStrength = c.rimStrength;
   look.rimPower = c.rimPower;
@@ -118,12 +118,12 @@ void CloudSeaEvents::Apply(CloudSea *cloudSea,
   look.jitter = c.jitter;
   cloudSea->SetLook(look);
   // 晴れの円の内側の雲の色・明るさ
-  CloudSeaClearing withClearLook = clearing;
+  Engine::CloudSeaClearing withClearLook = clearing;
   withClearLook.clearColor = c.clearColor;
   withClearLook.clearBrightness = c.clearBrightness;
   withClearLook.clearValleyDarkness = c.clearValleyDarkness;
   cloudSea->SetClearing(withClearLook);
-  cloudSea->SetDebugView(CloudSea::DebugView(debugView_));
+  cloudSea->SetDebugView(Engine::CloudSea::DebugView(debugView_));
   cloudSea->ClearShapes();
 
   int shapeIndex = 0;
@@ -133,19 +133,19 @@ void CloudSeaEvents::Apply(CloudSea *cloudSea,
     if (strength < 0.0f) {
       continue;
     }
-    if (shapeIndex >= CloudSea::kMaxShapes) {
+    if (shapeIndex >= Engine::CloudSea::kMaxShapes) {
       break;
     }
-    CloudSeaShape shape;
+    Engine::CloudSeaShape shape;
     shape.center = {e.position.x, e.position.z};
     shape.radius = e.size;
     if (e.kind == Kind::Swell) {
-      shape.kind = CloudSeaShape::Kind::Swell;
+      shape.kind = Engine::CloudSeaShape::Kind::Swell;
       shape.amount = e.amount * strength;
       // ひびは盛り上がりが半分を超えてから入る
       shape.crack = e.crack * std::clamp(strength * 2.0f - 1.0f, 0.0f, 1.0f);
     } else {
-      shape.kind = CloudSeaShape::Kind::Tear;
+      shape.kind = Engine::CloudSeaShape::Kind::Tear;
       shape.width = e.amount;
       shape.amount = strength;
     }

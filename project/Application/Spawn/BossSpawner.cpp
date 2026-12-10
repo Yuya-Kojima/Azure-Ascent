@@ -7,7 +7,7 @@ SpawnResult BossSpawner::Spawn(const SpawnEvent &ev,
   auto boss = std::make_unique<Boss>();
   PrefabManager::GetInstance()->InitializeEnemy(
       *boss, ev.prefabName,
-      Transform{{kBossScale_, kBossScale_, kBossScale_},
+      Engine::Transform{{kBossScale_, kBossScale_, kBossScale_},
                 {0.0f, 0.0f, 0.0f},
                 CalcSpawnPosition(ev, *context.camera)});
   boss->GetTransform().scale = {kBossScale_, kBossScale_, kBossScale_};

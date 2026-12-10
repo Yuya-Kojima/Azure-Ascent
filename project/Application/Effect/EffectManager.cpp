@@ -19,17 +19,17 @@ namespace {
 struct DeathGroupSpec {
   const char *texture;
   uint32_t maxParticles;
-  IParticleEmitter::BlendMode blendMode;
-  IParticleEmitter::FireMode fireMode; // 炎の描き方（Off でなければ板の中で回さない）
+  Engine::IParticleEmitter::BlendMode blendMode;
+  Engine::IParticleEmitter::FireMode fireMode; // 炎の描き方（Off でなければ板の中で回さない）
 };
 constexpr DeathGroupSpec kDeathGroupSpecs[BigEnemyDeath::kLayerCount] = {
-    {"resources/death_glow.png", 2000, IParticleEmitter::BlendMode::Add, IParticleEmitter::FireMode::Off},              // 閃光
-    {"resources/death_fire.png", 30000, IParticleEmitter::BlendMode::Premultiplied, IParticleEmitter::FireMode::Ball},  // 炎
-    {"resources/death_glow.png", 60000, IParticleEmitter::BlendMode::Add, IParticleEmitter::FireMode::Off},             // 火花
-    {"resources/death_puff.png", 30000, IParticleEmitter::BlendMode::Alpha, IParticleEmitter::FireMode::Off},           // 黒煙
-    {"resources/death_fire.png", 30000, IParticleEmitter::BlendMode::Premultiplied, IParticleEmitter::FireMode::Flame}, // 燃え続ける炎
+    {"resources/death_glow.png", 2000, Engine::IParticleEmitter::BlendMode::Add, Engine::IParticleEmitter::FireMode::Off},              // 閃光
+    {"resources/death_fire.png", 30000, Engine::IParticleEmitter::BlendMode::Premultiplied, Engine::IParticleEmitter::FireMode::Ball},  // 炎
+    {"resources/death_glow.png", 60000, Engine::IParticleEmitter::BlendMode::Add, Engine::IParticleEmitter::FireMode::Off},             // 火花
+    {"resources/death_puff.png", 30000, Engine::IParticleEmitter::BlendMode::Alpha, Engine::IParticleEmitter::FireMode::Off},           // 黒煙
+    {"resources/death_fire.png", 30000, Engine::IParticleEmitter::BlendMode::Premultiplied, Engine::IParticleEmitter::FireMode::Flame}, // 燃え続ける炎
 };
-constexpr float kDeathFrameTime = kFixedDeltaTime; // 1 フレームの秒数
+constexpr float kDeathFrameTime = Engine::kFixedDeltaTime; // 1 フレームの秒数
 constexpr float kFallbackClipW = 0.0001f; // カメラの後ろのときに w の代わりに使う値
 #ifdef USE_IMGUI
 constexpr float kTestPlayDistance = 25.0f; // テスト再生でエフェクトを出す、カメラの前の距離
@@ -52,7 +52,7 @@ struct EmitterSpec {
   float baseScale;      // 出たときの大きさ
   float scaleRandom;    // 大きさのばらつき
   float scaleVelocity;  // 1 秒あたりの大きさの変化
-  Vector4 color;        // 色
+  Engine::Vector4 color;        // 色
   bool isConverge;      // 発生位置から中心へ向かって飛ぶか
 
   template <class Visitor> void Visit(Visitor &&visit) {
@@ -123,10 +123,10 @@ ParticleConfig particleConfig;
 /// <summary>
 /// spec の初期値で、group へ粒を出すエミッターを作る（中心は原点、出すのは手動）
 /// </summary>
-std::unique_ptr<ParticleEmitter> CreateEmitter(IParticleEmitter *group, const EmitterSpec &spec) {
-  const auto uniform = [](float v) { return Vector3{v, v, v}; };
-  auto emitter = std::make_unique<ParticleEmitter>(
-      group, Vector3{0.0f, 0.0f, 0.0f}, uniform(spec.halfSize), spec.count, 0.0f,
+std::unique_ptr<Engine::ParticleEmitter> CreateEmitter(Engine::IParticleEmitter *group, const EmitterSpec &spec) {
+  const auto uniform = [](float v) { return Engine::Vector3{v, v, v}; };
+  auto emitter = std::make_unique<Engine::ParticleEmitter>(
+      group, Engine::Vector3{0.0f, 0.0f, 0.0f}, uniform(spec.halfSize), spec.count, 0.0f,
       uniform(spec.baseVelocity), uniform(spec.velocityRandom), spec.lifeMin, spec.lifeMax);
   emitter->SetBaseScale(uniform(spec.baseScale));
   emitter->SetScaleRandom(uniform(spec.scaleRandom));
@@ -140,7 +140,7 @@ std::unique_ptr<ParticleEmitter> CreateEmitter(IParticleEmitter *group, const Em
 struct EffectTypeInfo {
   const char *key;   // EffectsConfig.json のキー
   const char *label; // ImGui の選択肢の名前
-  Vector4 testColor; // ImGui のテスト再生で使う色
+  Engine::Vector4 testColor; // ImGui のテスト再生で使う色
 };
 // 着弾・撃破の演出の名前の表。EffectType の並びと同じ
 const std::array<EffectTypeInfo, static_cast<size_t>(EffectType::Count)> kEffectTypeInfos = {{
@@ -211,35 +211,35 @@ void EffectManager::CreateEmitters() {
 void EffectManager::CreateParticleGroups() {
   // ボス：通常弾の予兆・攻撃時
   bossTelegraphNormalParticleGroup_ =
-      std::make_unique<BillboardParticleEmitter>();
+      std::make_unique<Engine::BillboardParticleEmitter>();
   bossTelegraphNormalParticleGroup_->Initialize("resources/circle.png");
   bossTelegraphNormalParticleGroup_->SetIsRingMode(false);
 
-  bossBurstParticleGroup_ = std::make_unique<BillboardParticleEmitter>();
+  bossBurstParticleGroup_ = std::make_unique<Engine::BillboardParticleEmitter>();
   bossBurstParticleGroup_->Initialize("resources/circle.png");
   bossBurstParticleGroup_->SetIsRingMode(false);
 
   // 雑魚敵：撃破時のコア・フレア・リング、ホーミング命中時のグリント
   for (int i = 0; i < kMaxHitEffects; ++i) {
-    hitCoreParticleGroups_[i] = std::make_unique<BillboardParticleEmitter>();
+    hitCoreParticleGroups_[i] = std::make_unique<Engine::BillboardParticleEmitter>();
     hitCoreParticleGroups_[i]->Initialize("resources/circle.png");
-    hitFlareParticleGroups_[i] = std::make_unique<BillboardParticleEmitter>();
+    hitFlareParticleGroups_[i] = std::make_unique<Engine::BillboardParticleEmitter>();
     hitFlareParticleGroups_[i]->Initialize("resources/circle.png");
-    hitRingParticleGroups_[i] = std::make_unique<BillboardParticleEmitter>();
+    hitRingParticleGroups_[i] = std::make_unique<Engine::BillboardParticleEmitter>();
     hitRingParticleGroups_[i]->Initialize("resources/circle.png");
     hitRingParticleGroups_[i]->SetIsRingMode(true);
-    hitGlintParticleGroups_[i] = std::make_unique<BillboardParticleEmitter>();
+    hitGlintParticleGroups_[i] = std::make_unique<Engine::BillboardParticleEmitter>();
     hitGlintParticleGroups_[i]->Initialize("resources/laser_hit_glint.png");
   }
 
   // 大物の死亡演出：層ごとに絵と混ぜ方を変える。炎の層は炎の描き方でまっすぐ立て、ほかは板の中で回す
   for (size_t i = 0; i < deathParticleGroups_.size(); ++i) {
     const DeathGroupSpec &spec = kDeathGroupSpecs[i];
-    deathParticleGroups_[i] = std::make_unique<BillboardParticleEmitter>();
+    deathParticleGroups_[i] = std::make_unique<Engine::BillboardParticleEmitter>();
     deathParticleGroups_[i]->Initialize(spec.texture, spec.maxParticles);
     deathParticleGroups_[i]->SetBlendMode(spec.blendMode);
     deathParticleGroups_[i]->SetFireMode(spec.fireMode);
-    deathParticleGroups_[i]->SetBillboardSpin(spec.fireMode == IParticleEmitter::FireMode::Off);
+    deathParticleGroups_[i]->SetBillboardSpin(spec.fireMode == Engine::IParticleEmitter::FireMode::Off);
   }
 }
 
@@ -278,15 +278,15 @@ void EffectManager::Finalize() {
   hasCreatedParticleGroups_ = false;
 }
 
-void EffectManager::Update(const ICamera *camera) {
+void EffectManager::Update(const Engine::ICamera *camera) {
   if (!camera) {
     submittedShockwaves_.clear();
     return;
   }
-  Matrix4x4 viewProj =
+  Engine::Matrix4x4 viewProj =
       Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
 
-  auto postProcess = SceneManager::GetInstance()->GetCurrentScenePostProcess();
+  auto postProcess = Engine::SceneManager::GetInstance()->GetCurrentScenePostProcess();
   if (!postProcess) {
     submittedShockwaves_.clear();
     return;
@@ -295,7 +295,7 @@ void EffectManager::Update(const ICamera *camera) {
   if (!activeShockwaves_.empty()) {
     // タイマー更新
     for (auto it = activeShockwaves_.begin(); it != activeShockwaves_.end();) {
-      it->timer -= kFixedDeltaTime;
+      it->timer -= Engine::kFixedDeltaTime;
       if (it->timer <= 0.0f) {
         it = activeShockwaves_.erase(it);
       } else {
@@ -305,15 +305,15 @@ void EffectManager::Update(const ICamera *camera) {
   }
 
   // 自分の輪（敵の撃破など）とこのフレームに渡された輪を合わせ、上限まで PostProcess に渡す
-  std::vector<PostProcess::ShockwaveParams> shockwaveParams;
+  std::vector<Engine::PostProcess::ShockwaveParams> shockwaveParams;
   for (const auto &sw : activeShockwaves_) {
     if (shockwaveParams.size() >= kMaxShockwaves_) {
       break;
     }
-    const Vector2 center = WorldToScreenUV(sw.worldPos, viewProj);
+    const Engine::Vector2 center = WorldToScreenUV(sw.worldPos, viewProj);
     float t = sw.timer / shockwaveConfig_.duration;
 
-    PostProcess::ShockwaveParams param;
+    Engine::PostProcess::ShockwaveParams param;
     param.center[0] = center.x;
     param.center[1] = center.y;
     param.radius = (1.0f - t) * shockwaveConfig_.maxRadius;
@@ -327,9 +327,9 @@ void EffectManager::Update(const ICamera *camera) {
     if (shockwaveParams.size() >= kMaxShockwaves_) {
       break;
     }
-    const Vector2 center = WorldToScreenUV(sw.worldPos, viewProj);
+    const Engine::Vector2 center = WorldToScreenUV(sw.worldPos, viewProj);
 
-    PostProcess::ShockwaveParams param;
+    Engine::PostProcess::ShockwaveParams param;
     param.center[0] = center.x;
     param.center[1] = center.y;
     param.radius = sw.radius;
@@ -377,7 +377,7 @@ void EffectManager::Update(const ICamera *camera) {
   }
   for (size_t i = 0; i < deathParticleGroups_.size(); ++i) {
     const BigEnemyDeath::LayerConfig &layer = deathConfig_.layers[i];
-    if (kDeathGroupSpecs[i].fireMode != IParticleEmitter::FireMode::Off) {
+    if (kDeathGroupSpecs[i].fireMode != Engine::IParticleEmitter::FireMode::Off) {
       deathParticleGroups_[i]->SetFireNoise(deathFireOrigin_, deathFireTime_);
     }
     deathParticleGroups_[i]->SetGravity(layer.gravity);
@@ -413,11 +413,11 @@ void EffectManager::Draw() {
   }
 }
 
-void EffectManager::PlayBossTelegraphEffect(const Vector3 &center,
-                                            const Vector3 &targetPos,
+void EffectManager::PlayBossTelegraphEffect(const Engine::Vector3 &center,
+                                            const Engine::Vector3 &targetPos,
                                             float chargeRatio,
                                             BossAttackPattern attackPattern) {
-  auto postProcess = SceneManager::GetInstance()->GetCurrentScenePostProcess();
+  auto postProcess = Engine::SceneManager::GetInstance()->GetCurrentScenePostProcess();
 
   if (attackPattern == BossAttackPattern::Barrage) {
     // 通常弾予兆
@@ -437,7 +437,7 @@ void EffectManager::PlayBossTelegraphEffect(const Vector3 &center,
   }
 }
 
-void EffectManager::PlayBossBurstEffect(const Vector3 &center) {
+void EffectManager::PlayBossBurstEffect(const Engine::Vector3 &center) {
   if (bossBurstEmitter_) {
     bossBurstEmitter_->SetCenter(center);
     bossBurstEmitter_->Emit();
@@ -446,8 +446,8 @@ void EffectManager::PlayBossBurstEffect(const Vector3 &center) {
   PlayShockwave(center);
 }
 
-void EffectManager::PlayEffect(EffectType type, const Vector3 &worldPos,
-                                const Vector4 &color, float scaleMultiplier) {
+void EffectManager::PlayEffect(EffectType type, const Engine::Vector3 &worldPos,
+                                const Engine::Vector4 &color, float scaleMultiplier) {
   size_t typeIndex = static_cast<size_t>(type);
   if (typeIndex >= static_cast<size_t>(EffectType::Count)) {
     return;
@@ -464,7 +464,7 @@ void EffectManager::PlayEffect(EffectType type, const Vector3 &worldPos,
   if (preset.core.enable) {
     int i = nextHitEffectIndex_;
     float finalScale = preset.core.scale * scaleMultiplier;
-    ParticleEmitter *emitter = (type == EffectType::HomingHit)
+    Engine::ParticleEmitter *emitter = (type == EffectType::HomingHit)
                                    ? hitGlintEmitters_[i].get()
                                    : deathCoreEmitters_[i].get();
     emitter->SetBaseScale({finalScale, finalScale, finalScale});
@@ -496,7 +496,7 @@ void EffectManager::PlayEffect(EffectType type, const Vector3 &worldPos,
 
     // 火花は少し高輝度に発光
     const float flareBrightness = particleConfig.flareBrightness;
-    Vector4 flareColor = {color.x * flareBrightness, color.y * flareBrightness, color.z * flareBrightness, color.w};
+    Engine::Vector4 flareColor = {color.x * flareBrightness, color.y * flareBrightness, color.z * flareBrightness, color.w};
     deathFlareEmitters_[i]->Emit(flareColor);
 
     nextHitEffectIndex_ = (nextHitEffectIndex_ + 1) % kMaxHitEffects;
@@ -515,7 +515,7 @@ void EffectManager::PlayEffect(EffectType type, const Vector3 &worldPos,
       deathRingEmitters_[i]->SetCenter(worldPos);
 
       const float ringBrightness = particleConfig.ringBrightness;
-      Vector4 ringColor = {color.x * ringBrightness, color.y * ringBrightness, color.z * ringBrightness, color.w};
+      Engine::Vector4 ringColor = {color.x * ringBrightness, color.y * ringBrightness, color.z * ringBrightness, color.w};
       deathRingEmitters_[i]->Emit(ringColor);
 
       nextHitEffectIndex_ = (nextHitEffectIndex_ + 1) % kMaxHitEffects;
@@ -523,21 +523,21 @@ void EffectManager::PlayEffect(EffectType type, const Vector3 &worldPos,
   }
 }
 
-void EffectManager::PlayShockwave(const Vector3 &worldPos) {
+void EffectManager::PlayShockwave(const Engine::Vector3 &worldPos) {
   if (activeShockwaves_.size() < kMaxShockwaves_) {
     activeShockwaves_.push_back({shockwaveConfig_.duration, worldPos});
   }
 }
 
-void EffectManager::SubmitShockwave(const Vector3 &worldPos, float radius,
+void EffectManager::SubmitShockwave(const Engine::Vector3 &worldPos, float radius,
                                     float thickness, float distortion,
                                     float weight, float aberration) {
   submittedShockwaves_.push_back(
       {worldPos, radius, thickness, distortion, weight, aberration});
 }
 
-Vector2 EffectManager::WorldToScreenUV(const Vector3 &worldPos,
-                                       const Matrix4x4 &viewProj) {
+Engine::Vector2 EffectManager::WorldToScreenUV(const Engine::Vector3 &worldPos,
+                                       const Engine::Matrix4x4 &viewProj) {
   float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] +
             worldPos.z * viewProj.m[2][3] + viewProj.m[3][3];
   // カメラの後ろ（w が 0 以下）のときは 0 除算を避ける
@@ -557,8 +557,8 @@ Vector2 EffectManager::WorldToScreenUV(const Vector3 &worldPos,
   return {(ndcX + 1.0f) * 0.5f, (1.0f - ndcY) * 0.5f};
 }
 
-Vector2 EffectManager::WorldToScreenUV(const Vector3 &worldPos,
-                                       const ICamera *camera) {
+Engine::Vector2 EffectManager::WorldToScreenUV(const Engine::Vector3 &worldPos,
+                                       const Engine::ICamera *camera) {
   return WorldToScreenUV(
       worldPos,
       Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix()));
@@ -602,8 +602,8 @@ void EffectManager::DrawEditorUI(RailCamera *railCamera) {
   if (ImGui::Button((const char *)u8"▶ Test Play Selected Effect",
                     ImVec2(ImGui::GetContentRegionAvail().x, kWideButtonHeight))) {
     if (railCamera) {
-      const ICamera::WorldAxes cameraAxes = railCamera->GetWorldAxes();
-      Vector3 testPos = cameraAxes.position + cameraAxes.forward * kTestPlayDistance;
+      const Engine::ICamera::WorldAxes cameraAxes = railCamera->GetWorldAxes();
+      Engine::Vector3 testPos = cameraAxes.position + cameraAxes.forward * kTestPlayDistance;
 
       PlayEffect(static_cast<EffectType>(selectedEffectIndex_), testPos,
                  kEffectTypeInfos[selectedEffectIndex_].testColor);

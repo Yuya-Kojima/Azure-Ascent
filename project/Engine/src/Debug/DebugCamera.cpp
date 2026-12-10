@@ -1,5 +1,7 @@
 #include "Debug/DebugCamera.h"
 
+namespace Engine {
+
 void DebugCamera::Initialize(const Vector3& translate) {
 	matRot_ = MakeIdentity4x4();
 	translation_ = translate;
@@ -65,3 +67,5 @@ void DebugCamera::Update(const Input& input) {
 	camera_.SetRotate(rotate_);
 	camera_.Update();
 }
+
+} // namespace Engine

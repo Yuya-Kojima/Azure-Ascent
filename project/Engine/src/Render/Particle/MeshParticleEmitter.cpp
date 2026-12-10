@@ -6,6 +6,8 @@
 #include "Render/Primitive/Cylinder.h"
 #include <cstring>
 
+namespace Engine {
+
 void MeshParticleEmitter::InitializeAsPlane(const std::string& textureFilePath) {
     BaseInitialize(textureFilePath, kDefaultMaxParticles);
     materialData_->isBillboard = 0;
@@ -41,11 +43,13 @@ void MeshParticleEmitter::InitializeAsCylinder(const std::string& textureFilePat
     CreateVertexBuffer(cylinder.GetVertices());
 }
 
-void MeshParticleEmitter::Update(const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix) {
+void MeshParticleEmitter::Update(const Engine::Matrix4x4& viewMatrix, const Engine::Matrix4x4& projectionMatrix) {
     auto pm = ParticleManager::GetInstance();
     if (pm->GetPerViewData()) {
-        pm->GetPerViewData()->viewProjection = Multiply(viewMatrix, projectionMatrix);
-        Matrix4x4 cameraMatrix = Inverse(viewMatrix);
+        pm->GetPerViewData()->viewProjection = Engine::Multiply(viewMatrix, projectionMatrix);
+        Engine::Matrix4x4 cameraMatrix = Engine::Inverse(viewMatrix);
         pm->GetPerViewData()->cameraPosition = {cameraMatrix.m[3][0], cameraMatrix.m[3][1], cameraMatrix.m[3][2]};
     }
 }
+
+} // namespace Engine

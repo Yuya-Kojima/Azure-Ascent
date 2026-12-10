@@ -9,6 +9,8 @@
 #include <imgui.h>
 #endif
 
+namespace Engine {
+
 namespace {
 // シェーダーのコンパイル結果。PostProcess はシーンごとに作られるので、
 // 最初の1回だけコンパイルし、以降はこれを使って PSO を作る
@@ -42,11 +44,11 @@ constexpr std::array<VignettePreset, 3> kVignettePresets = {{
 #endif
 } // namespace
 
-void PostProcess::Initialize(Dx12Core *dx12Core) {
+void PostProcess::Initialize(Engine::Dx12Core *dx12Core) {
   dx12Core_ = dx12Core;
 
   // デフォルトで単位行列にする
-  projectionInverse_ = MakeIdentity4x4();
+  projectionInverse_ = Engine::MakeIdentity4x4();
 
   // 定数バッファの作成
   D3D12_HEAP_PROPERTIES heapProps{};
@@ -260,7 +262,7 @@ void PostProcess::CreatePSO() {
 }
 
 void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
-                       SrvManager *srvManager) {
+                       Engine::SrvManager *srvManager) {
 
   auto commandList = dx12Core_->GetCommandList();
   auto depthStencilResource = dx12Core_->GetDepthStencilResource();
@@ -282,8 +284,8 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
     float gaussianSigma;
     float depthOutlineWeight;
     float depthOutlineAttenuation;
-    Vector3 flashColor;
-    Matrix4x4 projectionInverse;
+    Engine::Vector3 flashColor;
+    Engine::Matrix4x4 projectionInverse;
     float radialBlurCenter[2];
     float radialBlurWidth;
     int32_t radialBlurSamples;
@@ -416,7 +418,7 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
   srvManager->SetGraphicsRootDescriptorTable(kRootHistory_, historySrvIndex_);
 
   // 描画コマンド
-  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
 }
 
 void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
@@ -596,3 +598,5 @@ void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
   }
 #endif
 }
+
+} // namespace Engine

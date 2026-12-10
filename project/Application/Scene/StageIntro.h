@@ -5,11 +5,11 @@
 #include <memory>
 #include <string>
 
-class GameCamera;
-class ICamera;
+namespace Engine { class GameCamera; }
+namespace Engine { class ICamera; }
 class RailCamera;
-class BillboardParticleEmitter;
-class SpriteRenderer;
+namespace Engine { class BillboardParticleEmitter; }
+namespace Engine { class SpriteRenderer; }
 class CaptionCard;
 
 /// <summary>
@@ -36,7 +36,7 @@ public:
   /// 初期化（雲の粒のパーティクルと、目標カードを作る）
   /// </summary>
   /// <param name="cloudSeaEvents">雲海の出来事を登録する先</param>
-  void Initialize(SpriteRenderer *spriteRenderer,
+  void Initialize(Engine::SpriteRenderer *spriteRenderer,
                   CloudSeaEvents *cloudSeaEvents);
 
   /// <summary>
@@ -46,8 +46,8 @@ public:
   /// <param name="dragonEndPos">演出終了時（操作開始時）のドラゴンの位置</param>
   /// <param name="dragonEndRot">演出終了時（操作開始時）のドラゴンの向き</param>
   /// <param name="seaHeight">雲海の面の高さ（ワールドのY）</param>
-  void Start(const RailCamera &railCamera, const Vector3 &dragonEndPos,
-             const Vector3 &dragonEndRot, float seaHeight);
+  void Start(const RailCamera &railCamera, const Engine::Vector3 &dragonEndPos,
+             const Engine::Vector3 &dragonEndRot, float seaHeight);
 
   /// <summary>
   /// 飛ばす（溜めの直前まで進め、目標カードを消す。吠える合図は毎回見せる）
@@ -68,8 +68,8 @@ public:
   /// <summary>
   /// 雲の粒の更新（ParticleManager の Update と Emit の間で呼ぶ）
   /// </summary>
-  void UpdateParticles(const Matrix4x4 &viewMatrix,
-                       const Matrix4x4 &projectionMatrix);
+  void UpdateParticles(const Engine::Matrix4x4 &viewMatrix,
+                       const Engine::Matrix4x4 &projectionMatrix);
 
   /// <summary>
   /// 雲の粒の描画
@@ -96,18 +96,18 @@ public:
   /// </summary>
   /// <param name="focus">ドラゴンの位置</param>
   /// <param name="forward">盛り上がり・裂け目を置く前方</param>
-  void DrawCloudSeaImGui(const Vector3 &focus, const Vector3 &forward);
+  void DrawCloudSeaImGui(const Engine::Vector3 &focus, const Engine::Vector3 &forward);
 
   bool IsFinished() const { return isFinished_; }
   // 飛ばして先へ進む間か（溜め始める前まで）
   bool CanSkip() const { return !isFinished_ && timer_ < config_.crouchStartTime; }
   // 吠え声からの秒（鳴る前は負）
   float GetTimeSinceRoar() const { return timer_ - config_.roarSoundTime; }
-  const ICamera *GetCamera() const;
-  const Vector3 &GetDragonPosition() const { return dragonPos_; }
-  const Vector3 &GetDragonRotation() const { return dragonRot_; }
+  const Engine::ICamera *GetCamera() const;
+  const Engine::Vector3 &GetDragonPosition() const { return dragonPos_; }
+  const Engine::Vector3 &GetDragonRotation() const { return dragonRot_; }
   // 操作開始の位置（今のレールの位置と向きに合わせたもの）
-  Vector3 GetDragonEndPosition() const;
+  Engine::Vector3 GetDragonEndPosition() const;
   // 今の場面での羽ばたきの状態（上昇: 強く速く → 止まる: 大きくゆっくり → 降りる: 畳み気味 → 通常）
   DragonWingAnimator::State GetWingState() const;
   // 羽ばたきに重ねる姿勢（溜め → 吠える → 飛び出し）
@@ -130,7 +130,7 @@ private:
   /// <summary>
   /// 終了位置を原点に、x: レールの右, y: 真上, z: レールの前 で表した座標をワールド座標に変換する
   /// </summary>
-  Vector3 ToWorld(const Vector3 &origin, const Vector3 &local) const;
+  Engine::Vector3 ToWorld(const Engine::Vector3 &origin, const Engine::Vector3 &local) const;
 
   /// <summary>
   /// S6 で止まっている間の上下の揺れ（y の量と、体の傾き）
@@ -170,21 +170,21 @@ private:
   /// <summary>
   /// Start の時点のレールを基準に求めた位置を、今のレールの位置と向きへ移す
   /// </summary>
-  Vector3 FollowRail(const Vector3 &startPosition) const;
+  Engine::Vector3 FollowRail(const Engine::Vector3 &startPosition) const;
 
   /// <summary>
   /// 雲海の出来事を作る（startTime は出来事の時刻の秒）
   /// </summary>
   CloudSeaEvents::Event MakeSwellEvent(float startTime,
-                                       const Vector3 &center) const;
+                                       const Engine::Vector3 &center) const;
   CloudSeaEvents::Event MakeTearEvent(float startTime,
-                                      const Vector3 &center) const;
+                                      const Engine::Vector3 &center) const;
 
 private:
   // 演出カメラ
-  std::unique_ptr<GameCamera> camera_;
+  std::unique_ptr<Engine::GameCamera> camera_;
   // 雲の粒
-  std::unique_ptr<BillboardParticleEmitter> cloudParticles_;
+  std::unique_ptr<Engine::BillboardParticleEmitter> cloudParticles_;
   // 目標カード
   std::unique_ptr<CaptionCard> text_;
   // 雲海の出来事の登録先
@@ -199,51 +199,51 @@ private:
   bool isRoarCued_ = false;
 
   // Start の時点のレールの位置と、今のレールの位置・向き（右・前は水平にしたもの）
-  Vector3 railOrigin_ = {0.0f, 0.0f, 0.0f};
-  Vector3 liveRailOrigin_ = {0.0f, 0.0f, 0.0f};
-  Vector3 liveRailRight_ = {1.0f, 0.0f, 0.0f};
-  Vector3 liveRailForward_ = {0.0f, 0.0f, 1.0f};
+  Engine::Vector3 railOrigin_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 liveRailOrigin_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 liveRailRight_ = {1.0f, 0.0f, 0.0f};
+  Engine::Vector3 liveRailForward_ = {0.0f, 0.0f, 1.0f};
   float railYawDelta_ = 0.0f; // Start の時点からレールが左右に曲がった角度（ラジアン）
   // 今のレールカメラの位置・見る点・画角
-  Vector3 liveRailCameraPos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 liveRailLookPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 liveRailCameraPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 liveRailLookPos_ = {0.0f, 0.0f, 0.0f};
   float liveRailCameraFov_ = 0.0f;
 
   // レールの向き（右・前は水平にしたもの）
-  Vector3 railRight_ = {1.0f, 0.0f, 0.0f};
-  Vector3 railForward_ = {0.0f, 0.0f, 1.0f};
+  Engine::Vector3 railRight_ = {1.0f, 0.0f, 0.0f};
+  Engine::Vector3 railForward_ = {0.0f, 0.0f, 1.0f};
 
   // Start で決まる位置
-  Vector3 dragonEndPos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 dragonEndRot_ = {0.0f, 0.0f, 0.0f};
-  Vector3 hoverPos_ = {0.0f, 0.0f, 0.0f};        // S6 で止まる位置（上昇の頂点）
-  Vector3 burstPos_ = {0.0f, 0.0f, 0.0f};        // 雲海を突き破る点
-  Vector3 riseStartPos_ = {0.0f, 0.0f, 0.0f};    // 上昇を始める位置（雲海の下）
-  Vector3 lowCameraPos_ = {0.0f, 0.0f, 0.0f};    // S4・S5 のカメラ位置
-  Vector3 lowLookPos_ = {0.0f, 0.0f, 0.0f};      // S4 でカメラが見る点
-  Vector3 revealCameraPos_ = {0.0f, 0.0f, 0.0f}; // S6 のカメラ位置
-  Vector3 revealLookPos_ = {0.0f, 0.0f, 0.0f};   // S6 でカメラが見る点
-  Vector3 railCameraPos_ = {0.0f, 0.0f, 0.0f};   // レールカメラの位置
-  Vector3 railLookPos_ = {0.0f, 0.0f, 0.0f};     // レールカメラが見る点
+  Engine::Vector3 dragonEndPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 dragonEndRot_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 hoverPos_ = {0.0f, 0.0f, 0.0f};        // S6 で止まる位置（上昇の頂点）
+  Engine::Vector3 burstPos_ = {0.0f, 0.0f, 0.0f};        // 雲海を突き破る点
+  Engine::Vector3 riseStartPos_ = {0.0f, 0.0f, 0.0f};    // 上昇を始める位置（雲海の下）
+  Engine::Vector3 lowCameraPos_ = {0.0f, 0.0f, 0.0f};    // S4・S5 のカメラ位置
+  Engine::Vector3 lowLookPos_ = {0.0f, 0.0f, 0.0f};      // S4 でカメラが見る点
+  Engine::Vector3 revealCameraPos_ = {0.0f, 0.0f, 0.0f}; // S6 のカメラ位置
+  Engine::Vector3 revealLookPos_ = {0.0f, 0.0f, 0.0f};   // S6 でカメラが見る点
+  Engine::Vector3 railCameraPos_ = {0.0f, 0.0f, 0.0f};   // レールカメラの位置
+  Engine::Vector3 railLookPos_ = {0.0f, 0.0f, 0.0f};     // レールカメラが見る点
   float railCameraFov_ = 0.0f;
   float riseStartTime_ = 0.0f;                   // 上昇を始める時刻（突き破る時刻から逆算）
-  Vector3 awayFromCamera_ = {0.0f, 0.0f, 1.0f};  // S4・S5 のカメラから遠ざかる水平の向き
+  Engine::Vector3 awayFromCamera_ = {0.0f, 0.0f, 1.0f};  // S4・S5 のカメラから遠ざかる水平の向き
 
   // 現在の状態
-  Vector3 dragonPos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 dragonRot_ = {0.0f, 0.0f, 0.0f};
-  Vector3 followLookPos_ = {0.0f, 0.0f, 0.0f};   // S5 でカメラが追う点（ドラゴンに遅れてついて行く）
+  Engine::Vector3 dragonPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 dragonRot_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 followLookPos_ = {0.0f, 0.0f, 0.0f};   // S5 でカメラが追う点（ドラゴンに遅れてついて行く）
 
   // 雲の粒の出し方 1 つぶん（大きさは x・y・z に同じ値を入れる）
   struct CloudPuffSpec {
     int count;              // 一度に出す数
-    Vector3 velocityRandom; // 初速のばらつき（±）
+    Engine::Vector3 velocityRandom; // 初速のばらつき（±）
     float lifeMin;          // 最短寿命（秒）
     float lifeMax;          // 最長寿命（秒）
     float baseScale;        // 生まれたときの大きさ
     float scaleRandom;      // 大きさのばらつき
     float scaleVelocity;    // 1 秒あたりに広がる量
-    Vector3 spawnRandom;    // 出る範囲（±）
+    Engine::Vector3 spawnRandom;    // 出る範囲（±）
     float awaySpeed;        // カメラから遠ざかる速さ
     float upSpeed;          // 上へ向かう速さ
 
@@ -299,16 +299,16 @@ private:
     // 調整値：位置
     // 「終了位置を原点に、x: レールの右, y: 真上, z: レールの前」で表す
     //===========================
-    Vector3 hoverOffset = {-2.0f, 4.0f, -4.0f};       // S6 で止まる位置（終了位置から）
+    Engine::Vector3 hoverOffset = {-2.0f, 4.0f, -4.0f};       // S6 で止まる位置（終了位置から）
     float riseStartDepth = 6.0f;                      // 上昇を始める位置の、雲海の面からの深さ
-    Vector3 lowCameraOffset = {3.0f, 3.0f, -10.0f};   // S4・S5 のカメラ位置（突き破る点から）
+    Engine::Vector3 lowCameraOffset = {3.0f, 3.0f, -10.0f};   // S4・S5 のカメラ位置（突き破る点から）
     float lowLookHeight = 2.0f;                       // S4 でカメラが見る点の、突き破る点からの高さ
-    Vector3 revealCameraOffset = {1.5f, 2.0f, -8.0f}; // S6 のカメラ位置（止まる位置から）
-    Vector3 revealLookOffset = {0.0f, 1.0f, 20.0f};   // S6 でカメラが見る点（止まる位置から）
+    Engine::Vector3 revealCameraOffset = {1.5f, 2.0f, -8.0f}; // S6 のカメラ位置（止まる位置から）
+    Engine::Vector3 revealLookOffset = {0.0f, 1.0f, 20.0f};   // S6 でカメラが見る点（止まる位置から）
     float diveDepth = 1.5f;                           // S7 で弧の中間が下がる量
-    Vector3 roarCameraOffset = {3.5f, 0.6f, -7.0f};   // 吠えるカメラ（Showcase）の位置（終了位置から）
-    Vector3 roarLookOffset = {0.0f, 2.0f, 1.0f};      // 吠えるカメラが見る点（終了位置から）
-    Vector3 bodyPivot = {0.0f, 1.1f, 0.5f};           // 体を起こす中心（ドラゴンの原点から。x は使わない）
+    Engine::Vector3 roarCameraOffset = {3.5f, 0.6f, -7.0f};   // 吠えるカメラ（Showcase）の位置（終了位置から）
+    Engine::Vector3 roarLookOffset = {0.0f, 2.0f, 1.0f};      // 吠えるカメラが見る点（終了位置から）
+    Engine::Vector3 bodyPivot = {0.0f, 1.1f, 0.5f};           // 体を起こす中心（ドラゴンの原点から。x は使わない）
 
     //===========================
     // 調整値：動き・見た目
@@ -333,7 +333,7 @@ private:
     float roarBodyLift = 0.25f;
     float launchBodyLift = 0.15f;
     float roarShake = 0.07f;      // 吠える間のカメラの揺れの大きさ
-    Vector3 puffColor = {0.30f, 0.30f, 0.33f}; // 雲の粒の色（HDR）
+    Engine::Vector3 puffColor = {0.30f, 0.30f, 0.33f}; // 雲の粒の色（HDR）
 
     //===========================
     // 調整値：雲海の出来事

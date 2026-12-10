@@ -1,7 +1,9 @@
 #include "Renderer/SpriteRenderer.h"
 #include "Debug/Logger.h"
 
-void SpriteRenderer::Initialize(Dx12Core *dx12Core) {
+namespace Engine {
+
+void SpriteRenderer::Initialize(Engine::Dx12Core *dx12Core) {
 
   dx12Core_ = dx12Core;
 
@@ -208,3 +210,5 @@ void SpriteRenderer::BeginUIEffect() {
   commandList->SetPipelineState(uiEffectPipeLineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
+
+} // namespace Engine

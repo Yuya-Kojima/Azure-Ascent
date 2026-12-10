@@ -6,9 +6,9 @@
 #include <array>
 #include <memory>
 
-class Input;
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Input; }
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// クリアしたあとのリザルト（右の暗い板）
@@ -55,7 +55,7 @@ public:
   ResultSequence();
   ~ResultSequence();
 
-  void Initialize(SpriteRenderer *spriteRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer);
 
   /// <summary>
   /// リザルトを出し始める
@@ -81,7 +81,7 @@ public:
   /// 更新
   /// </summary>
   /// <param name="input">操作を受けるときの入力。nullptr なら操作を受けない</param>
-  void Update(Input *input);
+  void Update(Engine::Input *input);
 
   bool IsActive() const { return isActive_; }
 
@@ -95,15 +95,15 @@ public:
 private:
   // 内訳の 1 行（撃破・まとめ撃ち・最大ロック・ボス撃破）
   struct Row {
-    std::unique_ptr<Sprite> label;
-    std::unique_ptr<Sprite> unit; // 「体」「回」（なければ nullptr）
+    std::unique_ptr<Engine::Sprite> label;
+    std::unique_ptr<Engine::Sprite> unit; // 「体」「回」（なければ nullptr）
     DigitText count;              // 数の補足（倒した数・回数）
     DigitText points;
     int countValue = -1; // 数の補足（-1 なら出さない）
     int pointsValue = 0;
   };
 
-  void UpdateMenu(Input *input);
+  void UpdateMenu(Engine::Input *input);
   void UpdateSprites();
 
   // 選択肢が現れきって選べるようになるまでの時間（秒）
@@ -118,29 +118,29 @@ private:
   float focusPos_ = 0.0f; // 下線の位置（0: リトライ 〜 1: 拠点へ戻る）
 
   UiPlate plate_;
-  std::unique_ptr<Sprite> title_;
-  std::unique_ptr<Sprite> reclaim_;
-  std::unique_ptr<Sprite> titleLine_;
+  std::unique_ptr<Engine::Sprite> title_;
+  std::unique_ptr<Engine::Sprite> reclaim_;
+  std::unique_ptr<Engine::Sprite> titleLine_;
   static constexpr int kRowCount = 4;
   std::array<Row, kRowCount> rows_;
-  std::unique_ptr<Sprite> divider_;
-  std::unique_ptr<Sprite> scoreLabel_;
+  std::unique_ptr<Engine::Sprite> divider_;
+  std::unique_ptr<Engine::Sprite> scoreLabel_;
   DigitText scoreDigits_;
-  std::unique_ptr<Sprite> scoreRank_;
-  std::unique_ptr<Sprite> killRateLabel_;
+  std::unique_ptr<Engine::Sprite> scoreRank_;
+  std::unique_ptr<Engine::Sprite> killRateLabel_;
   DigitText killCountDigits_; // 「36 / 40」
   DigitText killRateDigits_;  // 「90%」
-  std::unique_ptr<Sprite> killRateRank_;
-  std::unique_ptr<Sprite> totalLabel_;
-  std::unique_ptr<Sprite> totalRank_;
-  std::unique_ptr<Sprite> bestUpdate_;
-  std::unique_ptr<Sprite> bestLabel_; // 更新したら「前回」、しなければ「ベスト」
-  std::unique_ptr<Sprite> prevLabel_;
+  std::unique_ptr<Engine::Sprite> killRateRank_;
+  std::unique_ptr<Engine::Sprite> totalLabel_;
+  std::unique_ptr<Engine::Sprite> totalRank_;
+  std::unique_ptr<Engine::Sprite> bestUpdate_;
+  std::unique_ptr<Engine::Sprite> bestLabel_; // 更新したら「前回」、しなければ「ベスト」
+  std::unique_ptr<Engine::Sprite> prevLabel_;
   DigitText bestDigits_;
-  std::unique_ptr<Sprite> hintLabel_;
-  std::array<std::unique_ptr<Sprite>, ScoreKeeper::kSectionCount> hintSections_; // 序盤・中盤・終盤
-  std::unique_ptr<Sprite> hintPerfect_;
-  std::unique_ptr<Sprite> again_;
-  std::unique_ptr<Sprite> base_;
-  std::unique_ptr<Sprite> underline_;
+  std::unique_ptr<Engine::Sprite> hintLabel_;
+  std::array<std::unique_ptr<Engine::Sprite>, ScoreKeeper::kSectionCount> hintSections_; // 序盤・中盤・終盤
+  std::unique_ptr<Engine::Sprite> hintPerfect_;
+  std::unique_ptr<Engine::Sprite> again_;
+  std::unique_ptr<Engine::Sprite> base_;
+  std::unique_ptr<Engine::Sprite> underline_;
 };

@@ -12,8 +12,8 @@
 #include <vector>
 
 class FractureDebris;
-class Object3d;
-class Object3dRenderer;
+namespace Engine { class Object3d; }
+namespace Engine { class Object3dRenderer; }
 class RailCamera;
 
 /// <summary>
@@ -36,8 +36,8 @@ public:
   // 部品 1 個の決まり（役・砦の中の位置・半分の大きさ m）。砦の中の座標は x 右・y 上・z 前
   struct PartSpec {
     EnemyPart::Role role;
-    Vector3 localPosition;
-    Vector3 halfSize;
+    Engine::Vector3 localPosition;
+    Engine::Vector3 halfSize;
   };
 
   /// <summary>
@@ -74,18 +74,18 @@ public:
     int flameInterval = 3; // 推進器の火を出す間隔（フレーム）
     float flameBack = 4.0f; // 火を出す所の、推進器の中心から後ろへの距離（m）
     float flameScale = 1.5f; // 火の大きさの倍率
-    Vector3 bodyCenter = {0.0f, 0.0f, 0.0f}; // 本体の箱の、砦の中の中心（m）
-    Vector3 bodyHalf = {16.0f, 7.0f, 20.0f}; // 本体の箱の半分の大きさ（m）
-    Vector3 deckCenter = {0.0f, 9.0f, 0.0f}; // 甲板の箱の、砦の中の中心（m）
-    Vector3 deckHalf = {10.0f, 2.0f, 14.0f}; // 甲板の箱の半分の大きさ（m）
-    Vector3 turretMountCenter = {0.0f, -10.0f, 0.0f}; // 砲座の台の箱の、砦の中の中心（m）
-    Vector3 turretMountHalf = {4.0f, 3.0f, 12.0f}; // 砲座の台の箱の半分の大きさ（m）
-    Vector4 bodyColor = {0.12f, 0.125f, 0.14f, 1.0f}; // 本体の色
-    Vector4 partColor = {1.0f, 0.2f, 0.2f, 1.0f}; // 部品の色
-    Vector4 flameColor = {1.0f, 0.5f, 0.15f, 1.0f}; // 推進器の火の色
+    Engine::Vector3 bodyCenter = {0.0f, 0.0f, 0.0f}; // 本体の箱の、砦の中の中心（m）
+    Engine::Vector3 bodyHalf = {16.0f, 7.0f, 20.0f}; // 本体の箱の半分の大きさ（m）
+    Engine::Vector3 deckCenter = {0.0f, 9.0f, 0.0f}; // 甲板の箱の、砦の中の中心（m）
+    Engine::Vector3 deckHalf = {10.0f, 2.0f, 14.0f}; // 甲板の箱の半分の大きさ（m）
+    Engine::Vector3 turretMountCenter = {0.0f, -10.0f, 0.0f}; // 砲座の台の箱の、砦の中の中心（m）
+    Engine::Vector3 turretMountHalf = {4.0f, 3.0f, 12.0f}; // 砲座の台の箱の半分の大きさ（m）
+    Engine::Vector4 bodyColor = {0.12f, 0.125f, 0.14f, 1.0f}; // 本体の色
+    Engine::Vector4 partColor = {1.0f, 0.2f, 0.2f, 1.0f}; // 部品の色
+    Engine::Vector4 flameColor = {1.0f, 0.5f, 0.15f, 1.0f}; // 推進器の火の色
     // 部品ごとの、砦の中の位置と半分の大きさ（m）。並びは GetPartSpecs の役の並び
-    std::array<Vector3, kPartCount> partPositions = {{{-11.0f, 22.0f, 12.0f}, {-11.0f, 22.0f, -12.0f}, {11.0f, 22.0f, 12.0f}, {11.0f, 22.0f, -12.0f}, {0.0f, -15.0f, 13.0f}, {0.0f, -15.0f, -13.0f}, {-10.0f, -10.0f, -16.0f}, {10.0f, -10.0f, -16.0f}}};
-    std::array<Vector3, kPartCount> partHalfSizes = {{{5.0f, 8.0f, 5.0f}, {5.0f, 8.0f, 5.0f}, {5.0f, 8.0f, 5.0f}, {5.0f, 8.0f, 5.0f}, {2.0f, 2.0f, 2.0f}, {2.0f, 2.0f, 2.0f}, {3.0f, 3.0f, 3.0f}, {3.0f, 3.0f, 3.0f}}};
+    std::array<Engine::Vector3, kPartCount> partPositions = {{{-11.0f, 22.0f, 12.0f}, {-11.0f, 22.0f, -12.0f}, {11.0f, 22.0f, 12.0f}, {11.0f, 22.0f, -12.0f}, {0.0f, -15.0f, 13.0f}, {0.0f, -15.0f, -13.0f}, {-10.0f, -10.0f, -16.0f}, {10.0f, -10.0f, -16.0f}}};
+    std::array<Engine::Vector3, kPartCount> partHalfSizes = {{{5.0f, 8.0f, 5.0f}, {5.0f, 8.0f, 5.0f}, {5.0f, 8.0f, 5.0f}, {5.0f, 8.0f, 5.0f}, {2.0f, 2.0f, 2.0f}, {2.0f, 2.0f, 2.0f}, {3.0f, 3.0f, 3.0f}, {3.0f, 3.0f, 3.0f}}};
 
     template <class Visitor> void Visit(Visitor &&visit) {
       visit("balloonRoll", balloonRoll);
@@ -157,8 +157,8 @@ public:
   /// <param name="spawnT">出たときのレールの進み具合</param>
   /// <param name="pathSeconds">道筋を走り切る秒数</param>
   /// <param name="heading">向き（y 回転のラジアン）。なければ進む向きを向く</param>
-  void Initialize(Object3dRenderer *renderer, const RailCamera *railCamera,
-                  const std::vector<Vector3> &path, float spawnT,
+  void Initialize(Engine::Object3dRenderer *renderer, const RailCamera *railCamera,
+                  const std::vector<Engine::Vector3> &path, float spawnT,
                   float pathSeconds, std::optional<float> heading);
 
   /// <summary>
@@ -186,7 +186,7 @@ public:
   /// <summary>
   /// ロックの陰にする箱を足す（ワールド → 箱の中の座標で箱が -1〜1 になる行列）
   /// </summary>
-  void AppendOccluders(std::vector<Matrix4x4> &worldToBoxes) const;
+  void AppendOccluders(std::vector<Engine::Matrix4x4> &worldToBoxes) const;
 
   /// <summary>
   /// 落ち切った・去り終わった
@@ -197,8 +197,8 @@ public:
   int GetPartCount() const override { return kPartCount; }
   EnemyPart::Spec GetPartSpec(int index) const override;
   void SetPart(int index, EnemyPart *part) override;
-  const Matrix4x4 &GetPartFrame(int) const override { return frame_; }
-  Vector3 GetPartRotation(int) const override;
+  const Engine::Matrix4x4 &GetPartFrame(int) const override { return frame_; }
+  Engine::Vector3 GetPartRotation(int) const override;
   bool CanPartFire() const override;
   void OnPartDestroyed(int index) override;
 
@@ -217,8 +217,8 @@ private:
 
   // 本体の箱 1 個（砦の中の中心・半分の大きさ m）。どれもロックの陰になる
   struct BodyBox {
-    Vector3 center;
-    Vector3 halfSize;
+    Engine::Vector3 center;
+    Engine::Vector3 halfSize;
   };
 
   /// <summary>
@@ -226,7 +226,7 @@ private:
   /// 両端の外側には、端の 2 点を結ぶ向きにまっすぐ延ばした点を置き、端でも速さが落ちないようにする
   /// 最後の点を過ぎた u は、最後の 2 点を結ぶ向きにまっすぐ延ばした所にする
   /// </summary>
-  Vector3 PathPoint(float u) const;
+  Engine::Vector3 PathPoint(float u) const;
 
   /// <summary>
   /// 位置・向き・傾きから frame_ と箱の行列を作る
@@ -247,7 +247,7 @@ private:
   /// 耐え始める（倒されたときの傾き・道筋の位置を覚え、倒されたことを知らせる）
   /// </summary>
   /// <param name="lastPartPosition">最後に壊れた部品の位置（砦の中の座標）</param>
-  void BeginEnduring(const Vector3 &lastPartPosition);
+  void BeginEnduring(const Engine::Vector3 &lastPartPosition);
 
   /// <summary>
   /// カメラの頭上に来たら（レールの前の向きの距離が config_.passOverDistance より近づいたら）、頭上を過ぎたことにする
@@ -293,7 +293,7 @@ private:
   /// <summary>
   /// 死亡演出を始める。本体を塊に置き換え、最後に壊れた部品の位置に一番近い本体の箱の表面の点から割れ目を走らせる
   /// </summary>
-  void StartDeath(const Vector3 &lastPartPosition);
+  void StartDeath(const Engine::Vector3 &lastPartPosition);
 
   /// <summary>
   /// 推進器が火を噴く（速く動いている間）
@@ -320,13 +320,13 @@ private:
   /// </summary>
   void ReleaseChunks();
 
-  static constexpr float kFrameTime_ = kFixedDeltaTime;        // 1 フレームの秒数
+  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime;        // 1 フレームの秒数
   static constexpr float kPathTPerSecond_ = 0.2f;           // 道筋の秒をレールの t に直す値（RailCamera のふだんの速さ。1 秒に進む区間の数）
   static constexpr float kHeadingStep_ = 0.01f;             // 進む向きを決める、道筋の上の前後の点の間（点の番号）
 
   static Config config_; // すべての砦で共有する調整値
 
-  std::vector<Vector3> path_;
+  std::vector<Engine::Vector3> path_;
   const RailCamera *railCamera_ = nullptr;
   std::vector<Event> events_; // まだ取り出されていない出来事
   float spawnT_ = 0.0f;
@@ -334,8 +334,8 @@ private:
   std::optional<float> heading_;
 
   std::unique_ptr<State> state_; // 今の状態
-  Vector3 position_ = {0.0f, 0.0f, 0.0f};
-  Vector3 velocity_ = {0.0f, 0.0f, 0.0f}; // 1 秒に動く量（m/秒）
+  Engine::Vector3 position_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 velocity_ = {0.0f, 0.0f, 0.0f}; // 1 秒に動く量（m/秒）
   float yaw_ = 0.0f;
   float roll_ = 0.0f;
   float pitch_ = 0.0f;
@@ -349,10 +349,10 @@ private:
   bool hasDeadSpeedLimit_ = false;                  // 倒されたあとに道筋を進む水平の速さの上限を決めたか
   float deadSpeedLimit_ = config_.deadSpeedMin;           // 倒されたあとに道筋を進む水平の速さの上限（頭上を過ぎて見える位置に入った瞬間の水平の速さ。m/秒）
   float enduringTimer_ = 0.0f;                     // 頭上を過ぎてから耐えた秒数
-  Vector3 lastPartPosition_ = {0.0f, 0.0f, 0.0f};  // 最後に壊れた部品の位置（砦の中の座標）
+  Engine::Vector3 lastPartPosition_ = {0.0f, 0.0f, 0.0f};  // 最後に壊れた部品の位置（砦の中の座標）
   float deadTime_ = 0.0f;                          // 倒されてからの秒数
   float fallTime_ = 0.0f;                          // 割れ始めてからの秒数
-  Vector3 shakeOffset_ = {0.0f, 0.0f, 0.0f};       // 震えで本体の見た目をずらす量（m）
+  Engine::Vector3 shakeOffset_ = {0.0f, 0.0f, 0.0f};       // 震えで本体の見た目をずらす量（m）
   float shakeRoll_ = 0.0f;                         // 震えで足す左右の傾き（ラジアン）
   float shakePitch_ = 0.0f;                        // 震えで足す前後の傾き（ラジアン）
   float deadRollBase_ = 0.0f;                      // 倒されたあとに目指す左右の傾き（ふらつきの真ん中。ラジアン）
@@ -360,7 +360,7 @@ private:
   float deadPitchStart_ = 0.0f;                    // 倒されたときの前後の傾きの目標（ラジアン）
   float deadTiltRate_ = 0.0f;                      // 落ちる向きへ傾いた割合（0〜1）
   std::vector<int> chunkSeedCounts_;  // 本体の箱ごとの割る数（出たときの死亡演出の設定。bodyBoxes_ の順）
-  Matrix4x4 frame_{};
+  Engine::Matrix4x4 frame_{};
 
   std::array<EnemyPart *, kPartCount> parts_{};
   int aliveParts_ = 0;
@@ -368,8 +368,8 @@ private:
   std::vector<BodyBox> bodyBoxes_;
   BigEnemyDeath death_;                            // 死亡演出
   std::vector<BigEnemyDeath::Box> deathBoxes_;     // 死亡演出に渡す箱（毎フレーム作り直す）
-  std::unique_ptr<Object3d> root_;                 // 位置と向き
-  std::unique_ptr<Object3d> tilt_;                 // 傾き（root_ の子）
-  std::vector<std::unique_ptr<Object3d>> boxes_;   // 本体の箱（tilt_ の子）
+  std::unique_ptr<Engine::Object3d> root_;                 // 位置と向き
+  std::unique_ptr<Engine::Object3d> tilt_;                 // 傾き（root_ の子）
+  std::vector<std::unique_ptr<Engine::Object3d>> boxes_;   // 本体の箱（tilt_ の子）
   std::vector<std::unique_ptr<FractureDebris>> heldChunks_; // 本体の箱を割った塊（大爆発までつかんでおく。bodyBoxes_ の順）
 };

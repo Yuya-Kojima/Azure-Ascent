@@ -3,15 +3,15 @@
 #include <memory>
 
 class GamePlayScene;
-class ICamera;
+namespace Engine { class ICamera; }
 
 /// <summary>
 /// ボスへの最後の一撃が入ったときのボスの様子
 /// </summary>
 struct BossLastHit {
-  Vector3 position; // ボスの位置
+  Engine::Vector3 position; // ボスの位置
   float size = 0.0f; // ボスの大きさ
-  Vector3 rotation;  // ボスの向き（オイラー角）
+  Engine::Vector3 rotation;  // ボスの向き（オイラー角）
 };
 
 /// <summary>
@@ -72,7 +72,7 @@ public:
   /// この状態の演出を進め、演出のカメラを返す（演出がなければ nullptr）
   /// </summary>
   /// <param name="canMove">演出を進めてよいか（Play モードで、止めていない）</param>
-  virtual const ICamera *UpdateSequence(bool canMove) {
+  virtual const Engine::ICamera *UpdateSequence(bool canMove) {
     (void)canMove;
     return nullptr;
   }

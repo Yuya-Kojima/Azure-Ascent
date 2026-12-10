@@ -19,7 +19,7 @@ void BossWeakPoint::Initialize() {
     }
 }
 
-void BossWeakPoint::SetOffset(const Vector3& offset) {
+void BossWeakPoint::SetOffset(const Engine::Vector3& offset) {
     baseOffset_ = offset;
     offset_ = offset;
 }
@@ -32,7 +32,7 @@ void BossWeakPoint::Update() {
 
     if (!isDead_ && boss_) {
         // 親の向きを取得
-        Vector3 bossRot = boss_->GetTransform().rotate;
+        Engine::Vector3 bossRot = boss_->GetTransform().rotate;
         
         const BossConfig &config = boss_->GetConfig();
         bobbingTimer_ += config.weakPointBobSpeed;

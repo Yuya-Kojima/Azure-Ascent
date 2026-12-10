@@ -1,7 +1,9 @@
 #include "Renderer/SkyboxRenderer.h"
 #include "Debug/Logger.h"
 
-void SkyboxRenderer::Initialize(Dx12Core *dx12Core) {
+namespace Engine {
+
+void SkyboxRenderer::Initialize(Engine::Dx12Core *dx12Core) {
   dx12Core_ = dx12Core;
   CreatePSO();
 }
@@ -170,3 +172,5 @@ void SkyboxRenderer::Begin() {
   commandList->SetPipelineState(graphicsPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
+
+} // namespace Engine

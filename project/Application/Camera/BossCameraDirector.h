@@ -23,11 +23,11 @@ public:
     float zoomInShakeMaxIntensity = 0.5f;   // 寄る間の揺れの強さ（形態変化の進み 0〜1 に掛ける）
     float zoomInShakeSeconds = 0.1f;        // 寄る間の揺れの秒数
     // 出来事ごとの揺れ（x が強さ、y が秒数）
-    Vector2 counterShake = {1.5f, 0.5f};    // カウンター成功
-    Vector2 barrageShake = {0.3f, 0.1f};    // 弾をばらまいた
-    Vector2 missileShake = {0.5f, 0.15f};   // ミサイルを出した
-    Vector2 dashShake = {0.8f, 0.3f};       // 突進を始めた
-    Vector2 transitionShake = {3.0f, 0.5f}; // 形態変化が終わった
+    Engine::Vector2 counterShake = {1.5f, 0.5f};    // カウンター成功
+    Engine::Vector2 barrageShake = {0.3f, 0.1f};    // 弾をばらまいた
+    Engine::Vector2 missileShake = {0.5f, 0.15f};   // ミサイルを出した
+    Engine::Vector2 dashShake = {0.8f, 0.3f};       // 突進を始めた
+    Engine::Vector2 transitionShake = {3.0f, 0.5f}; // 形態変化が終わった
 
     template <class Visitor> void Visit(Visitor &&visit) {
       visit("zoomFovDegrees", zoomFovDegrees);

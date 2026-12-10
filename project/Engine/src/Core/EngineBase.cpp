@@ -9,6 +9,8 @@
 #include <cassert>
 #include <xaudio2.h>
 
+namespace Engine {
+
 EngineBase::~EngineBase() = default;
 
 void EngineBase::Initialize() {
@@ -209,3 +211,5 @@ void EngineBase::Run() {
 
   Finalize();
 }
+
+} // namespace Engine

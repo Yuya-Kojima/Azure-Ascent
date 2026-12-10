@@ -6,6 +6,8 @@
 #include "Renderer/PostProcess.h"
 #include <memory>
 
+namespace Engine {
+
 class ICamera;
 class TiledLightCuller;
 
@@ -15,16 +17,16 @@ public:
   ~RenderPipeline() = default;
 
   // 初期化（レンダーターゲットやブルームの生成）
-  void Initialize(Dx12Core* dx12Core, SrvManager* srvManager, TiledLightCuller* tiledLightCuller);
+  void Initialize(Engine::Dx12Core* dx12Core, Engine::SrvManager* srvManager, TiledLightCuller* tiledLightCuller);
 
   // 3D描画パスの開始。命令の列を A から P・B に分け、P に深度だけの絵の準備を、B に HDR キャンバスの設定とクリアを積む
-  void Begin3DPass(Dx12Core* dx12Core);
+  void Begin3DPass(Engine::Dx12Core* dx12Core);
 
   // 3D描画パスの終わり。P に積むのを止め、マス分けの CS を P に積む
   void End3DPass(const ICamera* camera);
 
   // ポストプロセス処理（Bloom, モーションブラー等）を実行し、メイン画面へ焼き付ける
-  void DrawPostProcess(Dx12Core* dx12Core, SrvManager* srvManager, PostProcess* currentScenePostProcess);
+  void DrawPostProcess(Engine::Dx12Core* dx12Core, Engine::SrvManager* srvManager, PostProcess* currentScenePostProcess);
 
   // エディタモードの有効/無効を設定
   void SetEditorMode(bool isEditorMode) { isEditorMode_ = isEditorMode; }
@@ -33,11 +35,11 @@ public:
   uint32_t GetEditorGameViewSrvIndex() const;
 
   // オーバーレイ描画後、エディタテクスチャをSRVに遷移させ、ターゲットをバックバッファに戻す
-  void EndEditorGameViewPass(Dx12Core* dx12Core);
+  void EndEditorGameViewPass(Engine::Dx12Core* dx12Core);
 
 private:
   bool isEditorMode_ = false;
-  SrvManager* srvManager_ = nullptr;
+  Engine::SrvManager* srvManager_ = nullptr;
   TiledLightCuller* tiledLightCuller_ = nullptr;
   std::unique_ptr<RenderTexture> editorGameViewTexture_ = nullptr;
   std::unique_ptr<RenderTexture> mainRenderTexture_ = nullptr;
@@ -46,5 +48,7 @@ private:
   std::unique_ptr<RenderTexture> historyTextures_[kHistoryTextureCount_] = { nullptr, nullptr };
   
   uint32_t currentHistoryIndex_ = 0;
-  SrvHandle depthTextureSrv_;
+  Engine::SrvHandle depthTextureSrv_;
 };
+
+} // namespace Engine

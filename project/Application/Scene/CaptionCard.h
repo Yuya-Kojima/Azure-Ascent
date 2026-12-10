@@ -3,8 +3,8 @@
 #include <memory>
 #include <string>
 
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// 文字カード（ステージ開始演出の目標・ゲームオーバー・クリア）
@@ -32,12 +32,12 @@ public:
     float lineThickness = 2.0f; // 横線の太さ（px）
     float upperY = 72.0f;       // 線の上の文字の中心の高さ（px）
     float lowerY = 150.0f;      // 線の下の文字の中心の高さ（px）
-    Vector4 lineColor = {0.94f, 0.84f, 0.59f, 1.0f}; // 横線の色（淡い金色）
+    Engine::Vector4 lineColor = {0.94f, 0.84f, 0.59f, 1.0f}; // 横線の色（淡い金色）
     bool revealByLight = false; // 光で現れる出し方にするか
     std::string sparkPath;      // 横線の両端の光の粒の画像（光で現れる出し方だけ）
     float sparkSize = 28.0f;    // 光の粒の大きさ（px）
     float sparkFadeSec = 0.3f;  // 横線が伸びきってから光の粒が消えるまで
-    Vector4 sparkColor = {1.0f, 0.96f, 0.85f, 1.0f}; // 光の粒の色
+    Engine::Vector4 sparkColor = {1.0f, 0.96f, 0.85f, 1.0f}; // 光の粒の色
   };
 
   CaptionCard();
@@ -46,7 +46,7 @@ public:
   /// <summary>
   /// 初期化（文字の画像と横線のスプライトを作る）
   /// </summary>
-  void Initialize(SpriteRenderer *spriteRenderer, const Settings &settings);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer, const Settings &settings);
 
   /// <summary>
   /// 開始する（時刻を 0 に戻す）
@@ -121,13 +121,13 @@ private:
   // 今の時刻で、各スプライトの位置・大きさ・不透明度を決める
   void Apply();
 
-  std::unique_ptr<Sprite> line_;  // 横線
-  std::unique_ptr<Sprite> upper_; // 線の上の文字
-  std::unique_ptr<Sprite> lower_; // 線の下の文字
-  std::unique_ptr<Sprite> sparkLeft_;  // 横線の左端の光の粒
-  std::unique_ptr<Sprite> sparkRight_; // 横線の右端の光の粒
-  Vector2 upperSize_{}; // 線の上の文字の画像の大きさ（px）
-  Vector2 lowerSize_{}; // 線の下の文字の画像の大きさ（px）
+  std::unique_ptr<Engine::Sprite> line_;  // 横線
+  std::unique_ptr<Engine::Sprite> upper_; // 線の上の文字
+  std::unique_ptr<Engine::Sprite> lower_; // 線の下の文字
+  std::unique_ptr<Engine::Sprite> sparkLeft_;  // 横線の左端の光の粒
+  std::unique_ptr<Engine::Sprite> sparkRight_; // 横線の右端の光の粒
+  Engine::Vector2 upperSize_{}; // 線の上の文字の画像の大きさ（px）
+  Engine::Vector2 lowerSize_{}; // 線の下の文字の画像の大きさ（px）
   float sparkAlpha_ = 0.0f;
 
   Settings settings_;

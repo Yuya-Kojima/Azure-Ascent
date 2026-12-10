@@ -65,15 +65,15 @@ void ReadConfigValue(const nlohmann::json &root, const std::string &key, std::ar
   }
 }
 
-inline void ReadConfigValue(const nlohmann::json &root, const std::string &key, Vector2 &value) {
+inline void ReadConfigValue(const nlohmann::json &root, const std::string &key, Engine::Vector2 &value) {
   ReadConfigArray(root, key, &value.x, 2);
 }
 
-inline void ReadConfigValue(const nlohmann::json &root, const std::string &key, Vector3 &value) {
+inline void ReadConfigValue(const nlohmann::json &root, const std::string &key, Engine::Vector3 &value) {
   ReadConfigArray(root, key, &value.x, 3);
 }
 
-inline void ReadConfigValue(const nlohmann::json &root, const std::string &key, Vector4 &value) {
+inline void ReadConfigValue(const nlohmann::json &root, const std::string &key, Engine::Vector4 &value) {
   ReadConfigArray(root, key, &value.x, 4);
 }
 
@@ -87,13 +87,13 @@ template <class T, size_t N>
 void WriteConfigValue(nlohmann::json &root, const std::string &key, const std::array<T, N> &values) {
   root[key] = values;
 }
-inline void WriteConfigValue(nlohmann::json &root, const std::string &key, Vector2 value) {
+inline void WriteConfigValue(nlohmann::json &root, const std::string &key, Engine::Vector2 value) {
   root[key] = {value.x, value.y};
 }
-inline void WriteConfigValue(nlohmann::json &root, const std::string &key, const Vector3 &value) {
+inline void WriteConfigValue(nlohmann::json &root, const std::string &key, const Engine::Vector3 &value) {
   root[key] = {value.x, value.y, value.z};
 }
-inline void WriteConfigValue(nlohmann::json &root, const std::string &key, const Vector4 &value) {
+inline void WriteConfigValue(nlohmann::json &root, const std::string &key, const Engine::Vector4 &value) {
   root[key] = {value.x, value.y, value.z, value.w};
 }
 
@@ -126,10 +126,10 @@ inline void DrawConfigValue(const std::string &key, float &value) {
 }
 inline void DrawConfigValue(const std::string &key, int &value) { ImGui::DragInt(key.c_str(), &value); }
 inline void DrawConfigValue(const std::string &key, bool &value) { ImGui::Checkbox(key.c_str(), &value); }
-inline void DrawConfigValue(const std::string &key, Vector2 &value) {
+inline void DrawConfigValue(const std::string &key, Engine::Vector2 &value) {
   ImGui::DragFloat2(key.c_str(), &value.x, ConfigDragSpeed((std::max)(std::abs(value.x), std::abs(value.y))));
 }
-inline void DrawConfigValue(const std::string &key, Vector3 &value) {
+inline void DrawConfigValue(const std::string &key, Engine::Vector3 &value) {
   if (IsColorKey(key)) {
     ImGui::ColorEdit3(key.c_str(), &value.x, kConfigColorFlags);
     return;
@@ -137,7 +137,7 @@ inline void DrawConfigValue(const std::string &key, Vector3 &value) {
   ImGui::DragFloat3(key.c_str(), &value.x,
                     ConfigDragSpeed((std::max)({std::abs(value.x), std::abs(value.y), std::abs(value.z)})));
 }
-inline void DrawConfigValue(const std::string &key, Vector4 &value) {
+inline void DrawConfigValue(const std::string &key, Engine::Vector4 &value) {
   if (IsColorKey(key)) {
     ImGui::ColorEdit4(key.c_str(), &value.x, kConfigColorFlags);
     return;

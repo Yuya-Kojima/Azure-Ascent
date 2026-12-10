@@ -7,10 +7,12 @@
 #include <array>
 #include <cassert>
 
+namespace Engine {
+
 namespace {
 // 板 1 枚で画面を覆う遷移 1 種類ぶんの置き方
 struct PlateLayout {
-  Vector2 anchor;   // 板のアンカー。画面の同じ割合の位置に置く
+  Engine::Vector2 anchor;   // 板のアンカー。画面の同じ割合の位置に置く
   bool growsWidth;  // 進行度に合わせて幅を伸ばすか
   bool growsHeight; // 進行度に合わせて高さを伸ばすか
   bool fadesAlpha;  // 進行度をそのまま不透明度にするか（しないときは不透明）
@@ -31,10 +33,10 @@ float EaseLinear(float t) { return t; }
 // 緩急の種類ごとの関数の表。Fade::EasingType の並びと同じ
 constexpr float kMinDurationSec = 0.0001f; // 割り算に使う長さの下限（秒）
 constexpr std::array<float (*)(float), 4> kEasingFunctions = {
-    EaseLinear,     // Linear
-    EaseOutCubic,   // EaseOutCubic
-    EaseInOutCubic, // EaseInOutCubic
-    EaseOutQuint,   // EaseOutQuint
+    EaseLinear,             // Linear
+    Engine::EaseOutCubic,   // EaseOutCubic
+    Engine::EaseInOutCubic, // EaseInOutCubic
+    Engine::EaseOutQuint,   // EaseOutQuint
 };
 } // namespace
 
@@ -53,7 +55,7 @@ void Fade::Initialize(SpriteRenderer *spriteRenderer,
   sprite_->SetAnchorPoint({0.0f, 0.0f});
   sprite_->SetPosition({0.0f, 0.0f});
   sprite_->SetSize(
-      {float(WindowSystem::kClientWidth), float(WindowSystem::kClientHeight)});
+      {float(Engine::WindowSystem::kClientWidth), float(Engine::WindowSystem::kClientHeight)});
 
   // 雲遷移用の全画面スプライト。雲の形・流れはすべてシェーダー側で作る
   cloudSprite_ = std::make_unique<Sprite>();
@@ -61,7 +63,7 @@ void Fade::Initialize(SpriteRenderer *spriteRenderer,
   cloudSprite_->SetAnchorPoint({0.0f, 0.0f});
   cloudSprite_->SetPosition({0.0f, 0.0f});
   cloudSprite_->SetSize(
-      {float(WindowSystem::kClientWidth), float(WindowSystem::kClientHeight)});
+      {float(Engine::WindowSystem::kClientWidth), float(Engine::WindowSystem::kClientHeight)});
   cloudSprite_->SetUIEffectParams(0.0f, kCloudEffectType_);
 
   state_ = State::Idle;
@@ -70,7 +72,7 @@ void Fade::Initialize(SpriteRenderer *spriteRenderer,
   speed_ = 0.0f;
 
   // 黒で初期化
-  color_ = Vector4{0.0f, 0.0f, 0.0f, 1.0f};
+  color_ = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
 
   ApplyToSprite_();
 }
@@ -84,20 +86,20 @@ void Fade::Finalize() {
   alpha_ = 0.0f;
   target_ = 0.0f;
   speed_ = 1.0f;
-  color_ = Vector4{0.0f, 0.0f, 0.0f, 1.0f};
+  color_ = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
 }
 
 void Fade::StartFadeOut(float durationSec) {
-  StartFadeOut(durationSec, type_, Vector4{0, 0, 0, 1},
+  StartFadeOut(durationSec, type_, Engine::Vector4{0, 0, 0, 1},
                EasingType::EaseOutCubic);
 }
 
 void Fade::StartFadeIn(float durationSec) {
-  StartFadeIn(durationSec, type_, Vector4{0, 0, 0, 1},
+  StartFadeIn(durationSec, type_, Engine::Vector4{0, 0, 0, 1},
               EasingType::EaseOutCubic);
 }
 
-void Fade::StartFadeOut(float durationSec, FadeType type, const Vector4 &color,
+void Fade::StartFadeOut(float durationSec, FadeType type, const Engine::Vector4 &color,
                         EasingType easing) {
   if (!sprite_)
     return;
@@ -114,7 +116,7 @@ void Fade::StartFadeOut(float durationSec, FadeType type, const Vector4 &color,
   ApplyToSprite_();
 }
 
-void Fade::StartFadeIn(float durationSec, FadeType type, const Vector4 &color,
+void Fade::StartFadeIn(float durationSec, FadeType type, const Engine::Vector4 &color,
                        EasingType easing) {
   if (!sprite_)
     return;
@@ -140,7 +142,7 @@ void Fade::Update(float deltaTime) {
     return;
   }
 
-  Transform uv{};
+  Engine::Transform uv{};
   uv.scale = {1.0f, 1.0f, 1.0f};
   uv.rotate = {0.0f, 0.0f, 0.0f};
   uv.translate = {0.0f, 0.0f, 0.0f};
@@ -202,10 +204,10 @@ Fade::~Fade() = default;
 
 void Fade::ApplyPlate_(float eased) {
   const PlateLayout &layout = kPlateLayouts[static_cast<size_t>(type_)];
-  const float screenWidth = float(WindowSystem::kClientWidth);
-  const float screenHeight = float(WindowSystem::kClientHeight);
+  const float screenWidth = float(Engine::WindowSystem::kClientWidth);
+  const float screenHeight = float(Engine::WindowSystem::kClientHeight);
 
-  Vector4 c = color_;
+  Engine::Vector4 c = color_;
   c.w = layout.fadesAlpha ? eased : 1.0f;
   sprite_->SetColor(c);
 
@@ -218,7 +220,7 @@ void Fade::ApplyPlate_(float eased) {
 
 void Fade::ApplyCloud_(float eased) {
   // 雲の色（color_ の rgb）。透明度はシェーダー側で進行度と雲の濃さから決める
-  Vector4 c = color_;
+  Engine::Vector4 c = color_;
   c.w = 1.0f;
   cloudSprite_->SetColor(c);
   cloudSprite_->SetCloudShadeColors(cloudShadowColor_, cloudGlowColor_);
@@ -263,3 +265,5 @@ void Fade::ApplyByType_(float eased) {
     ApplyPlate_(eased);
   }
 }
+
+} // namespace Engine

@@ -27,18 +27,18 @@ const char *const kConfigPath = "resources/config/GameOverReturnConfig.json";
 // カメラの節目を左右入れ替えるかを書くキー
 const char *const kMirrorKey = "camera.mirrored";
 // 1フレームの時間（秒）
-const float kFrameSec = kFixedDeltaTime;
+const float kFrameSec = Engine::kFixedDeltaTime;
 // 真上
-const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
+const Engine::Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // UV は画像全体をそのまま使う
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 // 文字の画像のまわりの縁（影）の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTitlePad = 15.0f;  // 空域名（ぼかし 5）
 const float kChoicePad = 15.0f; // 選択肢（ぼかし 5）
 const float kLabelPad = 12.0f;  // 線の下の名前（ぼかし 4）
 // UI の後ろの板
-const float kScreenWidth = WindowSystem::kClientWidthF;  // 画面の幅（px）。板の右端
+const float kScreenWidth = Engine::WindowSystem::kClientWidthF;  // 画面の幅（px）。板の右端
 
 /// <summary>
 /// 拠点への帰還の画面の見た目の調整値（resources/config/StageSelectReturnUiConfig.json）
@@ -55,12 +55,12 @@ struct ReturnUiConfig {
   float underlineHeight = 2.0f; // 選んでいる方の下線の太さ
   float plateEdgeWidth = 1.0f; // 板の縁の線の太さ（px）
   // 色（敵の赤・竜の水色・空域名と同じ金）
-  Vector3 goldColor = {0.91f, 0.78f, 0.51f};
-  Vector3 cyanColor = {0.5f, 0.88f, 0.94f};
-  Vector3 cyanCoreColor = {0.86f, 0.98f, 1.0f};
-  Vector3 bossRedColor = {1.0f, 0.2f, 0.27f};
-  Vector3 trackGrayColor = {0.75f, 0.77f, 0.8f};
-  Vector3 plateColor = {0.03f, 0.04f, 0.07f}; // UI の後ろの板（暗い空に寄せた黒）
+  Engine::Vector3 goldColor = {0.91f, 0.78f, 0.51f};
+  Engine::Vector3 cyanColor = {0.5f, 0.88f, 0.94f};
+  Engine::Vector3 cyanCoreColor = {0.86f, 0.98f, 1.0f};
+  Engine::Vector3 bossRedColor = {1.0f, 0.2f, 0.27f};
+  Engine::Vector3 trackGrayColor = {0.75f, 0.77f, 0.8f};
+  Engine::Vector3 plateColor = {0.03f, 0.04f, 0.07f}; // UI の後ろの板（暗い空に寄せた黒）
   // 不透明度
   float plateEdgeAlpha = 0.6f; // 板の縁の線
   float trackAlpha = 0.35f; // 出撃 〜 ボスの暗い線
@@ -147,7 +147,7 @@ public:
   /// </summary>
   /// <param name="input">操作を受けるときの入力。nullptr なら操作を受けない</param>
   /// <param name="isSkipped">決定の長押しで飛ばしたか</param>
-  virtual std::unique_ptr<State> Update(Input *input, bool isSkipped) = 0;
+  virtual std::unique_ptr<State> Update(Engine::Input *input, bool isSkipped) = 0;
 
   /// <summary>
   /// ImGui のつまみで時刻を動かした。次の段階へ移るなら、その段階を返す（このままなら nullptr）
@@ -196,7 +196,7 @@ public:
 
   void Enter() override { GetOwner().BeginLeave(); }
 
-  std::unique_ptr<State> Update(Input *, bool) override {
+  std::unique_ptr<State> Update(Engine::Input *, bool) override {
     GetOwner().UpdateLeave(isStay_);
     return nullptr;
   }
@@ -222,7 +222,7 @@ public:
     owner.phaseTimer_ = owner.timer_ - owner.menuTime_;
   }
 
-  std::unique_ptr<State> Update(Input *input, bool) override;
+  std::unique_ptr<State> Update(Engine::Input *input, bool) override;
   std::unique_ptr<State> OnScrubbed() override;
 
   bool CanScrub() const override { return true; }
@@ -236,7 +236,7 @@ class StageSelectReturn::WakeState : public StageSelectReturn::State {
 public:
   using State::State;
 
-  std::unique_ptr<State> Update(Input *, bool isSkipped) override {
+  std::unique_ptr<State> Update(Engine::Input *, bool isSkipped) override {
     StageSelectReturn &owner = GetOwner();
     if (isSkipped) {
       owner.timer_ = owner.menuTime_;
@@ -261,7 +261,7 @@ public:
   const char *GetName() const override { return "Wake"; }
 };
 
-std::unique_ptr<StageSelectReturn::State> StageSelectReturn::MenuState::Update(Input *input, bool) {
+std::unique_ptr<StageSelectReturn::State> StageSelectReturn::MenuState::Update(Engine::Input *input, bool) {
   StageSelectReturn &owner = GetOwner();
   owner.UpdateWake();
   owner.UpdateGlow();
@@ -287,7 +287,7 @@ StageSelectReturn::~StageSelectReturn() = default;
 
 template <class Visitor>
 void StageSelectReturn::VisitConfigValues(Visitor &&visit) {
-  auto visitVector3 = [&](const std::string &key, Vector3 &v) {
+  auto visitVector3 = [&](const std::string &key, Engine::Vector3 &v) {
     visit(key + ".x", v.x);
     visit(key + ".y", v.y);
     visit(key + ".z", v.z);
@@ -369,37 +369,37 @@ void StageSelectReturn::SaveConfig() {
   SaveJsonFile(kConfigPath, root);
 }
 
-void StageSelectReturn::Initialize(SpriteRenderer *spriteRenderer) {
+void StageSelectReturn::Initialize(Engine::SpriteRenderer *spriteRenderer) {
   LoadConfig();
 
   // 画像を読み、基準点（anchor）を決めたスプライトを作る。大きさは画像のまま
-  const Vector2 kLeftCenter = {0.0f, 0.5f};
-  const Vector2 kCenter = {0.5f, 0.5f};
+  const Engine::Vector2 kLeftCenter = {0.0f, 0.5f};
+  const Engine::Vector2 kCenter = {0.5f, 0.5f};
   const std::string dir = "resources/UI/GameOver/";
-  plate_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
+  plate_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
   for (auto &edge : plateEdges_) {
-    edge = Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
+    edge = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
   }
-  title_ = Sprite::Create(spriteRenderer, dir + "route_title.png", kLeftCenter);
-  routeTrack_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
-  routeGlow_ = Sprite::Create(spriteRenderer, dir + "route_glow.png", kLeftCenter);
-  routeCore_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
-  startMark_ = Sprite::Create(spriteRenderer, dir + "route_dot.png", kCenter);
-  reachMark_ = Sprite::Create(spriteRenderer, dir + "route_diamond.png", kCenter);
-  bossMark_ = Sprite::Create(spriteRenderer, dir + "route_diamond.png", kCenter);
-  startLabel_ = Sprite::Create(spriteRenderer, dir + "route_start.png", kCenter);
-  bossLabel_ = Sprite::Create(spriteRenderer, dir + "route_boss.png", kCenter);
-  retry_ = Sprite::Create(spriteRenderer, dir + "retry.png", kLeftCenter);
-  stay_ = Sprite::Create(spriteRenderer, dir + "stay.png", kLeftCenter);
-  underline_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  title_ = Engine::Sprite::Create(spriteRenderer, dir + "route_title.png", kLeftCenter);
+  routeTrack_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  routeGlow_ = Engine::Sprite::Create(spriteRenderer, dir + "route_glow.png", kLeftCenter);
+  routeCore_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  startMark_ = Engine::Sprite::Create(spriteRenderer, dir + "route_dot.png", kCenter);
+  reachMark_ = Engine::Sprite::Create(spriteRenderer, dir + "route_diamond.png", kCenter);
+  bossMark_ = Engine::Sprite::Create(spriteRenderer, dir + "route_diamond.png", kCenter);
+  startLabel_ = Engine::Sprite::Create(spriteRenderer, dir + "route_start.png", kCenter);
+  bossLabel_ = Engine::Sprite::Create(spriteRenderer, dir + "route_boss.png", kCenter);
+  retry_ = Engine::Sprite::Create(spriteRenderer, dir + "retry.png", kLeftCenter);
+  stay_ = Engine::Sprite::Create(spriteRenderer, dir + "stay.png", kLeftCenter);
+  underline_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
   skipHold_ = std::make_unique<SkipHold>();
   skipHold_->Initialize(spriteRenderer);
 }
 
-void StageSelectReturn::Start(const Vector3 &dragonPos,
-                              const Vector3 &dragonRot,
-                              const Vector3 &baseCameraPos,
-                              const Vector3 &baseCameraRot, float progress) {
+void StageSelectReturn::Start(const Engine::Vector3 &dragonPos,
+                              const Engine::Vector3 &dragonRot,
+                              const Engine::Vector3 &baseCameraPos,
+                              const Engine::Vector3 &baseCameraRot, float progress) {
   isActive_ = true;
   state_ = std::make_unique<WakeState>(*this);
   timer_ = 0.0f;
@@ -418,7 +418,7 @@ void StageSelectReturn::Start(const Vector3 &dragonPos,
 
   // ドラゴンの向き（Y 軸まわりの角度）から、水平な前と右を求める
   forward_ = {std::sin(dragonRot.y), 0.0f, std::cos(dragonRot.y)};
-  right_ = Normalize(Cross(kWorldUp, forward_));
+  right_ = Engine::Normalize(Engine::Cross(kWorldUp, forward_));
 
   UpdateWake();
   UpdateGlow();
@@ -426,7 +426,7 @@ void StageSelectReturn::Start(const Vector3 &dragonPos,
   UpdateSprites();
 }
 
-void StageSelectReturn::Update(Input *input) {
+void StageSelectReturn::Update(Engine::Input *input) {
   if (!isActive_) {
     return;
   }
@@ -469,7 +469,7 @@ bool StageSelectReturn::IsDrivingDragon() const {
 
 bool StageSelectReturn::IsMenuShown() const { return state_->IsMenuShown(); }
 
-Vector3 StageSelectReturn::ToWorld(const Vector3 &offset) const {
+Engine::Vector3 StageSelectReturn::ToWorld(const Engine::Vector3 &offset) const {
   return basePos_ + right_ * offset.x + kWorldUp * offset.y +
          forward_ * offset.z;
 }
@@ -479,9 +479,9 @@ void StageSelectReturn::UpdateWake() {
   // 伏せて休む → 首を持ち上げて空を見上げる → 見上げたまま止まり、翼が少し動く
   //===========================
   const float lookUp =
-      EaseInOutCubic(Progress(timer_, lookUpTime_, lookUpSec_));
+      Engine::EaseInOutCubic(Engine::Progress(timer_, lookUpTime_, lookUpSec_));
   const float lookUpEnd = lookUpTime_ + lookUpSec_;
-  const float stir = EaseInOutCubic(Progress(timer_, lookUpEnd, stirSec_));
+  const float stir = Engine::EaseInOutCubic(Engine::Progress(timer_, lookUpEnd, stirSec_));
 
   // 伏せの姿勢は腹が浮くので、その分沈める
   dragonPos_ = basePos_ - kWorldUp * lieDepth_;
@@ -500,13 +500,13 @@ void StageSelectReturn::UpdateGlow() {
   // 竜の力の光：拠点に落ちてきたときは消えていて、見上げたあとかすかに戻る。傷は開いたまま暗い
   //===========================
   const float glowReturn =
-      EaseInOutCubic(Progress(timer_, glowReturnTime_, glowReturnSec_));
+      Engine::EaseInOutCubic(Engine::Progress(timer_, glowReturnTime_, glowReturnSec_));
   glow_.pattern = returnPattern_ * glowReturn;
   glow_.woundOpen = 1.0f;
   glow_.woundGlow = 0.0f;
 }
 
-Vector3 StageSelectReturn::SampleCameraKeys(Vector3 CameraKey::*offset) const {
+Engine::Vector3 StageSelectReturn::SampleCameraKeys(Engine::Vector3 CameraKey::*offset) const {
   //===========================
   // 節目を通る一本の曲線（右・上・前それぞれ3次エルミート曲線でつなぐ）
   // 途中の節目では止まらず、最初の節目は速く出て、最後の節目で止まる
@@ -529,13 +529,13 @@ Vector3 StageSelectReturn::SampleCameraKeys(Vector3 CameraKey::*offset) const {
                       kMinKeySpan);
   };
   // 区間 i の平均の傾き（1秒あたりの変化）
-  auto slope = [&](size_t i, float Vector3::*axis) {
+  auto slope = [&](size_t i, float Engine::Vector3::*axis) {
     return ((cameraKeys_[i + 1].*offset).*axis -
             (cameraKeys_[i].*offset).*axis) /
            span(i);
   };
   // 節目 k での傾き
-  auto keySlope = [&](size_t k, float Vector3::*axis) {
+  auto keySlope = [&](size_t k, float Engine::Vector3::*axis) {
     if (k == 0) {
       return slope(0, axis) * descentStartSpeed_;
     }
@@ -548,8 +548,8 @@ Vector3 StageSelectReturn::SampleCameraKeys(Vector3 CameraKey::*offset) const {
   const float segSpan = span(seg);
   const float t = std::clamp((timer_ - cameraKeys_[seg].time) / segSpan,
                              0.0f, 1.0f);
-  Vector3 result{};
-  for (float Vector3::*axis : {&Vector3::x, &Vector3::y, &Vector3::z}) {
+  Engine::Vector3 result{};
+  for (float Engine::Vector3::*axis : {&Engine::Vector3::x, &Engine::Vector3::y, &Engine::Vector3::z}) {
     result.*axis = Hermite((cameraKeys_[seg].*offset).*axis,
                            (cameraKeys_[seg + 1].*offset).*axis,
                            keySlope(seg, axis), keySlope(seg + 1, axis),
@@ -559,17 +559,17 @@ Vector3 StageSelectReturn::SampleCameraKeys(Vector3 CameraKey::*offset) const {
 }
 
 void StageSelectReturn::UpdateCamera() {
-  Vector3 cameraOffset = SampleCameraKeys(&CameraKey::cameraOffset);
-  Vector3 lookOffset = SampleCameraKeys(&CameraKey::lookOffset);
+  Engine::Vector3 cameraOffset = SampleCameraKeys(&CameraKey::cameraOffset);
+  Engine::Vector3 lookOffset = SampleCameraKeys(&CameraKey::lookOffset);
   if (isCameraMirrored_) {
     cameraOffset.x = -cameraOffset.x;
     lookOffset.x = -lookOffset.x;
   }
   cameraPos_ = ToWorld(cameraOffset);
-  cameraRot_ = LookRotation(cameraPos_, ToWorld(lookOffset));
+  cameraRot_ = Engine::LookRotation(cameraPos_, ToWorld(lookOffset));
 }
 
-bool StageSelectReturn::UpdateMenu(Input *input) {
+bool StageSelectReturn::UpdateMenu(Engine::Input *input) {
   // 下線を、選んでいる方へ動かす
   const float focusTarget = (focused_ == Choice::Retry) ? 0.0f : 1.0f;
   const float focusStep =
@@ -611,9 +611,9 @@ void StageSelectReturn::UpdateLeave(bool returnsCamera) {
   //===========================
   // UI を消し、伏せて見上げる姿勢から立ち姿勢へ戻す。拠点に残るときは、カメラをいつもの位置へ戻す
   //===========================
-  const float fade = Progress(phaseTimer_, 0.0f, leaveSec_);
+  const float fade = Engine::Progress(phaseTimer_, 0.0f, leaveSec_);
   leaveAlpha_ = 1.0f - fade;
-  const float remain = 1.0f - EaseInOutQuad(fade);
+  const float remain = 1.0f - Engine::EaseInOutQuad(fade);
   gesture_ = {};
   gesture_.lie = leaveGesture_.lie * remain;
   gesture_.lieChest = leaveGesture_.lieChest;
@@ -625,11 +625,11 @@ void StageSelectReturn::UpdateLeave(bool returnsCamera) {
   float endSec = leaveSec_;
   if (returnsCamera) {
     const float back =
-        EaseInOutCubic(Progress(phaseTimer_, 0.0f, stayCameraSec_));
-    cameraPos_ = Lerp(leaveCameraPos_, baseCameraPos_, back);
-    cameraRot_ = {LerpAngle(leaveCameraRot_.x, baseCameraRot_.x, back),
-                  LerpAngle(leaveCameraRot_.y, baseCameraRot_.y, back),
-                  LerpAngle(leaveCameraRot_.z, baseCameraRot_.z, back)};
+        Engine::EaseInOutCubic(Engine::Progress(phaseTimer_, 0.0f, stayCameraSec_));
+    cameraPos_ = Engine::Lerp(leaveCameraPos_, baseCameraPos_, back);
+    cameraRot_ = {Engine::LerpAngle(leaveCameraRot_.x, baseCameraRot_.x, back),
+                  Engine::LerpAngle(leaveCameraRot_.y, baseCameraRot_.y, back),
+                  Engine::LerpAngle(leaveCameraRot_.z, baseCameraRot_.z, back)};
     endSec = (std::max)(leaveSec_, stayCameraSec_);
   }
   if (phaseTimer_ >= endSec) {
@@ -647,41 +647,41 @@ void StageSelectReturn::UpdateSprites() {
       menuLeft_ - (startLabel_->GetSize().x - kLabelPad * 2.0f) * 0.5f;
   const bool isShown = state_->IsMenuShown();
   const float routeAlpha =
-      isShown ? EaseOutCubic(Progress(t, 0.0f, routeFadeSec_)) * leaveAlpha_
+      isShown ? Engine::EaseOutCubic(Engine::Progress(t, 0.0f, routeFadeSec_)) * leaveAlpha_
               : 0.0f;
   const float fillStart = routeFadeSec_;
   const float fillEnd = fillStart + routeFillSec_;
-  const float fill = EaseInOutCubic(Progress(t, fillStart, routeFillSec_));
+  const float fill = Engine::EaseInOutCubic(Engine::Progress(t, fillStart, routeFillSec_));
   const float choiceAlpha =
-      isShown ? EaseOutCubic(Progress(t, fillEnd, choiceFadeSec_)) * leaveAlpha_
+      isShown ? Engine::EaseOutCubic(Engine::Progress(t, fillEnd, choiceFadeSec_)) * leaveAlpha_
               : 0.0f;
   // 線が着いた瞬間に印が大きく光り、落ち着く（1 → 0）
   const float pop = isShown && t >= fillEnd
-                        ? 1.0f - EaseOutCubic(Progress(t, fillEnd, markPopSec_))
+                        ? 1.0f - Engine::EaseOutCubic(Engine::Progress(t, fillEnd, markPopSec_))
                         : 0.0f;
 
   // 線の位置（出撃・ボス・落ちた所）
   const float startX = menuLeft_;
   const float bossX = menuLeft_ + routeWidth_;
-  const float reachX = Lerp(startX, bossX, progress_);
+  const float reachX = Engine::Lerp(startX, bossX, progress_);
   const bool isBossReached = progress_ >= 1.0f;
   const float fillWidth = (reachX - startX) * fill;
 
-  auto place = [](Sprite &sprite, Vector2 pos, Vector2 size,
-                  const Vector3 &color, float alpha) {
+  auto place = [](Engine::Sprite &sprite, Engine::Vector2 pos, Engine::Vector2 size,
+                  const Engine::Vector3 &color, float alpha) {
     sprite.SetPosition(pos);
     sprite.SetSize(size);
     sprite.SetColor({color.x, color.y, color.z, alpha});
     sprite.Update(kUvTransform);
   };
   // 画像の大きさのまま置く
-  auto placeImage = [](Sprite &sprite, Vector2 pos, const Vector3 &color,
+  auto placeImage = [](Engine::Sprite &sprite, Engine::Vector2 pos, const Engine::Vector3 &color,
                        float alpha) {
     sprite.SetPosition(pos);
     sprite.SetColor({color.x, color.y, color.z, alpha});
     sprite.Update(kUvTransform);
   };
-  const Vector3 kWhite = {1.0f, 1.0f, 1.0f};
+  const Engine::Vector3 kWhite = {1.0f, 1.0f, 1.0f};
 
   // 後ろの板と縁の線は、空域名と同時に現れる
   const float plateWidth = kScreenWidth - plateLeft_;
@@ -714,13 +714,13 @@ void StageSelectReturn::UpdateSprites() {
   const float bossPop = isBossReached ? pop : 0.0f;
   const float bossSize = config.diamondSize * (1.0f + config.markPopScale * bossPop);
   place(*bossMark_, {bossX, routeY_}, {bossSize, bossSize},
-        Lerp(config.bossRedColor, kWhite, bossPop * config.bossPopWhiten), routeAlpha);
+        Engine::Lerp(config.bossRedColor, kWhite, bossPop * config.bossPopWhiten), routeAlpha);
   // 落ちた所の印：道中で落ちたときだけ、線が着いてから現れる
   const float reachAlpha =
       (!isBossReached && isShown && t >= fillEnd) ? leaveAlpha_ : 0.0f;
   const float reachSize = config.diamondSize * (1.0f + config.markPopScale * pop);
   place(*reachMark_, {reachX, routeY_}, {reachSize, reachSize},
-        Lerp(config.cyanColor, config.cyanCoreColor, pop), reachAlpha);
+        Engine::Lerp(config.cyanColor, config.cyanCoreColor, pop), reachAlpha);
   placeImage(*startLabel_, {startX, routeLabelY_}, kWhite, routeAlpha);
   placeImage(*bossLabel_, {bossX, routeLabelY_}, kWhite, routeAlpha);
 
@@ -728,21 +728,21 @@ void StageSelectReturn::UpdateSprites() {
   // 選択肢：選んでいない方を透かし（unfocusedBrightness_ で暗くもできる）、選んでいる方に下線を引く
   //===========================
   const float choiceLeft = textLeft - kChoicePad;
-  const Vector3 dim = {unfocusedBrightness_, unfocusedBrightness_,
+  const Engine::Vector3 dim = {unfocusedBrightness_, unfocusedBrightness_,
                        unfocusedBrightness_};
   const float retryFocus = 1.0f - focusPos_;
   const float stayFocus = focusPos_;
-  placeImage(*retry_, {choiceLeft, retryY_}, Lerp(dim, kWhite, retryFocus),
-             Lerp(unfocusedAlpha_, 1.0f, retryFocus) * choiceAlpha);
-  placeImage(*stay_, {choiceLeft, stayY_}, Lerp(dim, kWhite, stayFocus),
-             Lerp(unfocusedAlpha_, 1.0f, stayFocus) * choiceAlpha);
+  placeImage(*retry_, {choiceLeft, retryY_}, Engine::Lerp(dim, kWhite, retryFocus),
+             Engine::Lerp(unfocusedAlpha_, 1.0f, retryFocus) * choiceAlpha);
+  placeImage(*stay_, {choiceLeft, stayY_}, Engine::Lerp(dim, kWhite, stayFocus),
+             Engine::Lerp(unfocusedAlpha_, 1.0f, stayFocus) * choiceAlpha);
   // 下線の長さは、選んでいる方の文字の幅（縁の余白を除く）
   const float retryWidth = retry_->GetSize().x - kChoicePad * 2.0f;
   const float stayWidth = stay_->GetSize().x - kChoicePad * 2.0f;
-  const float easedFocus = EaseInOutCubic(focusPos_);
+  const float easedFocus = Engine::EaseInOutCubic(focusPos_);
   place(*underline_,
-        {textLeft, Lerp(retryY_, stayY_, easedFocus) + underlineOffset_},
-        {Lerp(retryWidth, stayWidth, easedFocus), config.underlineHeight}, config.goldColor,
+        {textLeft, Engine::Lerp(retryY_, stayY_, easedFocus) + underlineOffset_},
+        {Engine::Lerp(retryWidth, stayWidth, easedFocus), config.underlineHeight}, config.goldColor,
         choiceAlpha);
 }
 
@@ -827,17 +827,17 @@ void StageSelectReturn::DrawImGui() {
     ImGui::PopID();
   }
   ImGui::SeparatorText("UI");
-  ImGui::DragFloat("Menu Left", &menuLeft_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
-  ImGui::DragFloat("Plate Left", &plateLeft_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
-  ImGui::DragFloat("Plate Top", &plateTop_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
-  ImGui::DragFloat("Plate Height", &plateHeight_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Menu Left", &menuLeft_, 1.0f, 0.0f, Engine::WindowSystem::kClientWidthF);
+  ImGui::DragFloat("Plate Left", &plateLeft_, 1.0f, 0.0f, Engine::WindowSystem::kClientWidthF);
+  ImGui::DragFloat("Plate Top", &plateTop_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Plate Height", &plateHeight_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
   ImGui::SliderFloat("Plate Alpha", &plateAlpha_, 0.0f, 1.0f);
-  ImGui::DragFloat("Title Y", &titleY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
-  ImGui::DragFloat("Route Y", &routeY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
-  ImGui::DragFloat("Route Width", &routeWidth_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
-  ImGui::DragFloat("Route Label Y", &routeLabelY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
-  ImGui::DragFloat("Retry Y", &retryY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
-  ImGui::DragFloat("Stay Y", &stayY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Title Y", &titleY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Route Y", &routeY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Route Width", &routeWidth_, 1.0f, 0.0f, Engine::WindowSystem::kClientWidthF);
+  ImGui::DragFloat("Route Label Y", &routeLabelY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Retry Y", &retryY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Stay Y", &stayY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
   ImGui::DragFloat("Underline Offset", &underlineOffset_, 0.5f, 0.0f, 60.0f);
   ImGui::SliderFloat("Unfocused Brightness", &unfocusedBrightness_, 0.0f, 1.0f);
   ImGui::SliderFloat("Unfocused Alpha", &unfocusedAlpha_, 0.0f, 1.0f);

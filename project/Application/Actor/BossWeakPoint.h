@@ -17,7 +17,7 @@ public:
     // 親となるボスを設定
     void SetBoss(Boss* boss) { boss_ = boss; }
     // ボス中心からの相対配置オフセットを設定
-    void SetOffset(const Vector3& offset);
+    void SetOffset(const Engine::Vector3& offset);
 
     void SetId(int id) { id_ = id; }
     int GetId() const { return id_; }
@@ -25,7 +25,7 @@ public:
 private:
     int id_ = 0;
     Boss* boss_ = nullptr;
-    Vector3 offset_ = {0.0f, 0.0f, 0.0f};
-    Vector3 baseOffset_ = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 offset_ = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 baseOffset_ = {0.0f, 0.0f, 0.0f};
     float bobbingTimer_ = 0.0f; // フワフワ動かすためのタイマー
 };

@@ -4,6 +4,8 @@
 #include <utility>
 #include <wrl.h>
 
+namespace Engine {
+
 class ResourceObject {
 
 public:
@@ -19,3 +21,5 @@ public:
 private:
   Microsoft::WRL::ComPtr<ID3D12Resource> resource_;
 };
+
+} // namespace Engine

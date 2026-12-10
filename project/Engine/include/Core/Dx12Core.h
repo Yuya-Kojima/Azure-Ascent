@@ -11,6 +11,8 @@
 #include <wrl.h>
 #include <unordered_map>
 
+namespace Engine {
+
 // 画面全体を覆う三角形の頂点の数
 inline constexpr UINT kFullscreenTriangleVertexCount = 3;
 
@@ -21,7 +23,7 @@ inline constexpr UINT AlignConstantBufferSize(size_t size) {
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
-CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Vector4& clearColor);
+CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Engine::Vector4& clearColor);
 
 class Dx12Core {
 private:
@@ -440,3 +442,5 @@ public:
 public:
   size_t GetSwapChainResourceNum() const { return swapChainResources.size(); }
 };
+
+} // namespace Engine

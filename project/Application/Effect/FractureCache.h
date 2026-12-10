@@ -6,7 +6,7 @@
 #include <memory>
 #include <utility>
 
-class Model;
+namespace Engine { class Model; }
 class FracturePieceSet;
 
 /// <summary>
@@ -23,26 +23,26 @@ public: // メンバ関数
   /// モデルを割って形セットを保存する（ロード時に呼ぶ。作成済みなら何もしない）
   /// </summary>
   /// <param name="model">割るモデル（凸で閉じていること）</param>
-  void Prebuild(const Model *model);
+  void Prebuild(const Engine::Model *model);
 
   /// <summary>
   /// 種の数を指定してモデルを割り、形セットを保存する（作成済みなら何もしない）
   /// </summary>
   /// <param name="model">割るモデル（凸で閉じていること）</param>
   /// <param name="seedCount">種の数（≒ 破片の数）</param>
-  void Prebuild(const Model *model, int seedCount);
+  void Prebuild(const Engine::Model *model, int seedCount);
 
   /// <summary>
   /// 保存した形セットを探す
   /// </summary>
   /// <returns>見つからなければ nullptr（呼び出し側は旧演出に戻す）</returns>
-  const FracturePieceSet *Find(const Model *model) const;
+  const FracturePieceSet *Find(const Engine::Model *model) const;
 
   /// <summary>
   /// 種の数を指定して、保存した形セットを探す
   /// </summary>
   /// <returns>見つからなければ nullptr</returns>
-  const FracturePieceSet *Find(const Model *model, int seedCount) const;
+  const FracturePieceSet *Find(const Engine::Model *model, int seedCount) const;
 
   /// <summary>
   /// 形セットを全部捨てる（GPU バッファを持つので、デバイスを消す前に呼ぶこと）
@@ -80,7 +80,7 @@ private: // メンバ関数
 
 private: // メンバ変数
   // （モデル, 種の数）→ そのモデルをその種の数で割った形セット
-  std::map<std::pair<const Model *, int>, std::unique_ptr<FracturePieceSet>> sets_;
+  std::map<std::pair<const Engine::Model *, int>, std::unique_ptr<FracturePieceSet>> sets_;
 
   // 撃破時の爆発の調整値
   FractureDebris::Params debrisParams_;

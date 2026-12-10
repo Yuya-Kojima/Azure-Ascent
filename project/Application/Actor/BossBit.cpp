@@ -14,7 +14,7 @@ void BossBit::Initialize() {
     }
 }
 
-void BossBit::SetOffset(const Vector3& offset) {
+void BossBit::SetOffset(const Engine::Vector3& offset) {
     baseOffset_ = offset;
     offset_ = offset;
 }
@@ -46,11 +46,11 @@ void BossBit::Update() {
 
     if (!isDead_ && boss_) {
         // 親のスケールと向きを取得
-        Vector3 bossScale = boss_->GetTransform().scale;
-        Vector3 bossRot = boss_->GetTransform().rotate;
+        Engine::Vector3 bossScale = boss_->GetTransform().scale;
+        Engine::Vector3 bossRot = boss_->GetTransform().rotate;
         
         // 退避中であっても物理的な移動は行わず、元の位置を維持する
-        Vector3 targetOffset = baseOffset_;
+        Engine::Vector3 targetOffset = baseOffset_;
         
         // 滑らかに移動させる
         const BossConfig &config = boss_->GetConfig();

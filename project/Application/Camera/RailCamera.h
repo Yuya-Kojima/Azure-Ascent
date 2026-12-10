@@ -11,7 +11,7 @@
 /// <summary>
 /// スプライン曲線（Catmull-Rom）に沿って移動するレールカメラ
 /// </summary>
-class RailCamera : public ICamera {
+class RailCamera : public Engine::ICamera {
 public:
   // レールの線からカメラまでの高さ（m）
   static constexpr float kRailHeight_ = 2.5f;
@@ -57,7 +57,7 @@ public:
   /// 初期化
   /// </summary>
   /// <param name="waypoints">通過する座標のリスト</param>
-  void Initialize(const std::vector<Vector3>& waypoints);
+  void Initialize(const std::vector<Engine::Vector3>& waypoints);
 
   /// <summary>
   /// 毎フレームの更新処理
@@ -70,10 +70,10 @@ public:
   void Shake(float intensity, float duration);
 
   // --- ICamera インターフェースの実装 ---
-  const Matrix4x4& GetViewMatrix() const override { return viewMatrix_; }
-  const Matrix4x4& GetProjectionMatrix() const override { return projectionMatrix_; }
-  const Matrix4x4& GetViewProjectionMatrix() const override { return viewProjectionMatrix_; }
-  Vector3 GetTranslate() const override { return transform_.translate; }
+  const Engine::Matrix4x4& GetViewMatrix() const override { return viewMatrix_; }
+  const Engine::Matrix4x4& GetProjectionMatrix() const override { return projectionMatrix_; }
+  const Engine::Matrix4x4& GetViewProjectionMatrix() const override { return viewProjectionMatrix_; }
+  Engine::Vector3 GetTranslate() const override { return transform_.translate; }
 
   // ゲッター/セッター
   void SetSpeed(float speed) { speed_ = speed; }
@@ -100,7 +100,7 @@ public:
   /// <param name="inSeconds">押し込む秒数</param>
   /// <param name="holdSeconds">保つ秒数</param>
   /// <param name="outSeconds">戻す秒数</param>
-  void PunchZoom(const Vector3& anchor, float fovScale, float inSeconds, float holdSeconds,
+  void PunchZoom(const Engine::Vector3& anchor, float fovScale, float inSeconds, float holdSeconds,
                  float outSeconds);
 
   /// <summary>
@@ -119,7 +119,7 @@ public:
   /// 注視・画角・顔の向きの止め・速さの倍率を、何もしていない状態に戻す
   /// </summary>
   void ResetEventControls();
-  const Vector3& GetRotate() const { return transform_.rotate; }
+  const Engine::Vector3& GetRotate() const { return transform_.rotate; }
   bool IsFinished() const { return isFinished_; }
   float GetT() const { return t_; }
   void SetT(float t) { 
@@ -134,32 +134,32 @@ public:
   // 自動進行フラグ
   void SetAutoMove(bool autoMove) { isAutoMove_ = autoMove; }
   bool GetAutoMove() const { return isAutoMove_; }
-  const std::vector<Vector3>& GetWaypoints() const { return waypoints_; }
-  std::vector<Vector3>& GetWaypointsRef() { return waypoints_; }
+  const std::vector<Engine::Vector3>& GetWaypoints() const { return waypoints_; }
+  std::vector<Engine::Vector3>& GetWaypointsRef() { return waypoints_; }
 
   /// <summary>
   /// 進行度tから現在の座標を計算する
   /// </summary>
-  Vector3 CalcPosition(float t) const;
+  Engine::Vector3 CalcPosition(float t) const;
 
       /// <summary>
   /// 進行度tにおける接線ベクトルを計算する
   /// </summary>
-  Vector3 CalcTangent(float t) const;
+  Engine::Vector3 CalcTangent(float t) const;
 
   // レールの基準座標・ベクトル（カメラのシェイクや首振りの影響を受けない、レールそのものの位置・向き）
-  const Vector3& GetRailPosition() const { return railPos_; }
-  const Vector3& GetRailForward() const { return railForward_; }
-  const Vector3& GetRailRight() const { return railRight_; }
-  const Vector3& GetRailUp() const { return railUp_; }
+  const Engine::Vector3& GetRailPosition() const { return railPos_; }
+  const Engine::Vector3& GetRailForward() const { return railForward_; }
+  const Engine::Vector3& GetRailRight() const { return railRight_; }
+  const Engine::Vector3& GetRailUp() const { return railUp_; }
 
   // カメラの構図: レールに、見下ろし・注視対象・顔の向きのキーを足した位置と向き（自機についていく首振り・バンク・揺れの前）
   // 自機はこの位置の前に置かれ、right・up の向きに動く
   struct Framing {
-    Vector3 position = {0.0f, 0.0f, 0.0f};
-    Vector3 forward = {0.0f, 0.0f, 1.0f};
-    Vector3 right = {1.0f, 0.0f, 0.0f};
-    Vector3 up = {0.0f, 1.0f, 0.0f};
+    Engine::Vector3 position = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 forward = {0.0f, 0.0f, 1.0f};
+    Engine::Vector3 right = {1.0f, 0.0f, 0.0f};
+    Engine::Vector3 up = {0.0f, 1.0f, 0.0f};
   };
   const Framing& GetFraming() const { return framing_; }
 
@@ -167,16 +167,16 @@ public:
   /// 画面の上で、構図の前 config_.lookDistance の所から右へ x・上へ y（m）ずれて見えるように自機が立つ、構図の上の位置
   /// カメラは自機のずれの kFollowWeight の割合だけ首を振ってついていき、その分だけ画面の上のずれが縮むので、縮む分を足して返す
   /// </summary>
-  Vector2 ToFramingOffset(Vector2 viewOffset) const {
+  Engine::Vector2 ToFramingOffset(Engine::Vector2 viewOffset) const {
     return {viewOffset.x / (1.0f - config_.followWeightX), viewOffset.y / (1.0f - config_.followWeightY)};
   }
 
 private:
-  Transform transform_;
-  Matrix4x4 worldMatrix_;
-  Matrix4x4 viewMatrix_;
-  Matrix4x4 projectionMatrix_;
-  Matrix4x4 viewProjectionMatrix_;
+  Engine::Transform transform_;
+  Engine::Matrix4x4 worldMatrix_;
+  Engine::Matrix4x4 viewMatrix_;
+  Engine::Matrix4x4 projectionMatrix_;
+  Engine::Matrix4x4 viewProjectionMatrix_;
 
   float fov_;
   float aspectRatio_;
@@ -216,7 +216,7 @@ private:
   float lookReleaseSeconds_ = 0.0f;  // 今の t の値へ戻し切る秒数（0 なら戻っている）
 
   // 画角を狭めて、保って、戻す
-  Vector3 zoomPunchAnchor_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 zoomPunchAnchor_ = {0.0f, 0.0f, 0.0f};
   float zoomPunchFovScale_ = 1.0f;
   float zoomPunchIn_ = 0.0f;
   float zoomPunchHold_ = 0.0f;
@@ -235,7 +235,7 @@ private:
   float eventSpeedSeconds_ = 0.0f;
 
   // レール移動用
-  std::vector<Vector3> waypoints_; // 通過ポイント
+  std::vector<Engine::Vector3> waypoints_; // 通過ポイント
   float t_ = 0.0f; // 現在の進行度
   float speed_ = 0.5f; // 進行スピード
   float speedScale_ = 1.0f; // 進行スピードに掛ける割合
@@ -255,18 +255,18 @@ private:
   Framing framing_;
 
   // プレイヤー連動用
-  Vector3 playerWorldPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 playerWorldPos_ = {0.0f, 0.0f, 0.0f};
 
-  Vector3 railPos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 railForward_ = {0.0f, 0.0f, 1.0f};
-  Vector3 railRight_ = {1.0f, 0.0f, 0.0f};
-  Vector3 railUp_ = {0.0f, 1.0f, 0.0f};
+  Engine::Vector3 railPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 railForward_ = {0.0f, 0.0f, 1.0f};
+  Engine::Vector3 railRight_ = {1.0f, 0.0f, 0.0f};
+  Engine::Vector3 railUp_ = {0.0f, 1.0f, 0.0f};
 
 public:
-  void SetPlayerWorldPosition(const Vector3& pos) { playerWorldPos_ = pos; }
+  void SetPlayerWorldPosition(const Engine::Vector3& pos) { playerWorldPos_ = pos; }
   
   // 構図の注視点を point へ weight（0〜1）の割合で寄せる。注視する間は毎フレーム呼ぶ
-  void SetFocus(const Vector3& point, float weight) {
+  void SetFocus(const Engine::Vector3& point, float weight) {
     focusPoint_ = point;
     focusWeight_ = weight;
   }
@@ -274,9 +274,9 @@ public:
   void ClearFocus() { focusWeight_ = 0.0f; }
 
   // 画角の初期値（ラジアン）
-  static constexpr float kDefaultFov_ = 45.0f * (std::numbers::pi_v<float> / kHalfCircleDegrees);
+  static constexpr float kDefaultFov_ = 45.0f * (std::numbers::pi_v<float> / Engine::kHalfCircleDegrees);
 
 private:
-  Vector3 focusPoint_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 focusPoint_ = {0.0f, 0.0f, 0.0f};
   float focusWeight_ = 0.0f;
 };

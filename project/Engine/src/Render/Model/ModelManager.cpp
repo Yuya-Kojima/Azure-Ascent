@@ -6,6 +6,8 @@
 #include <cassert>
 #include <filesystem>
 
+namespace Engine {
+
 bool ModelManager::isFinalized_ = false;
 
 namespace fs = std::filesystem;
@@ -66,7 +68,7 @@ void ModelManager::Finalize() {
   isFinalized_ = true;
 }
 
-void ModelManager::Initialize(Dx12Core *dx12Core) {
+void ModelManager::Initialize(Engine::Dx12Core *dx12Core) {
 
   modelRenderer = std::make_unique<ModelRenderer>();
   modelRenderer->Initialize(dx12Core);
@@ -85,13 +87,13 @@ void ModelManager::CreateBuiltinPrimitives() {
   constexpr uint32_t kCrystalSegments = 6;
   constexpr float kDefaultHalfRadius = 0.5f;
 
-  registerPrimitive("__builtin_cylinder", RC::MeshGenerator::GenerateCylinder(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments));
-  registerPrimitive("__builtin_box", RC::MeshGenerator::GenerateBox(1.0f, 1.0f, 1.0f));
-  registerPrimitive("__builtin_sphere", RC::MeshGenerator::GenerateSphere(1.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
-  registerPrimitive("__builtin_capsule", RC::MeshGenerator::GenerateCapsule(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
-  registerPrimitive("__builtin_cone", RC::MeshGenerator::GenerateCone(kDefaultHalfRadius, 1.0f, kDefaultPrimitiveSegments));
-  registerPrimitive("__builtin_plane", RC::MeshGenerator::GeneratePlane(1.0f, 1.0f, 1, 1));
-  registerPrimitive("__builtin_crystal", RC::MeshGenerator::GenerateCrystal(kDefaultHalfRadius, 2.0f, kCrystalSegments));
+  registerPrimitive("__builtin_cylinder", MeshGenerator::GenerateCylinder(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_box", MeshGenerator::GenerateBox(1.0f, 1.0f, 1.0f));
+  registerPrimitive("__builtin_sphere", MeshGenerator::GenerateSphere(1.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_capsule", MeshGenerator::GenerateCapsule(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_cone", MeshGenerator::GenerateCone(kDefaultHalfRadius, 1.0f, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_plane", MeshGenerator::GeneratePlane(1.0f, 1.0f, 1, 1));
+  registerPrimitive("__builtin_crystal", MeshGenerator::GenerateCrystal(kDefaultHalfRadius, 2.0f, kCrystalSegments));
 }
 
 void ModelManager::LoadModel(const std::string &filePath) {
@@ -126,7 +128,7 @@ void ModelManager::LoadModel(const std::string &filePath) {
       models.insert(std::make_pair(resolved, std::move(model)));
   } catch (const std::exception& e) {
       // 失敗した場合はエラーログを出力し、マップには登録せず、失敗したパスとして覚える
-      Logger::Log(std::string("[ModelManager] Failed to load model: ") + resolved + " - " + e.what() + "\n");
+      Engine::Logger::Log(std::string("[ModelManager] Failed to load model: ") + resolved + " - " + e.what() + "\n");
       failedModels_.insert(resolved);
   }
 
@@ -151,3 +153,5 @@ Model *ModelManager::FindModel(const std::string &filePath) {
   // ファイル名一致なし
   return nullptr;
 }
+
+} // namespace Engine

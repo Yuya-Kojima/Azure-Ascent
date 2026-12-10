@@ -34,9 +34,9 @@ const char *const kEyePrefab = "ZakoEye";
 const char *const kArrowPrefab = "ZakoArrow";
 
 // ゲームのカメラ（RailCamera）と同じ縦の画角
-const float kFovY = 45.0f * (std::numbers::pi_v<float> / kHalfCircleDegrees);
+const float kFovY = 45.0f * (std::numbers::pi_v<float> / Engine::kHalfCircleDegrees);
 // 画面の縦のピクセル数
-const float kScreenHeight = WindowSystem::kClientHeightF;
+const float kScreenHeight = Engine::WindowSystem::kClientHeightF;
 // 敵の大きさ（いちばん長い辺）
 const float kEnemySize = 6.0f;
 // 画面での大きさのスライダーの範囲（ピクセル）
@@ -59,7 +59,7 @@ const float kBackdropSize = 4000.0f;
 // 背景の板の色の目安 1 つぶん
 struct BackdropPreset {
   const char *label; // ImGui のボタンの名前
-  Vector3 color;     // 板の色
+  Engine::Vector3 color;     // 板の色
 };
 // 区間ごとの背景の板の色の表（最初の色を起動時の色にする）
 const std::array<BackdropPreset, 3> kBackdropPresets = {{
@@ -79,19 +79,19 @@ const float kAngledYaw = 0.75f * std::numbers::pi_v<float>;
 const float kSmallTargetPixels = 35.0f;
 const float kLargeTargetPixels = 65.0f;
 const int kKillDamage = 999; // 一撃で倒せるダメージ
-const Vector3 kDebugCameraPosition = {0.0f, 10.0f, -20.0f}; // デバッグカメラの最初の位置
+const Engine::Vector3 kDebugCameraPosition = {0.0f, 10.0f, -20.0f}; // デバッグカメラの最初の位置
 
 // 「A と B を並べる」ときの B の向き 1 つぶん
 struct ArrowFacingInfo {
   const char *label; // ImGui の選択肢の名前
-  Vector3 rotate;    // 前 +Z を回す角度
+  Engine::Vector3 rotate;    // 前 +Z を回す角度
   bool spins;        // 回し続けるか（回した角度を Y に足す）
 };
 // B の向きの表。ZakoViewScene::ArrowFacing の並びと同じ
 const std::array<ArrowFacingInfo, 5> kArrowFacings = {{
-    {"正面", {0.0f, kPi, 0.0f}, false},
-    {"真横", {0.0f, kPi * 0.5f, 0.0f}, false},
-    {"真上", {-kPi * 0.5f, 0.0f, 0.0f}, false}, // 背中（+Y）をカメラ（-Z）へ
+    {"正面", {0.0f, Engine::kPi, 0.0f}, false},
+    {"真横", {0.0f, Engine::kPi * 0.5f, 0.0f}, false},
+    {"真上", {-Engine::kPi * 0.5f, 0.0f, 0.0f}, false}, // 背中（+Y）をカメラ（-Z）へ
     {"斜め", {kAngledPitch, kAngledYaw, 0.0f}, false},
     {"回す", {kSpinPitch, 0.0f, 0.0f}, true},
 }};
@@ -100,11 +100,11 @@ const std::array<ArrowFacingInfo, 5> kArrowFacings = {{
 const int kHitFlashInterval = 60;
 
 // 1フレームの時間（秒）
-const float kFrameTime = kFixedDeltaTime;
+const float kFrameTime = Engine::kFixedDeltaTime;
 
 // 被弾の色
-const Vector4 kRedHitFlash = {1.0f, 0.0f, 0.0f, 1.0f};
-const Vector4 kWhiteHitFlash = {1.0f, 1.0f, 1.0f, 1.0f};
+const Engine::Vector4 kRedHitFlash = {1.0f, 0.0f, 0.0f, 1.0f};
+const Engine::Vector4 kWhiteHitFlash = {1.0f, 1.0f, 1.0f, 1.0f};
 
 std::string GetPrefabFilePath(const std::string &prefabName) {
   return "resources/prefabs/" + prefabName + ".prefab";
@@ -114,46 +114,46 @@ bool LoadJson(const std::string &path, nlohmann::json &root) {
   return LoadJsonFile(path, root) && root.is_object();
 }
 
-Vector3 ReadVector3(const nlohmann::json &value) {
+Engine::Vector3 ReadVector3(const nlohmann::json &value) {
   return {value[0].get<float>(), value[1].get<float>(), value[2].get<float>()};
 }
 
-nlohmann::json ToJson(const Vector3 &v) { return {v.x, v.y, v.z}; }
+nlohmann::json ToJson(const Engine::Vector3 &v) { return {v.x, v.y, v.z}; }
 } // namespace
 
 ZakoViewScene::ZakoViewScene() = default;
 
 ZakoViewScene::~ZakoViewScene() = default;
 
-void ZakoViewScene::Initialize(EngineBase *engine) {
+void ZakoViewScene::Initialize(Engine::EngineBase *engine) {
 
   // 基底クラスの初期化（PostProcessの生成など）
-  BaseScene::Initialize(engine);
+  Engine::BaseScene::Initialize(engine);
 
   // 参照をコピー
   engine_ = engine;
 
   // 前のシーンの弾や破片を消す
-  ActorManager::GetInstance()->Clear();
+  Engine::ActorManager::GetInstance()->Clear();
 
   // ゲームと同じ画角のカメラ（原点から +Z を見る）
-  camera_ = std::make_unique<GameCamera>();
+  camera_ = std::make_unique<Engine::GameCamera>();
   camera_->SetFovY(kFovY);
   camera_->SetTranslate({0.0f, 0.0f, 0.0f});
   camera_->SetRotate({0.0f, 0.0f, 0.0f});
   camera_->Update();
 
-  debugCamera_ = std::make_unique<DebugCamera>();
+  debugCamera_ = std::make_unique<Engine::DebugCamera>();
   debugCamera_->Initialize(kDebugCameraPosition);
 
   // 空（GamePlayScene と同じ作り方）
-  skybox_ = Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
+  skybox_ = Engine::Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
 
   lighting_ = std::make_unique<StageLighting>();
   lighting_->Initialize();
 
   // 背景の板
-  backdrop_ = std::make_unique<Object3d>();
+  backdrop_ = std::make_unique<Engine::Object3d>();
   backdrop_->Initialize(engine_->GetObject3dRenderer());
   backdrop_->SetModel("__builtin_box");
   backdrop_->SetEnableLighting(false);
@@ -167,7 +167,7 @@ void ZakoViewScene::Initialize(EngineBase *engine) {
 
 void ZakoViewScene::Finalize() {
   placed_.clear();
-  ActorManager::GetInstance()->Clear();
+  Engine::ActorManager::GetInstance()->Clear();
   // 平行光源は全シーン共通なので、このシーンで足した環境光と逆光の縁を外しておく
   StageLighting::ResetSharedLight(engine_->GetObject3dRenderer());
 }
@@ -182,11 +182,11 @@ float ZakoViewScene::GetDistance() const {
 void ZakoViewScene::Respawn() {
   placed_.clear();
 
-  auto add = [this](const char *prefabName, const Vector3 &offset,
+  auto add = [this](const char *prefabName, const Engine::Vector3 &offset,
                     bool isArrow) {
     Placed placed;
     placed.enemy =
-        PrefabManager::GetInstance()->InstantiateEnemy(prefabName, Transform{});
+        PrefabManager::GetInstance()->InstantiateEnemy(prefabName, Engine::Transform{});
     placed.offset = offset;
     placed.isArrow = isArrow;
     placed_.push_back(std::move(placed));
@@ -199,7 +199,7 @@ void ZakoViewScene::Respawn() {
     break;
   case Layout::kEyeRing:
     for (int i = 0; i < kRingCount; ++i) {
-      const float angle = 2.0f * kPi * static_cast<float>(i) /
+      const float angle = 2.0f * Engine::kPi * static_cast<float>(i) /
                           static_cast<float>(kRingCount);
       add(kEyePrefab,
           {kRingRadius * std::cos(angle), kRingRadius * std::sin(angle), 0.0f},
@@ -228,7 +228,7 @@ void ZakoViewScene::ApplyToEnemies() {
     Enemy *enemy = placed.enemy.get();
 
     // 位置
-    Vector3 position = {placed.offset.x, placed.offset.y, distance};
+    Engine::Vector3 position = {placed.offset.x, placed.offset.y, distance};
     if (layout_ == Layout::kArrowRow) {
       position.x = std::fmod(placed.offset.x - rowShift_ + rowLength * 1.5f,
                              rowLength) -
@@ -237,10 +237,10 @@ void ZakoViewScene::ApplyToEnemies() {
     enemy->GetTransform().translate = position;
 
     // 向き（前 +Z を回す。A は目をカメラへ向ける）
-    Vector3 rotate = {0.0f, kPi, 0.0f};
+    Engine::Vector3 rotate = {0.0f, Engine::kPi, 0.0f};
     if (placed.isArrow) {
       if (layout_ == Layout::kArrowRow) {
-        rotate = {0.0f, -kPi * 0.5f, 0.0f}; // 鼻先を左（-X）へ
+        rotate = {0.0f, -Engine::kPi * 0.5f, 0.0f}; // 鼻先を左（-X）へ
       } else {
         const ArrowFacingInfo &facing = kArrowFacings[static_cast<size_t>(arrowFacing_)];
         rotate = facing.rotate;
@@ -266,7 +266,7 @@ void ZakoViewScene::ApplyToEnemies() {
 void ZakoViewScene::Update() {
 
   // カメラ
-  const ICamera *activeCamera = camera_.get();
+  const Engine::ICamera *activeCamera = camera_.get();
   if (useDebugCamera_) {
     debugCamera_->Update(*engine_->GetInputManager());
     activeCamera = debugCamera_->GetCamera();
@@ -312,7 +312,7 @@ void ZakoViewScene::Update() {
                 [](const Placed &placed) { return placed.enemy->IsDead(); });
 
   // 撃破の破片とエフェクト
-  ActorManager::GetInstance()->Update();
+  Engine::ActorManager::GetInstance()->Update();
   EffectManager::GetInstance()->Update(activeCamera);
 }
 
@@ -450,7 +450,7 @@ void ZakoViewScene::LoadLook() {
   // 被弾の色は、白が書いてあれば白、なければ赤（プレハブにない敵と同じ）
   look_.whiteHitFlash = false;
   if (root.contains("hitFlashColor")) {
-    const Vector3 flash = ReadVector3(root["hitFlashColor"]);
+    const Engine::Vector3 flash = ReadVector3(root["hitFlashColor"]);
     look_.whiteHitFlash = (flash.y > 0.5f && flash.z > 0.5f);
   }
 }
@@ -507,11 +507,11 @@ void ZakoViewScene::Draw3D() {
   }
 
   // 撃破の破片
-  ActorManager::GetInstance()->Draw3D();
+  Engine::ActorManager::GetInstance()->Draw3D();
 
   // 撃破のエフェクト（ルートシグネチャが変わるため、3Dモデル描画後に）
-  ParticleManager::GetInstance()->Update();
-  ParticleManager::GetInstance()->Emit();
+  Engine::ParticleManager::GetInstance()->Update();
+  Engine::ParticleManager::GetInstance()->Emit();
   EffectManager::GetInstance()->Draw();
 }
 

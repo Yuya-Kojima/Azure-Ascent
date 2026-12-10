@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <cmath>
 
-ParticleEmitter::ParticleEmitter(IParticleEmitter* targetEmitter, const Vector3 &center,
-                                 const Vector3 &halfSize, int count, float frequency,
-                                 const Vector3 &baseVel, const Vector3 &velRandom,
+namespace Engine {
+
+ParticleEmitter::ParticleEmitter(IParticleEmitter* targetEmitter, const Engine::Vector3 &center,
+                                 const Engine::Vector3 &halfSize, int count, float frequency,
+                                 const Engine::Vector3 &baseVel, const Engine::Vector3 &velRandom,
                                  float lifeMin, float lifeMax) {
 
   targetEmitter_ = targetEmitter;
@@ -23,7 +25,7 @@ ParticleEmitter::ParticleEmitter(IParticleEmitter* targetEmitter, const Vector3 
   SetLifeRange(lifeMin, lifeMax);
 }
 
-void ParticleEmitter::SetHalfSize(const Vector3 &halfSize) {
+void ParticleEmitter::SetHalfSize(const Engine::Vector3 &halfSize) {
   halfSize_.x = (std::max)(0.0f, halfSize.x);
   halfSize_.y = (std::max)(0.0f, halfSize.y);
   halfSize_.z = (std::max)(0.0f, halfSize.z);
@@ -73,7 +75,7 @@ void ParticleEmitter::SetLifeRange(float lifeMin, float lifeMax) {
 
 void ParticleEmitter::Update() {
 
-  const float deltaTime = kFixedDeltaTime;
+  const float deltaTime = Engine::kFixedDeltaTime;
 
   // frequencyが無効なら自動発生しない
   if (frequency_ <= 0.0f || count_ <= 0) {
@@ -114,10 +116,12 @@ void ParticleEmitter::Emit() {
   }
 }
 
-void ParticleEmitter::Emit(const Vector4 &overrideColor) {
+void ParticleEmitter::Emit(const Engine::Vector4 &overrideColor) {
 
   auto tmp = color_;
   color_ = overrideColor;
   Emit();
   color_ = tmp;
 }
+
+} // namespace Engine

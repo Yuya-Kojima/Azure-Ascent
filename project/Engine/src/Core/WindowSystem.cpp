@@ -9,6 +9,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd,
                                                              LPARAM lParam);
 #endif // USE_IMGUI
 
+namespace Engine {
+
 LRESULT WindowSystem::WindowProc(HWND hwnd, UINT msg, WPARAM wparam,
                                  LPARAM lparam) {
 #ifdef USE_IMGUI
@@ -105,3 +107,5 @@ bool WindowSystem::ProcessMessage() {
 
   return false;
 }
+
+} // namespace Engine

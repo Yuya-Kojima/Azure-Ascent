@@ -1,6 +1,8 @@
 #include "Debug/ImGuiManager.h"
 #include <imgui_internal.h>
 
+namespace Engine {
+
 void ImGuiManager::Initialize([[maybe_unused]] WindowSystem *winApp,
                               [[maybe_unused]] Dx12Core *dx12Core,
                               [[maybe_unused]] SrvManager *srvManager) {
@@ -195,3 +197,5 @@ void ImGuiManager::Draw() {
 
 #endif // USE_IMGUI
 }
+
+} // namespace Engine

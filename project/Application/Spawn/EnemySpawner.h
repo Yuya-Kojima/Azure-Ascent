@@ -13,10 +13,10 @@
 class Boss;
 class BossConfig;
 class InterceptCue;
-class Object3dRenderer;
+namespace Engine { class Object3dRenderer; }
 class Player;
 class RailCamera;
-class SpriteRenderer;
+namespace Engine { class SpriteRenderer; }
 struct ZakoBehaviorConfig;
 
 /// <summary>
@@ -25,9 +25,9 @@ struct ZakoBehaviorConfig;
 struct SpawnContext {
   RailCamera *camera = nullptr;                 // レールカメラ
   Player *player = nullptr;                     // 自機
-  Object3dRenderer *object3dRenderer = nullptr; // モデルの描画係
-  SpriteRenderer *spriteRenderer = nullptr;     // スプライトの描画係
-  const std::unordered_map<std::string, std::vector<Vector3>> *splines =
+  Engine::Object3dRenderer *object3dRenderer = nullptr; // モデルの描画係
+  Engine::SpriteRenderer *spriteRenderer = nullptr;     // スプライトの描画係
+  const std::unordered_map<std::string, std::vector<Engine::Vector3>> *splines =
       nullptr;                         // 名前つきの道筋
   InterceptCue *interceptCue = nullptr; // 迎撃の印
   const BossConfig *bossConfig = nullptr; // ボスの調整値
@@ -64,6 +64,6 @@ protected:
   /// 出す位置。ev.isWorldSpace ならワールドの位置 ev.spawnOffset そのまま、
   /// そうでなければ今のレールの基準の位置から、レールの右・上・前へ ev.spawnOffset だけずらした位置
   /// </summary>
-  static Vector3 CalcSpawnPosition(const SpawnEvent &ev,
+  static Engine::Vector3 CalcSpawnPosition(const SpawnEvent &ev,
                                    const RailCamera &camera);
 };

@@ -41,20 +41,20 @@
 void Game::Initialize() {
 
   // 基底クラスの初期化処理
-  EngineBase::Initialize();
+  Engine::EngineBase::Initialize();
 
   // ステージで使う重い準備（BGM・効果音の読み込み、敵のモデルを割る、エフェクトの粒の入れ物を作る）は起動時に済ませる
   // BGM は mp3 を丸ごと PCM に変換するため 1 秒ほどかかり、シーン切り替えの途中で読むと画面が止まる
   GamePlayScene::PreloadResources(this);
   EffectManager::GetInstance()->Initialize();
 
-  SceneManager::GetInstance()->Initialize(this);
+  Engine::SceneManager::GetInstance()->Initialize(this);
 
   sceneFactory_ = std::make_unique<SceneFactory>();
 
-  SceneManager::GetInstance()->SetSceneFactory(sceneFactory_.get());
+  Engine::SceneManager::GetInstance()->SetSceneFactory(sceneFactory_.get());
   // 初期シーンの設定
-  SceneManager::GetInstance()->ChangeScene("TITLE");
+  Engine::SceneManager::GetInstance()->ChangeScene("TITLE");
 
   //===========================
   // ローカル変数宣言
@@ -63,14 +63,14 @@ void Game::Initialize() {
   //===========================
   // ImGuiManagerの初期化
   //===========================
-  imGuiManager_ = std::make_unique<ImGuiManager>();
+  imGuiManager_ = std::make_unique<Engine::ImGuiManager>();
   imGuiManager_->Initialize(windowSystem_.get(), dx12Core_.get(),
                             srvManager_.get());
 
   //===========================
   // RenderPipelineの初期化
   //===========================
-  renderPipeline_ = std::make_unique<RenderPipeline>();
+  renderPipeline_ = std::make_unique<Engine::RenderPipeline>();
   renderPipeline_->Initialize(dx12Core_.get(), srvManager_.get(),
                               tiledLightCuller_.get());
 
@@ -91,7 +91,7 @@ void Game::Initialize() {
   bool enableLighting = true;
 
   // デルタタイム 一旦60fpsで固定
-  const float kDeltaTime = kFixedDeltaTime;
+  const float kDeltaTime = Engine::kFixedDeltaTime;
 
   bool isUpdate = false;
 
@@ -214,7 +214,7 @@ static void DrawProjectFile(const std::filesystem::directory_entry &entry) {
   ImGui::PushStyleColor(ImGuiCol_Text, color);
   if (ImGui::Selectable(displayStr.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick)) {
     if (ImGui::IsMouseDoubleClicked(0) && ext == ".json") {
-      UIManager::GetInstance()->OpenEditor(relativePath);
+      Engine::UIManager::GetInstance()->OpenEditor(relativePath);
     }
   }
   ImGui::PopStyleColor();
@@ -255,11 +255,11 @@ void Game::Finalize() {
   imGuiManager_->Finalize();
 
   // シーンの解放
-  SceneManager::GetInstance()->Finalize();
+  Engine::SceneManager::GetInstance()->Finalize();
 
   // マネージャーのメモリ解放
-  ActorManager::GetInstance()->Clear();
-  CollisionManager::GetInstance()->Clear();
+  Engine::ActorManager::GetInstance()->Clear();
+  Engine::CollisionManager::GetInstance()->Clear();
 
   // 破片の形セットは GPU バッファを持つので、デバイスを消す EngineBase::Finalize より前に解放する
   // （形セットを借りている爆発は、上の ActorManager::Clear で先に消えている）
@@ -269,18 +269,18 @@ void Game::Finalize() {
 
   renderPipeline_.reset();
   // GPU の時刻を受け取るバッファを、デバイスより先に解放する
-  scene3DGpuTimer_ = GpuTimer{};
+  scene3DGpuTimer_ = Engine::GpuTimer{};
   imGuiManager_.reset();
   sceneFactory_.reset();
 
   // 基底クラスの終了処理
-  EngineBase::Finalize();
+  Engine::EngineBase::Finalize();
 }
 
 void Game::Update() {
 
   // 基底クラスの更新処理
-  EngineBase::Update();
+  Engine::EngineBase::Update();
   if (IsEndRequest()) {
     return;
   }
@@ -295,7 +295,7 @@ void Game::Update() {
 
 #endif // USE_IMGUI
 
-  SceneManager::GetInstance()->Update();
+  Engine::SceneManager::GetInstance()->Update();
 
   // FPSをセット
   dx12Core_->SetFPS(set60FPS_);
@@ -312,7 +312,7 @@ void Game::Update() {
         if (!isPlayMode) {
         ImGui::PushStyleColor(ImGuiCol_Button, kPlayButtonColor);
         if (ImGui::Button(" [ > PLAY ] ")) {
-          GameManager::GetInstance()->SetPlayStartSceneName(SceneManager::GetInstance()->GetCurrentSceneName());
+          GameManager::GetInstance()->SetPlayStartSceneName(Engine::SceneManager::GetInstance()->GetCurrentSceneName());
           GameManager::GetInstance()->SetPlayStartLevelName(GameManager::GetInstance()->GetCurrentLevel());
           GameManager::GetInstance()->SetGlobalPlayMode(true);
         }
@@ -324,10 +324,10 @@ void Game::Update() {
           
           // Play開始時のシーンに戻る（ただし同じシーンの場合は何もしない）
           std::string startScene = GameManager::GetInstance()->GetPlayStartSceneName();
-          if (SceneManager::GetInstance()->GetCurrentSceneName() != startScene) {
+          if (Engine::SceneManager::GetInstance()->GetCurrentSceneName() != startScene) {
               GameManager::GetInstance()->SetCurrentLevel(GameManager::GetInstance()->GetPlayStartLevelName());
-              SceneManager::GetInstance()->SetNextTransitionFade(0.0f); // フェードなしで瞬時に戻る
-              SceneManager::GetInstance()->ChangeScene(startScene);
+              Engine::SceneManager::GetInstance()->SetNextTransitionFade(0.0f); // フェードなしで瞬時に戻る
+              Engine::SceneManager::GetInstance()->ChangeScene(startScene);
           }
         }
         ImGui::PopStyleColor();
@@ -341,10 +341,10 @@ void Game::Update() {
     if (ImGui::BeginMainMenuBar()) {
       if (ImGui::BeginMenu("Scene")) {
         if (ImGui::MenuItem("Title")) {
-          SceneManager::GetInstance()->ChangeScene("TITLE");
+          Engine::SceneManager::GetInstance()->ChangeScene("TITLE");
         }
         if (ImGui::MenuItem("Stage Select")) {
-          SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
+          Engine::SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
         }
         if (ImGui::BeginMenu("Gameplay")) {
           std::string levelsPath = "resources/levels";
@@ -354,7 +354,7 @@ void Game::Update() {
                 std::string fileName = entry.path().filename().string();
                 if (ImGui::MenuItem(fileName.c_str())) {
                   GameManager::GetInstance()->SetCurrentLevel(fileName);
-                  SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+                  Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
                 }
               }
             }
@@ -362,19 +362,19 @@ void Game::Update() {
           ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Debug")) {
-          SceneManager::GetInstance()->ChangeScene("DEBUG");
+          Engine::SceneManager::GetInstance()->ChangeScene("DEBUG");
         }
         if (ImGui::MenuItem("Fracture Test")) {
-          SceneManager::GetInstance()->ChangeScene("FRACTURE_TEST");
+          Engine::SceneManager::GetInstance()->ChangeScene("FRACTURE_TEST");
         }
         if (ImGui::MenuItem("Zako View")) {
-          SceneManager::GetInstance()->ChangeScene("ZAKO_VIEW");
+          Engine::SceneManager::GetInstance()->ChangeScene("ZAKO_VIEW");
         }
         ImGui::EndMenu();
       }
 
       if (ImGui::BeginMenu("Window")) {
-      UIManager *ui = UIManager::GetInstance();
+      Engine::UIManager *ui = Engine::UIManager::GetInstance();
       if (ImGui::MenuItem("UI Editor", NULL, ui->IsEditorOpen())) {
         ui->SetEditorOpen(!ui->IsEditorOpen());
       }
@@ -383,22 +383,22 @@ void Game::Update() {
     ImGui::EndMainMenuBar();
   }
 
-  UIManager::GetInstance()->DrawEditor();
+  Engine::UIManager::GetInstance()->DrawEditor();
 
   // =====================================
   // Console
   // =====================================
   ImGui::Begin("Console");
   if (ImGui::Button("Clear")) {
-    Logger::ClearConsoleLog();
+    Engine::Logger::ClearConsoleLog();
   }
   ImGui::SameLine();
   if (ImGui::Button("Copy All")) {
-    ImGui::SetClipboardText(Logger::GetConsoleLog().c_str());
+    ImGui::SetClipboardText(Engine::Logger::GetConsoleLog().c_str());
   }
   ImGui::Separator();
   ImGui::BeginChild("ScrollingRegion", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
-  std::string logs = Logger::GetConsoleLog();
+  std::string logs = Engine::Logger::GetConsoleLog();
   
   // テキスト選択は不可だが高速に表示できるTextUnformattedを使用
   ImGui::TextUnformatted(logs.c_str(), logs.c_str() + logs.size());
@@ -436,7 +436,7 @@ void Game::Update() {
   D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle = srvManager_->GetGPUDescriptorHandle(srvIndex);
   // ゲーム画面のアスペクト比に合わせて描画 (例: 1280x720)
   ImVec2 windowSize = ImGui::GetContentRegionAvail();
-  float aspect = WindowSystem::kClientAspectRatio;
+  float aspect = Engine::WindowSystem::kClientAspectRatio;
   float renderWidth = windowSize.x;
   float renderHeight = windowSize.x / aspect;
   if (renderHeight > windowSize.y) {
@@ -446,19 +446,19 @@ void Game::Update() {
   ImVec2 screenPos = ImGui::GetCursorScreenPos();
   ImGui::Image((ImTextureID)gpuHandle.ptr, ImVec2(renderWidth, renderHeight));
 
-  UIManager::GetInstance()->DrawEditorGizmo(screenPos, ImVec2(renderWidth, renderHeight));
+  Engine::UIManager::GetInstance()->DrawEditorGizmo(screenPos, ImVec2(renderWidth, renderHeight));
 
   bool isHoveringGameView = false;
   if (ImGui::BeginDragDropTarget()) {
     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("DND_MODEL_PATH", ImGuiDragDropFlags_AcceptBeforeDelivery)) {
       isHoveringGameView = true;
       std::string path(static_cast<const char*>(payload->Data));
-      if (auto scene = SceneManager::GetInstance()->GetCurrentScene()) {
+      if (auto scene = Engine::SceneManager::GetInstance()->GetCurrentScene()) {
         ImVec2 mousePos = ImGui::GetMousePos();
         float relativeX = mousePos.x - screenPos.x;
         float relativeY = mousePos.y - screenPos.y;
         
-        Vector2 ndcPos{0.0f, 0.0f};
+        Engine::Vector2 ndcPos{0.0f, 0.0f};
         // 画面内へのドロップかチェック
         if (relativeX >= 0.0f && relativeX <= renderWidth && relativeY >= 0.0f && relativeY <= renderHeight) {
             ndcPos.x = (relativeX / renderWidth) * 2.0f - 1.0f;
@@ -477,13 +477,13 @@ void Game::Update() {
 
   // ドラッグ中ではない、またはGame View外に出た場合はプレビューを消す
   if (!isHoveringGameView) {
-      if (auto scene = SceneManager::GetInstance()->GetCurrentScene()) {
+      if (auto scene = Engine::SceneManager::GetInstance()->GetCurrentScene()) {
           scene->OnDragHoverEnd();
       }
   }
 
   // GameView上に重ねてエディタ用UIを描画
-  SceneManager::GetInstance()->DrawEditorUI();
+  Engine::SceneManager::GetInstance()->DrawEditorUI();
 
   ImGui::End();
 
@@ -497,7 +497,7 @@ void Game::Update() {
 
 void Game::Draw() {
 
-  EngineBase::BeginFrame();
+  Engine::EngineBase::BeginFrame();
 
   // HDRキャンバスの準備をして、3D空間を描画。
   // 命令の列は A（ここまで）→ P（深度だけの描画とマス分け）→ B（3D の描画から後）の順に GPU で動く
@@ -505,16 +505,16 @@ void Game::Draw() {
   // 測り始めは P の始め。深度だけの描画・マス分け・3D の描画を全部測る
   scene3DGpuTimer_.Begin(dx12Core_->GetPrepassCommandList());
   // Object3d は B と P の両方に積む
-  SceneManager::GetInstance()->Draw();
+  Engine::SceneManager::GetInstance()->Draw();
   renderPipeline_->End3DPass(object3dRenderer_->GetDefaultCamera());
   scene3DGpuTimer_.End();
 
   // プロジェクション逆行列のセット（PostProcessが必要とするため）
-  auto pp = SceneManager::GetInstance()->GetCurrentScenePostProcess();
+  auto pp = Engine::SceneManager::GetInstance()->GetCurrentScenePostProcess();
   if (pp) {
-    const ICamera *defaultCamera = object3dRenderer_->GetDefaultCamera();
+    const Engine::ICamera *defaultCamera = object3dRenderer_->GetDefaultCamera();
     if (defaultCamera) {
-      pp->SetProjectionInverse(Inverse(defaultCamera->GetProjectionMatrix()));
+      pp->SetProjectionInverse(Engine::Inverse(defaultCamera->GetProjectionMatrix()));
     }
   }
 
@@ -522,12 +522,12 @@ void Game::Draw() {
   renderPipeline_->DrawPostProcess(dx12Core_.get(), srvManager_.get(), pp);
 
   // 2Dオーバーレイ描画パス（ポストプロセスの後に上書き描画する）
-  SceneManager::GetInstance()->DrawOverlay();
+  Engine::SceneManager::GetInstance()->DrawOverlay();
 
   // エディタ表示中はUIManagerを強制描画
 #ifdef USE_IMGUI
-  if (UIManager::GetInstance()->IsEditorOpen()) {
-    UIManager::GetInstance()->Draw();
+  if (Engine::UIManager::GetInstance()->IsEditorOpen()) {
+    Engine::UIManager::GetInstance()->Draw();
   }
 #endif
 
@@ -541,7 +541,7 @@ void Game::Draw() {
     imGuiManager_->Draw();
   }
 
-  EngineBase::EndFrame();
+  Engine::EngineBase::EndFrame();
 }
 
 void Game::DrawWorldSettingsUI() {
@@ -557,13 +557,13 @@ void Game::DrawWorldSettingsUI() {
   ImGui::Text("GPU 3D %.3f ms", scene3DGpuTimer_.GetMilliseconds());
 
   // 直近の区切り（GpuTimer::GetWindowSampleCount() フレーム分）の平均・最小・最大
-  const GpuTimer::WindowStats gpu3DStats = scene3DGpuTimer_.GetWindowStats();
+  const Engine::GpuTimer::WindowStats gpu3DStats = scene3DGpuTimer_.GetWindowStats();
   if (gpu3DStats.isValid) {
     ImGui::Text("  %u frames: avg %.3f / min %.3f / max %.3f ms",
-                GpuTimer::GetWindowSampleCount(), gpu3DStats.average,
+                Engine::GpuTimer::GetWindowSampleCount(), gpu3DStats.average,
                 gpu3DStats.min, gpu3DStats.max);
   } else {
-    ImGui::Text("  %u frames: measuring...", GpuTimer::GetWindowSampleCount());
+    ImGui::Text("  %u frames: measuring...", Engine::GpuTimer::GetWindowSampleCount());
   }
 
   if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -604,7 +604,7 @@ void Game::DrawWorldSettingsUI() {
         }
       }
       // 点の光・スポットライトの名簿（光る物が毎フレーム書き込む）
-      if (LightManager *lightManager = GetLightManager()) {
+      if (Engine::LightManager *lightManager = GetLightManager()) {
         lightManager->DrawImGui();
       }
     }

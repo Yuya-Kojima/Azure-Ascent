@@ -22,7 +22,7 @@ public:
   std::unique_ptr<GamePlayState> Update() override;
 
   float GetWorldTimeScale() const override;
-  const ICamera *UpdateSequence(bool canMove) override;
+  const Engine::ICamera *UpdateSequence(bool canMove) override;
 
   bool AcceptsPlayerControl() const override { return false; }
 

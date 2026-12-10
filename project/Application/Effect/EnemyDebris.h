@@ -5,16 +5,16 @@
 #include <memory>
 #include <vector>
 
-class Object3d;
-class Object3dRenderer;
+namespace Engine { class Object3d; }
+namespace Engine { class Object3dRenderer; }
 
 /// <summary>
 /// 敵撃破時に飛び散る汎用ブロック破片（デブリ）演出
 /// </summary>
-class EnemyDebris : public BaseActor {
+class EnemyDebris : public Engine::BaseActor {
 public:
-  EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
-              const Vector3 &enemyScale, const Vector4 &color);
+  EnemyDebris(Engine::Object3dRenderer *renderer, const Engine::Vector3 &centerPos,
+              const Engine::Vector3 &enemyScale, const Engine::Vector4 &color);
   ~EnemyDebris() override = default;
 
   void Initialize() override;
@@ -23,12 +23,12 @@ public:
 
 private:
   struct Piece {
-    std::unique_ptr<Object3d> model;
-    Vector3 position;
-    Vector3 velocity;
-    Vector3 rotation;
-    Vector3 angularVelocity;
-    Vector3 baseScale;
+    std::unique_ptr<Engine::Object3d> model;
+    Engine::Vector3 position;
+    Engine::Vector3 velocity;
+    Engine::Vector3 rotation;
+    Engine::Vector3 angularVelocity;
+    Engine::Vector3 baseScale;
   };
 
   std::vector<Piece> pieces_;

@@ -5,6 +5,8 @@
 
 #include "stb_truetype.h"
 
+namespace Engine {
+
 struct FontData {
   std::string name;
   std::vector<stbtt_bakedchar> cdata; // ASCII文字用データ(96文字)
@@ -43,3 +45,5 @@ private:
 
   std::unordered_map<std::string, FontData> fontDatas_;
 };
+
+} // namespace Engine

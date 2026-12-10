@@ -6,6 +6,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace Engine {
+
 class Dx12Core;
 class SrvManager;
 class ICamera;
@@ -25,7 +27,7 @@ public:
 	static constexpr uint32_t kTileStride_ =
 		2 + LightManager::kMaxPointLights_ + LightManager::kMaxSpotLights_;
 
-	void Initialize(Dx12Core *dx12Core, SrvManager *srvManager, LightManager *lightManager);
+	void Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager, LightManager *lightManager);
 
 	/// <summary>
 	/// このフレームでマス分けをするかを決め、する場合は P に SRV ヒープ・ビューポート・シザーと、
@@ -63,8 +65,8 @@ public:
 private:
 	// CS の定数（LightCulling.CS.hlsl の CullingParams と同じ並び）
 	struct CullingParams {
-		Matrix4x4 view;              // デフォルトカメラの view 行列
-		Matrix4x4 projectionInverse; // 射影の逆行列
+		Engine::Matrix4x4 view;              // デフォルトカメラの view 行列
+		Engine::Matrix4x4 projectionInverse; // 射影の逆行列
 		float nearZ;                 // 深さ 0 を逆射影したカメラ空間の奥行き
 		uint32_t tileCountX;
 		uint32_t tileCountY;
@@ -94,8 +96,8 @@ private:
 	/// </summary>
 	void TransitionDepth(ID3D12GraphicsCommandList *commandList, D3D12_RESOURCE_STATES newState);
 
-	Dx12Core *dx12Core_ = nullptr;
-	SrvManager *srvManager_ = nullptr;
+	Engine::Dx12Core *dx12Core_ = nullptr;
+	Engine::SrvManager *srvManager_ = nullptr;
 	LightManager *lightManager_ = nullptr;
 
 	uint32_t screenWidth_ = 0;
@@ -106,7 +108,7 @@ private:
 	// 深度だけの絵（R32_TYPELESS。DSV は D32_FLOAT、SRV は R32_FLOAT）
 	Microsoft::WRL::ComPtr<ID3D12Resource> depthResource_;
 	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvHeap_;
-	SrvHandle depthSrv_;
+	Engine::SrvHandle depthSrv_;
 	// 深度だけの絵の今の状態（P は記録する順と動く順が違うので、Dx12Core の記録表を使わずに自分で覚える）
 	D3D12_RESOURCE_STATES depthState_ = D3D12_RESOURCE_STATE_DEPTH_WRITE;
 
@@ -127,3 +129,5 @@ private:
 	bool isRecordingPrepass_ = false;
 	uint64_t prepassFrame_ = 0;
 };
+
+} // namespace Engine

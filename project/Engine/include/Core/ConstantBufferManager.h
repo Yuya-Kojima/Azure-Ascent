@@ -6,6 +6,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace Engine {
+
 class Dx12Core;
 
 /// <summary>
@@ -65,3 +67,5 @@ private:
   uint32_t usedBlockCount_ = 0;
   uint32_t peakBlockCount_ = 0;
 };
+
+} // namespace Engine

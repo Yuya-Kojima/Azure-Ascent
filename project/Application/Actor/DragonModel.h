@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <memory>
 
-class Object3d;
-class Object3dRenderer;
-class SkinnedObject;
-class SrvManager;
+namespace Engine { class Object3d; }
+namespace Engine { class Object3dRenderer; }
+namespace Engine { class SkinnedObject; }
+namespace Engine { class SrvManager; }
 
 /// <summary>
 /// 自機ドラゴンの見た目。ボーン付きモデルと羽ばたきをまとめ、使う側は状態を渡して Update・Draw するだけにする
@@ -21,7 +21,7 @@ public:
   /// <summary>
   /// 初期化（モデルの読み込み、鏡面反射の強さ、羽ばたきの準備）
   /// </summary>
-  void Initialize(Object3dRenderer *object3dRenderer, SrvManager *srvManager);
+  void Initialize(Engine::Object3dRenderer *object3dRenderer, Engine::SrvManager *srvManager);
 
   /// <summary>
   /// 羽ばたきの目標の状態（今の状態はここへ滑らかに近づく）
@@ -43,18 +43,18 @@ public:
   /// <summary>
   /// 位置・向き・大きさの設定に使う Object3d
   /// </summary>
-  Object3d *GetObject3d() const;
+  Engine::Object3d *GetObject3d() const;
 
   /// <summary>
   /// 翼端のワールド座標（最後の Update の時点）
   /// </summary>
-  Vector3 GetLeftWingTip() const;
-  Vector3 GetRightWingTip() const;
+  Engine::Vector3 GetLeftWingTip() const;
+  Engine::Vector3 GetRightWingTip() const;
 
   /// <summary>
   /// 頭の骨（Head_3）の根元のワールド座標（最後の Update の時点）
   /// </summary>
-  Vector3 GetHeadPosition() const;
+  Engine::Vector3 GetHeadPosition() const;
 
   DragonWingAnimator &GetWingAnimator() { return wing_; }
 
@@ -62,13 +62,13 @@ public:
   /// 竜の力の光（模様の光と傷）の見た目と、今の強さ。長さはモデルの単位（大きさ 1 のときの長さ）
   /// </summary>
   struct Glow {
-    Vector3 patternColor = {0.35f, 1.0f, 0.85f}; // 模様の光の色
+    Engine::Vector3 patternColor = {0.35f, 1.0f, 0.85f}; // 模様の光の色
     float pattern = 0.25f;                       // 模様の光の強さ（0 で光らない）
     float patternLow = 0.45f;  // 光り始める水色らしさ（min(緑, 青) − 赤。リニアの色）
     float patternHigh = 0.6f;  // 光りきる水色らしさ
     float woundOpen = 0.0f;    // 傷の開いた割合（0 で傷なし、1 で開ききる）
     float woundGlow = 0.0f;    // 傷から漏れる光の強さ（0 で穴とひびは暗いまま）
-    Vector3 woundColor = {0.05f, 1.0f, 0.75f}; // 傷から漏れる光の色
+    Engine::Vector3 woundColor = {0.05f, 1.0f, 0.75f}; // 傷から漏れる光の色
     float woundRadius = 0.035f;  // 穴の半径
     float crackLength = 0.09f;   // ひびの長さ（中心から）
     float crackWidth = 0.006f;   // ひびの根元の太さ
@@ -85,21 +85,21 @@ public:
 private:
   // 傷の場所と向き（ワールド。最後の Update の時点）
   struct WoundFrame {
-    Vector3 center{};                     // 穴の中心（体の表面）
-    Vector3 normal = {0.0f, 1.0f, 0.0f};  // 外向き
-    Vector3 tangent = {0.0f, 0.0f, 1.0f}; // 面に沿った、体の前の向き
+    Engine::Vector3 center{};                     // 穴の中心（体の表面）
+    Engine::Vector3 normal = {0.0f, 1.0f, 0.0f};  // 外向き
+    Engine::Vector3 tangent = {0.0f, 0.0f, 1.0f}; // 面に沿った、体の前の向き
     float scale = 1.0f; // モデルの大きさ（モデルの単位の長さをワールドの長さにする倍率）
   };
 
-  Vector3 GetWingTip(int32_t jointIndex) const;
+  Engine::Vector3 GetWingTip(int32_t jointIndex) const;
 
   // このフレームのワールド行列を、Object3d の設定と親から求める（Object3d の Update より前に使う）
-  Matrix4x4 ComputeWorldMatrix() const;
+  Engine::Matrix4x4 ComputeWorldMatrix() const;
 
   // 傷の場所と向きを、体の表面の頂点に合わせて求め、模様の光と傷をマテリアルへ渡す
   void UpdateGlow();
 
-  std::unique_ptr<SkinnedObject> skinned_;
+  std::unique_ptr<Engine::SkinnedObject> skinned_;
   DragonWingAnimator wing_;
   int32_t leftTipJoint_ = -1;  // 左の翼端の指の最後の骨
   int32_t rightTipJoint_ = -1; // 右の翼端の指の最後の骨

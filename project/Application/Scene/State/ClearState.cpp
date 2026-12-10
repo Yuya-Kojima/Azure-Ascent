@@ -18,7 +18,7 @@ float ClearState::GetWorldTimeScale() const {
   return GetScene().GetClearTimeScale();
 }
 
-const ICamera *ClearState::UpdateSequence(bool canMove) {
+const Engine::ICamera *ClearState::UpdateSequence(bool canMove) {
   // ボス・自機を演出に合わせて動かす（リザルト中も最後の構図で映す）
   return GetScene().UpdateClearScreen(canMove);
 }

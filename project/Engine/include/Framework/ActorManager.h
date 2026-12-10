@@ -9,6 +9,8 @@
 #include <string>
 #include <functional>
 
+namespace Engine {
+
 /// <summary>
 /// すべてのActorを一括管理するマネージャークラス（シングルトン）
 /// </summary>
@@ -78,3 +80,5 @@ private:
     // 型ごとの、使い終わった Actor をしまう入れ物
     std::unordered_map<std::type_index, std::unique_ptr<IActorPool>> pools_;
 };
+
+} // namespace Engine

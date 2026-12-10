@@ -9,13 +9,15 @@
 #include <deque>
 #include <vector>
 
-class Object3d;
+namespace Engine { class Object3d; }
 class DragonModel;
+namespace Engine {
 class DebugCamera;
-class GameCamera;
-class Skybox;
+}
+namespace Engine { class GameCamera; }
+namespace Engine { class Skybox; }
 
-class TitleScene : public BaseScene {
+class TitleScene : public Engine::BaseScene {
 
 private: // メンバ変数(ゲーム用)
   /// <summary>
@@ -73,7 +75,7 @@ private: // メンバ変数(ゲーム用)
     float fadeDuration = 0.8f; // ループで暗転・明転する秒数
     float titleCenterX = 640.0f; // タイトルロゴの中心の X（px）
     float titleCenterY = 145.0f; // 空の濃い青の帯に収まる位置
-    Vector3 shadowColor = {0.01f, 0.03f, 0.08f}; // タイトルロゴの影の色
+    Engine::Vector3 shadowColor = {0.01f, 0.03f, 0.08f}; // タイトルロゴの影の色
     float popDuration = 0.20f; // 決定したときに PRESS ENTER が大きくなって戻る秒数
     float frameShiftRight = 0.15f; // 大きいほどドラゴンが画面左へ寄る（0で中央）
     float frameShiftUp = 0.4f; // 大きいほどドラゴンが画面下へ寄る
@@ -148,23 +150,23 @@ private: // メンバ変数(ゲーム用)
   Config config_; // タイトルの調整値
 
   // スカイボックス
-  std::unique_ptr<Skybox> skybox_ = nullptr;
+  std::unique_ptr<Engine::Skybox> skybox_ = nullptr;
 
   // 3Dオブジェクト
   std::unique_ptr<DragonModel> dragonModel_ = nullptr;
-  Object3d *dragonObject_ = nullptr; // dragonModel_ の Object3d（位置・向き・大きさの設定用）
-  std::unique_ptr<Object3d> cloudsObject_ = nullptr;
-  std::unique_ptr<Object3d> cloudsObjectFar_ = nullptr;
+  Engine::Object3d *dragonObject_ = nullptr; // dragonModel_ の Object3d（位置・向き・大きさの設定用）
+  std::unique_ptr<Engine::Object3d> cloudsObject_ = nullptr;
+  std::unique_ptr<Engine::Object3d> cloudsObjectFar_ = nullptr;
 
   // ドラゴン配置・モーション用パラメータ
-  Transform dragonTransform_{};
-  Vector3 baseDragonPos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 baseDragonRot_ = {0.0f, 0.0f, 0.0f};
+  Engine::Transform dragonTransform_{};
+  Engine::Vector3 baseDragonPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 baseDragonRot_ = {0.0f, 0.0f, 0.0f};
   float motionTimer_ = 0.0f;
 
   // 羽ばたき
   DragonWingAnimator::State dragonWingState_; // 毎フレーム決めてドラゴンへ渡す状態
-  const float kWingDeltaTime_ = kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
+  const float kWingDeltaTime_ = Engine::kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
   float openingTimer_ = 0.0f; // 起動時オープニング演出用タイマー
 
   // 連続飛行の調整用パラメータ
@@ -175,10 +177,10 @@ private: // メンバ変数(ゲーム用)
   // カメラの追従の遅れ(秒)。大きいほど慣性が強い。
 
   // カット1/オープニング共通の慣性カメラ状態
-  Vector3 camSmoothPos_{};
-  Vector3 camSmoothLook_{};
-  Vector3 camSmoothPosVel_{};
-  Vector3 camSmoothLookVel_{};
+  Engine::Vector3 camSmoothPos_{};
+  Engine::Vector3 camSmoothLook_{};
+  Engine::Vector3 camSmoothPosVel_{};
+  Engine::Vector3 camSmoothLookVel_{};
   bool camSmoothValid_ = false;
   float uiIntroTimer_ = 0.0f;  // タイトルUIの登場演出用タイマー
   bool isBgmStarted_ = false;  // タイトルBGM再生開始フラグ
@@ -221,16 +223,16 @@ private: // メンバ変数(ゲーム用)
   std::unique_ptr<CameraCut> cut_; // 今のカット
   float cutTimer_ = 0.0f;
   bool isManualCut_ = false;        // デバッグ手動固定フラグ
-  Vector3 currentLightDir_{0.55f, -0.45f, 0.65f}; // カット別ライト向きの現在値
+  Engine::Vector3 currentLightDir_{0.55f, -0.45f, 0.65f}; // カット別ライト向きの現在値
 
   // 翼端トレイル履歴
-  std::deque<Vector3> rightTrailHistory_;
-  std::deque<Vector3> leftTrailHistory_;
+  std::deque<Engine::Vector3> rightTrailHistory_;
+  std::deque<Engine::Vector3> leftTrailHistory_;
   const size_t kMaxTrailHistory_ = 60;
 
   // 気流・風ストリークパーティクル
   struct WindStreak {
-    Vector3 pos;
+    Engine::Vector3 pos;
     float baseLength;
     float speed;
     float alpha;
@@ -242,11 +244,11 @@ private: // メンバ変数(ゲーム用)
   // ゲームスタート発進演出
   bool isStarting_ = false;
   float startTimer_ = 0.0f;
-  Vector3 startCamPos_{};
-  Vector3 startCamRot_{};
+  Engine::Vector3 startCamPos_{};
+  Engine::Vector3 startCamRot_{};
   float startCamFov_ = 0.70f;
-  Vector3 startDragonPos_{};
-  Vector3 startDragonRot_{};
+  Engine::Vector3 startDragonPos_{};
+  Engine::Vector3 startDragonRot_{};
   bool hasTransitioned_ = false;
 
 public:  // メンバ関数
@@ -256,7 +258,7 @@ public:  // メンバ関数
   /// <summary>
   /// 初期化
   /// </summary>
-  void Initialize(EngineBase *engine) override;
+  void Initialize(Engine::EngineBase *engine) override;
 
   /// <summary>
   /// 終了
@@ -290,10 +292,10 @@ public:  // メンバ関数
 
 private: // メンバ変数(システム用)
          // カメラ
-  std::unique_ptr<GameCamera> camera_ = nullptr;
+  std::unique_ptr<Engine::GameCamera> camera_ = nullptr;
 
   // デバッグカメラ
-  std::unique_ptr<DebugCamera> debugCamera_ = nullptr;
+  std::unique_ptr<Engine::DebugCamera> debugCamera_ = nullptr;
 
   // デバッグカメラ使用
   bool useDebugCamera_ = false;
@@ -302,13 +304,13 @@ private:
   /*ポインタ参照
   ------------------*/
   // エンジン
-  EngineBase *engine_ = nullptr;
+  Engine::EngineBase *engine_ = nullptr;
 
 private: // 更新サブ処理（パイプライン用プライベート関数）
   /// <summary>
   /// 注視回転角（ピッチ・ヨー）の計算ヘルパー
   /// </summary>
-  static Vector3 CalcLookAtRot(const Vector3 &eye, const Vector3 &target);
+  static Engine::Vector3 CalcLookAtRot(const Engine::Vector3 &eye, const Engine::Vector3 &target);
 
   /// <summary>
   /// 雲海を手前へ speed だけ流し、端まで来たら奥へ戻して、近い雲と遠い雲を置き直す
@@ -323,12 +325,12 @@ private: // 更新サブ処理（パイプライン用プライベート関数�
   /// <summary>
   /// 発進演出の更新（カメラ・ドラゴンの加速、ポストプロセス連動）
   /// </summary>
-  void UpdateLaunchSequence(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot, float &outLaunchAccelCurve);
+  void UpdateLaunchSequence(Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot, float &outLaunchAccelCurve);
 
   /// <summary>
   /// 通常鑑賞モードの更新（待機飛行モーション、雲海スクロール、カット巡回）
   /// </summary>
-  void UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
+  void UpdateIdleMotion(Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
 
   /// <summary>
   /// カメラカット連動ライティングの更新
@@ -346,41 +348,41 @@ private: // 更新サブ処理（パイプライン用プライベート関数�
   std::unique_ptr<CameraCut> CreateCut(int index);
 
   // カット1（とオープニング）の追従カメラ。ばね・ダンパーで慣性をつけて追う
-  void UpdateFollowCamera(const CruiseContext &context, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
+  void UpdateFollowCamera(const CruiseContext &context, Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
   // カット2〜5 のふだんのカメラ
-  void UpdateFrontTrackingCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
-  void UpdateLowAngleCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
-  void UpdateDistantOverlookCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
-  void UpdateWingtipCloseUpCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
+  void UpdateFrontTrackingCamera(Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
+  void UpdateLowAngleCamera(Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
+  void UpdateDistantOverlookCamera(Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
+  void UpdateWingtipCloseUpCamera(Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
   // カットごとの発進（カメラとドラゴンの動き）
-  void LaunchFromRearWide(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
-  void LaunchFromFrontTracking(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
-  void LaunchFromLowAngle(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
-  void LaunchFromDistantOverlook(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
-  void LaunchFromWingtipCloseUp(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot);
+  void LaunchFromRearWide(const LaunchMotion &motion, Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
+  void LaunchFromFrontTracking(const LaunchMotion &motion, Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
+  void LaunchFromLowAngle(const LaunchMotion &motion, Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
+  void LaunchFromDistantOverlook(const LaunchMotion &motion, Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
+  void LaunchFromWingtipCloseUp(const LaunchMotion &motion, Engine::Vector3 &outTargetCamPos, Engine::Vector3 &outTargetCamRot);
 
   /// <summary>
   /// カメラの更新とアクティブカメラの確定
   /// </summary>
-  const ICamera *UpdateActiveCamera(const Vector3 &targetCamPos, const Vector3 &targetCamRot);
+  const Engine::ICamera *UpdateActiveCamera(const Engine::Vector3 &targetCamPos, const Engine::Vector3 &targetCamRot);
 
   /// <summary>
   /// 3Dオブジェクト（ドラゴン・雲海）の更新とDoF調整
   /// </summary>
-  void Update3DObjects(const ICamera *activeCamera);
+  void Update3DObjects(const Engine::ICamera *activeCamera);
 
   /// <summary>
   /// 翼端トレイルの更新と描画登録
   /// </summary>
-  void UpdateWingTrails(const ICamera *activeCamera, float launchAccelCurve);
+  void UpdateWingTrails(const Engine::ICamera *activeCamera, float launchAccelCurve);
 
   /// <summary>
   /// 気流・風ストリークの更新と描画登録
   /// </summary>
-  void UpdateWindStreaks(const ICamera *activeCamera);
+  void UpdateWindStreaks(const Engine::ICamera *activeCamera);
 
   /// <summary>
   /// 時間帯（空・太陽・フォグ・ライト色・雲海色）の更新
   /// </summary>
-  void UpdateSky(const ICamera *activeCamera);
+  void UpdateSky(const Engine::ICamera *activeCamera);
 };

@@ -8,20 +8,22 @@
 #include "Score/ScoreConfig.h"
 #include <vector>
 
-class Sprite;
-class Object3d;
+namespace Engine { class Sprite; }
+namespace Engine { class Object3d; }
 class DragonModel;
-class SpriteRenderer;
-class Object3dRenderer;
+namespace Engine { class SpriteRenderer; }
+namespace Engine { class Object3dRenderer; }
+namespace Engine {
 class DebugCamera;
-class InputKeyState;
-class Skybox;
-class ICamera;
+}
+namespace Engine { class InputKeyState; }
+namespace Engine { class Skybox; }
+namespace Engine { class ICamera; }
 class StageSelectReturn;
 class StageSelectReturnSky;
 class StageBriefing;
 
-class StageSelectScene : public BaseScene {
+class StageSelectScene : public Engine::BaseScene {
 
 public:  // メンバ関数
   StageSelectScene();
@@ -30,7 +32,7 @@ public:  // メンバ関数
   /// <summary>
   /// 初期化
   /// </summary>
-  void Initialize(EngineBase *engine) override;
+  void Initialize(Engine::EngineBase *engine) override;
 
   /// <summary>
   /// 終了
@@ -66,7 +68,7 @@ private: // メンバ関数
   /// <summary>
   /// 空・ライト・フォグを設定する
   /// </summary>
-  void UpdateSky(const ICamera *activeCamera);
+  void UpdateSky(const Engine::ICamera *activeCamera);
 
   /// <summary>
   /// 拠点のオブジェクト（地面・ドラゴン）に配置を反映する
@@ -94,18 +96,18 @@ private: // メンバ変数(システム用)
   /// 拠点の調整値（resources/config/StageSelectConfig.json）
   /// </summary>
   struct Config {
-    Vector3 groundPos = {0.0f, 0.5f, 60.0f}; // 地面の位置（平らな所の高さはドラゴンの足の裏 dragonPos.y にそろえる）
-    Vector3 groundScale = {30.0f, 4.0f, 30.0f}; // 地面の大きさ
-    Vector3 dragonPos = {2.0f, 0.5f, 2.0f}; // 待機するドラゴンの位置（メニューの文字と重ならないよう画面の右寄り）
-    Vector3 dragonRot = {0.0f, -0.5f, 0.0f}; // 待機するドラゴンの向き（ラジアン）
+    Engine::Vector3 groundPos = {0.0f, 0.5f, 60.0f}; // 地面の位置（平らな所の高さはドラゴンの足の裏 dragonPos.y にそろえる）
+    Engine::Vector3 groundScale = {30.0f, 4.0f, 30.0f}; // 地面の大きさ
+    Engine::Vector3 dragonPos = {2.0f, 0.5f, 2.0f}; // 待機するドラゴンの位置（メニューの文字と重ならないよう画面の右寄り）
+    Engine::Vector3 dragonRot = {0.0f, -0.5f, 0.0f}; // 待機するドラゴンの向き（ラジアン）
     float dragonScale = 1.7f; // ドラゴンの大きさ
     DragonWingAnimator::State idleWing = {0.1f, 0.5f, 0.4f, 0.0f, 0.0f}; // 羽ばたき：待機（地上の立ち姿勢）
     DragonWingAnimator::State crouchWing = {0.0f, 0.5f, 0.8f, 0.0f, 0.0f}; // 羽ばたき：かがむ
     DragonWingAnimator::State leapWing = {1.0f, 2.6f, 0.0f, 0.0f, 1.0f, 1.0f}; // 羽ばたき：飛び立ち（飛行姿勢）
-    Vector3 cameraPos = {0.0f, 1.2f, -6.0f}; // 地上からやや見上げるカメラの位置
-    Vector3 cameraRot = {-0.07f, 0.0f, 0.0f}; // カメラの向き（ラジアン）
-    Vector3 gloomZenithColor = {0.05f, 0.07f, 0.14f}; // 暗い空（ゲームオーバーから戻ったとき）の天頂の色
-    Vector3 gloomHorizonColor = {0.22f, 0.24f, 0.32f}; // 暗い空の地平線の色
+    Engine::Vector3 cameraPos = {0.0f, 1.2f, -6.0f}; // 地上からやや見上げるカメラの位置
+    Engine::Vector3 cameraRot = {-0.07f, 0.0f, 0.0f}; // カメラの向き（ラジアン）
+    Engine::Vector3 gloomZenithColor = {0.05f, 0.07f, 0.14f}; // 暗い空（ゲームオーバーから戻ったとき）の天頂の色
+    Engine::Vector3 gloomHorizonColor = {0.22f, 0.24f, 0.32f}; // 暗い空の地平線の色
     float gloomSunIntensity = 0.15f; // 暗い空の太陽の強さ
     float gloomCloudAmount = 0.85f; // 暗い空の雲量
     float gloomLightIntensity = 0.55f; // 暗い空のときのライトの強さ
@@ -193,29 +195,29 @@ private: // メンバ変数(システム用)
   Config config_; // 拠点の調整値
 
   // カメラ
-  std::unique_ptr<GameCamera> camera_ = nullptr;
+  std::unique_ptr<Engine::GameCamera> camera_ = nullptr;
 
   // デバッグカメラ
-  std::unique_ptr<DebugCamera> debugCamera_ = nullptr;
+  std::unique_ptr<Engine::DebugCamera> debugCamera_ = nullptr;
 
   // デバッグカメラ使用
   bool useDebugCamera_ = false;
 
 private: // メンバ変数(拠点)
   // 空（手続き生成の空。頭上の雲もここで描く）
-  std::unique_ptr<Skybox> skybox_ = nullptr;
+  std::unique_ptr<Engine::Skybox> skybox_ = nullptr;
   // 雲を流すための経過時間（秒）
   float skyTimer_ = 0.0f;
 
   // 地面
-  std::unique_ptr<Object3d> groundObject_ = nullptr;
+  std::unique_ptr<Engine::Object3d> groundObject_ = nullptr;
 
   // 拠点で待機するドラゴン（メニューの文字と重ならないよう画面の右寄りに置く）
   std::unique_ptr<DragonModel> dragonModel_ = nullptr;
-  Object3d *dragonObject_ = nullptr; // dragonModel_ の Object3d（位置・向き・大きさの設定用）
+  Engine::Object3d *dragonObject_ = nullptr; // dragonModel_ の Object3d（位置・向き・大きさの設定用）
 
   // 羽ばたき（強さ, 1秒あたりの回数, 畳み具合, 左右差, 姿勢, 羽ばたきの姿勢の割合）。地上では立ち姿勢、飛び立つと飛行姿勢
-  static constexpr float kWingDeltaTime_ = kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
+  static constexpr float kWingDeltaTime_ = Engine::kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
 
 
 private: // メンバ変数(出撃前の確認画面)
@@ -243,11 +245,11 @@ private: // メンバ変数(ゲームオーバーから戻ったとき)
 
 private: // メンバ変数(出撃演出)
   // 出撃演出を始めたときのカメラの位置・向き（ここからかがみ、飛び立ちを追う）
-  Vector3 launchCameraPos_{};
-  Vector3 launchCameraRot_{};
+  Engine::Vector3 launchCameraPos_{};
+  Engine::Vector3 launchCameraRot_{};
   // 再出撃を選んだ瞬間のカメラの位置・向き（ここから出撃演出のカメラへ寄せる）
-  Vector3 retryCameraPos_{};
-  Vector3 retryCameraRot_{};
+  Engine::Vector3 retryCameraPos_{};
+  Engine::Vector3 retryCameraRot_{};
   bool isRetryLaunch_ = false;
   // 出撃演出の姿勢（かがむ）
   DragonWingAnimator::Gesture launchGesture_;
@@ -269,5 +271,5 @@ private:
   /*ポインタ参照
   ------------------*/
   // エンジン
-  EngineBase *engine_ = nullptr;
+  Engine::EngineBase *engine_ = nullptr;
 };

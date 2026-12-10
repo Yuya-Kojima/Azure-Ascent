@@ -1,3 +1,7 @@
 #include "Renderer/ModelRenderer.h"
 
-void ModelRenderer::Initialize(Dx12Core *dx12Core) { dx12Core_ = dx12Core; }
+namespace Engine {
+
+void ModelRenderer::Initialize(Engine::Dx12Core *dx12Core) { dx12Core_ = dx12Core; }
+
+} // namespace Engine

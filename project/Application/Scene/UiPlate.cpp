@@ -5,9 +5,9 @@
 #include "Sprite/Sprite.h"
 
 namespace {
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kScreenWidth = WindowSystem::kClientWidthF; // 画面の幅（px）。板の右端
+const float kScreenWidth = Engine::WindowSystem::kClientWidthF; // 画面の幅（px）。板の右端
 
 /// <summary>
 /// UI の後ろの板の調整値（resources/config/UiPlateConfig.json）
@@ -38,9 +38,9 @@ UiPlate::UiPlate() = default;
 
 UiPlate::~UiPlate() = default;
 
-void UiPlate::Initialize(SpriteRenderer *spriteRenderer) {
+void UiPlate::Initialize(Engine::SpriteRenderer *spriteRenderer) {
   auto create = [spriteRenderer]() {
-    auto sprite = std::make_unique<Sprite>();
+    auto sprite = std::make_unique<Engine::Sprite>();
     sprite->Initialize(spriteRenderer, "resources/white1x1.png");
     sprite->SetAnchorPoint({0.0f, 0.0f});
     return sprite;
@@ -52,7 +52,7 @@ void UiPlate::Initialize(SpriteRenderer *spriteRenderer) {
 }
 
 void UiPlate::Set(float left, float top, float bottom, float alpha) {
-  auto place = [](Sprite &sprite, Vector2 pos, Vector2 size,
+  auto place = [](Engine::Sprite &sprite, Engine::Vector2 pos, Engine::Vector2 size,
                   const float color[3], float a) {
     sprite.SetPosition(pos);
     sprite.SetSize(size);

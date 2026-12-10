@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <wrl.h>
 
+namespace Engine {
+
 /// <summary>
 /// GPU のタイムスタンプで、Begin から End までの命令にかかった時間を測る。
 /// 結果は GPU が終わったあと（次のフレーム）に読む
@@ -81,3 +83,5 @@ private:
   // 直近にまとめ終わった区切りの結果
   WindowStats lastWindowStats_;
 };
+
+} // namespace Engine

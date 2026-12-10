@@ -3,6 +3,8 @@
 #include "Debug/Logger.h"
 #include <cassert>
 
+namespace Engine {
+
 namespace {
 // 作るノイズの種類（シェーダーの kind と同じ）
 constexpr uint32_t kKindBase = 0;
@@ -10,7 +12,7 @@ constexpr uint32_t kKindDetail = 1;
 constexpr uint32_t kKindTop = 0; // 上の面のノイズ（シェーダーは kind を読まない）
 } // namespace
 
-void CloudNoise::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
+void CloudNoise::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager) {
   dx12Core_ = dx12Core;
   srvManager_ = srvManager;
 
@@ -169,3 +171,5 @@ D3D12_GPU_DESCRIPTOR_HANDLE CloudNoise::GetDetailSrvHandle() const {
 D3D12_GPU_DESCRIPTOR_HANDLE CloudNoise::GetTopSrvHandle() const {
   return srvManager_->GetGPUDescriptorHandle(top_.srv.Index());
 }
+
+} // namespace Engine

@@ -14,10 +14,12 @@
 #include <numbers>
 #include <unordered_set>
 
+namespace Engine {
+
 void Object3d::Initialize(Object3dRenderer *object3dRenderer) {
 
   if (!object3dRenderer) {
-    Logger::Log("[Object3d] Initialize: object3dRenderer is null\n");
+    Engine::Logger::Log("[Object3d] Initialize: object3dRenderer is null\n");
     assert(false && "Object3d::Initialize: object3dRenderer is null");
     return;
   }
@@ -27,7 +29,7 @@ void Object3d::Initialize(Object3dRenderer *object3dRenderer) {
   dx12Core_ = object3dRenderer->GetDx12Core();
 
   if (!dx12Core_) {
-    Logger::Log("[Object3d] Initialize: dx12Core is null\n");
+    Engine::Logger::Log("[Object3d] Initialize: dx12Core is null\n");
     assert(false && "Object3d::Initialize: dx12Core is null");
     return;
   }
@@ -54,15 +56,15 @@ void Object3d::Update() {
   const ICamera *activeCamera =
       (camera_ != nullptr) ? camera_ : object3dRenderer_->GetDefaultCamera();
 
-  Matrix4x4 localMatrix = MakeIdentity4x4();
+  Engine::Matrix4x4 localMatrix = Engine::MakeIdentity4x4();
   if (isPlayingAnimation_ && model_) {
-      animationTime_ += kFixedDeltaTime; // 時刻を進める
+      animationTime_ += Engine::kFixedDeltaTime; // 時刻を進める
       animationTime_ = std::fmod(animationTime_, currentAnimation_.duration); // リピート再生
       NodeAnimation& rootNodeAnimation = currentAnimation_.nodeAnimations[model_->GetRootNode().name];
-      Vector3 translate = CalculateValue(rootNodeAnimation.translate.keyframes, animationTime_);
-      Quaternion rotate = CalculateValue(rootNodeAnimation.rotate.keyframes, animationTime_);
-      Vector3 scale = CalculateValue(rootNodeAnimation.scale.keyframes, animationTime_);
-      localMatrix = MakeAffineMatrix(scale, rotate, translate);
+      Engine::Vector3 translate = CalculateValue(rootNodeAnimation.translate.keyframes, animationTime_);
+      Engine::Quaternion rotate = CalculateValue(rootNodeAnimation.rotate.keyframes, animationTime_);
+      Engine::Vector3 scale = CalculateValue(rootNodeAnimation.scale.keyframes, animationTime_);
+      localMatrix = Engine::MakeAffineMatrix(scale, rotate, translate);
   } else if (model_) {
       localMatrix = model_->GetRootLocalMatrix();
   }
@@ -71,23 +73,23 @@ void Object3d::Update() {
   // ここで重ねてlocalMatrixを掛けると二重に変換がかかってしまう(極端に縮小される等)。
   // したがって、SkinClusterがある場合はlocalMatrixを単位行列にする。
   if (skinCluster_) {
-      localMatrix = MakeIdentity4x4();
+      localMatrix = Engine::MakeIdentity4x4();
   }
 
-  Matrix4x4 worldMatrix = MakeTransformMatrix();
+  Engine::Matrix4x4 worldMatrix = MakeTransformMatrix();
 
   if (parent_) {
-      worldMatrix = Multiply(worldMatrix, parent_->GetWorldMatrix());
+      worldMatrix = Engine::Multiply(worldMatrix, parent_->GetWorldMatrix());
   }
 
-  Matrix4x4 finalWorld = Multiply(localMatrix, worldMatrix);
+  Engine::Matrix4x4 finalWorld = Engine::Multiply(localMatrix, worldMatrix);
   worldMatrix_ = finalWorld;
 
-  Matrix4x4 worldViewProjectionMatrix;
+  Engine::Matrix4x4 worldViewProjectionMatrix;
 
   if (activeCamera) {
-    const Matrix4x4 &vp = activeCamera->GetViewProjectionMatrix();
-    worldViewProjectionMatrix = Multiply(finalWorld, vp);
+    const Engine::Matrix4x4 &vp = activeCamera->GetViewProjectionMatrix();
+    worldViewProjectionMatrix = Engine::Multiply(finalWorld, vp);
     cameraForGPUData->worldPosition = activeCamera->GetTranslate();
   } else {
     worldViewProjectionMatrix = finalWorld;
@@ -96,7 +98,7 @@ void Object3d::Update() {
   transformationMatrixData->WVP = worldViewProjectionMatrix;
   transformationMatrixData->World = finalWorld;
   transformationMatrixData->WorldInverseTranspose =
-      Transpose(Inverse(finalWorld));
+      Engine::Transpose(Engine::Inverse(finalWorld));
 }
 
 void Object3d::Draw() {
@@ -186,9 +188,9 @@ void Object3d::SetModel(const std::string &filePath) {
   if (!model_) {
     static std::unordered_set<std::string> reportedPaths;
     if (reportedPaths.insert(filePath).second) {
-      Logger::Log(std::string("[Object3d] SetModel failed. Model not found: ") +
+      Engine::Logger::Log(std::string("[Object3d] SetModel failed. Model not found: ") +
                   filePath + "\n");
-      Logger::Log("[Object3d] Falling back to ERROR model (magenta checker cube).\n");
+      Engine::Logger::Log("[Object3d] Falling back to ERROR model (magenta checker cube).\n");
     }
 
     std::string fallbackPath = "error.obj";
@@ -217,9 +219,9 @@ void Object3d::CreateTransformationMatrixData() {
       transformationMatrixBuffer_.GetCpuAddress());
 
   // 単位行列を書き込んでおく
-  transformationMatrixData->World = MakeIdentity4x4();
-  transformationMatrixData->WVP = MakeIdentity4x4();
-  transformationMatrixData->WorldInverseTranspose = MakeIdentity4x4();
+  transformationMatrixData->World = Engine::MakeIdentity4x4();
+  transformationMatrixData->WVP = Engine::MakeIdentity4x4();
+  transformationMatrixData->WorldInverseTranspose = Engine::MakeIdentity4x4();
 }
 
 void Object3d::CreateCameraForGPUData() {
@@ -242,20 +244,20 @@ void Object3d::CreateMaterialData() {
   materialData = static_cast<Model::Material *>(materialBuffer_.GetCpuAddress());
 
   // 色の指定
-  materialData->color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+  materialData->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
   // Lightingさせるか
   materialData->enableLighting = true;
   // UVTransform 単位行列を入れておく
-  materialData->uvTransform = MakeIdentity4x4();
+  materialData->uvTransform = Engine::MakeIdentity4x4();
   constexpr float kDefaultShininess = 30.0f;
   constexpr float kDefaultRimPower = 3.0f;
   constexpr float kDefaultDissolveEdgeRange = 0.05f;
-  const Vector4 kDefaultDissolveEdgeColor = {1.0f, 0.4f, 0.3f, 1.0f};
-  const Vector4 kDefaultPatternRange = {0.45f, 0.6f, 0.0f, 0.0f};
+  const Engine::Vector4 kDefaultDissolveEdgeColor = {1.0f, 0.4f, 0.3f, 1.0f};
+  const Engine::Vector4 kDefaultPatternRange = {0.45f, 0.6f, 0.0f, 0.0f};
 
   materialData->shininess = kDefaultShininess;
   materialData->environmentCoefficient = 0.0f;
-  materialData->rimColor = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData->rimColor = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   materialData->rimPower = kDefaultRimPower;
   materialData->backRimScale = 0.0f;
   materialData->specularScale = 1.0f;
@@ -266,15 +268,17 @@ void Object3d::CreateMaterialData() {
   materialData->dissolveEdgeRange = kDefaultDissolveEdgeRange;
   materialData->maskTransform = {0.0f, 0.0f};
   materialData->dissolveNoise = 0.0f;
-  materialData->dissolveSphere = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData->dissolveSphere = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   materialData->dissolveEdgeColor = kDefaultDissolveEdgeColor;
 
   // 模様の光と傷は使わない
-  materialData->patternGlow = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData->patternGlow = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   materialData->patternRange = kDefaultPatternRange;
-  materialData->woundCenter = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->woundNormal = Vector4(0.0f, 1.0f, 0.0f, 0.0f);
-  materialData->woundTangent = Vector4(1.0f, 0.0f, 0.0f, 0.0f);
-  materialData->woundGlow = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->woundShape = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData->woundCenter = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData->woundNormal = Engine::Vector4(0.0f, 1.0f, 0.0f, 0.0f);
+  materialData->woundTangent = Engine::Vector4(1.0f, 0.0f, 0.0f, 0.0f);
+  materialData->woundGlow = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  materialData->woundShape = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
 }
+
+} // namespace Engine

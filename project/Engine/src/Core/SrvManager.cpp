@@ -5,12 +5,14 @@
 #include <cstdlib>
 #include <format>
 
+namespace Engine {
+
 const uint32_t SrvManager::kMaxSRVCount = 2048;
 
 SrvManager::~SrvManager() {
   // まだ返されていない番号があれば、その数をログに出す
   if (usedCount_ != 0) {
-    Logger::Log(std::format(
+    Engine::Logger::Log(std::format(
         "SrvManager destroyed with {} SRV descriptors still allocated\n",
         usedCount_));
   }
@@ -38,7 +40,7 @@ SrvHandle SrvManager::Allocate() {
     const std::string message =
         std::format("Out of SRV descriptors (used {} / capacity {})\n",
                     usedCount_, kMaxSRVCount);
-    Logger::Log(message);
+    Engine::Logger::Log(message);
     MessageBoxA(nullptr, message.c_str(), "SRV Error", MB_OK | MB_ICONERROR);
     std::abort();
   }
@@ -171,3 +173,5 @@ void SrvManager::SetGraphicsRootDescriptorTable(UINT rootParameterIndex,
   dx12Core_->GetCommandList()->SetGraphicsRootDescriptorTable(
       rootParameterIndex, GetGPUDescriptorHandle(srvIndex));
 }
+
+} // namespace Engine

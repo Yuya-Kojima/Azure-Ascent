@@ -7,10 +7,12 @@
 #include <cstring>
 #include <format>
 
+namespace Engine {
+
 ConstantBufferManager::~ConstantBufferManager() {
   // まだ返されていない枠があれば、その数をログに出す
   if (usedBlockCount_ != 0) {
-    Logger::Log(std::format(
+    Engine::Logger::Log(std::format(
         "ConstantBufferManager destroyed with {} blocks still allocated\n",
         usedBlockCount_));
   }
@@ -50,7 +52,7 @@ ConstantBufferHandle ConstantBufferManager::Allocate(size_t sizeInBytes) {
       const std::string message = std::format(
           "Out of constant buffer blocks (used {} / capacity {})\n",
           usedBlockCount_, kCapacityBlockCount_);
-      Logger::Log(message);
+      Engine::Logger::Log(message);
       MessageBoxA(nullptr, message.c_str(), "Constant Buffer Error",
                   MB_OK | MB_ICONERROR);
       std::abort();
@@ -86,3 +88,5 @@ void ConstantBufferManager::Free(uint32_t firstBlock, uint32_t blockCount) {
   freeBlocks_[blockCount].push_back(firstBlock);
   usedBlockCount_ -= blockCount;
 }
+
+} // namespace Engine

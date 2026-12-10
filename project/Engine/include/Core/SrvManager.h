@@ -3,6 +3,8 @@
 #include "Core/SrvHandle.h"
 #include <vector>
 
+namespace Engine {
+
 /// <summary>
 /// CBV/SRV/UAV ヒープの番号を貸し出す。返された番号は空きリストに入り、次の Allocate で使い回す。
 /// 返した番号はすぐ次の持ち主に渡りうるので、返すのは GPU がその番号を使い終えた後に限る。
@@ -95,3 +97,5 @@ public:
     return descriptorHeap.Get();
   }
 };
+
+} // namespace Engine

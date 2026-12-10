@@ -7,7 +7,7 @@ float GameOverState::GetWorldTimeScale() const {
   return GetScene().GetGameOverTimeScale();
 }
 
-const ICamera *GameOverState::UpdateSequence(bool canMove) {
+const Engine::ICamera *GameOverState::UpdateSequence(bool canMove) {
   return GetScene().UpdateGameOverScreen(canMove);
 }
 

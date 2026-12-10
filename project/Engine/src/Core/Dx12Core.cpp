@@ -18,6 +18,8 @@
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 
+namespace Engine {
+
 using namespace Microsoft::WRL;
 
 // const uint32_t Dx12Core::kMaxSRVCount = 512;
@@ -65,7 +67,7 @@ CreateDepthStencilTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &de
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
-CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Vector4& clearColor) {
+CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Engine::Vector4& clearColor) {
 
   // 生成するResourceの設定
   D3D12_RESOURCE_DESC resourceDesc{};
@@ -347,7 +349,7 @@ void Dx12Core::InitializeDevice() {
     // ソフトウェアアダプタでなければ採用
     if (!(adapterDesc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE)) {
       // 採用したアダプタの情報をログに出力。wstring
-      Logger::Log(StringUtil::ConvertString(
+      Engine::Logger::Log(Engine::StringUtil::ConvertString(
           std::format(L"Use Adapter:{}\n,", adapterDesc.Description)));
       break;
     }
@@ -376,14 +378,14 @@ void Dx12Core::InitializeDevice() {
     // 指定した機能レベルでデバイスが生成できたかを確認
     if (SUCCEEDED(hr)) {
       // 生成できたのでログ出力を行ってループを抜ける
-      Logger::Log(std::format("FeatureLevel : {}\n", featureLevelStrings[i]));
+      Engine::Logger::Log(std::format("FeatureLevel : {}\n", featureLevelStrings[i]));
       break;
     }
   }
 
   // デバイスの生成がうまくいかなかったので起動できない
   assert(device != nullptr);
-  Logger::Log("Complete create D3D12Device!!!\n"); // 初期化完了のログ
+  Engine::Logger::Log("Complete create D3D12Device!!!\n"); // 初期化完了のログ
 
 #ifdef _DEBUG
 
@@ -659,7 +661,7 @@ Dx12Core::CreateRootSignature(const D3D12_ROOT_SIGNATURE_DESC &desc) {
                                            errorBlob.GetAddressOf());
   if (FAILED(hr)) {
     if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
+      Engine::Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
     }
     assert(false);
     return nullptr;
@@ -700,7 +702,7 @@ Dx12Core::CompileShader(const std::wstring &filePath, const wchar_t *profile) {
   //======================================
 
   // これからシェーダーをコンパイルする旨をログに出す
-  Logger::Log(StringUtil::ConvertString(std::format(
+  Engine::Logger::Log(Engine::StringUtil::ConvertString(std::format(
       L"Begin CompileShader, path:{}, profile:{} \n", filePath, profile)));
 
   // hlslファイルを読む
@@ -757,9 +759,9 @@ Dx12Core::CompileShader(const std::wstring &filePath, const wchar_t *profile) {
   shaderResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&shaderError), nullptr);
 
   if (shaderError != nullptr && shaderError->GetStringLength() != 0) {
-    Logger::Log(shaderError->GetStringPointer());
+    Engine::Logger::Log(shaderError->GetStringPointer());
     const char *msg = shaderError->GetStringPointer();
-    Logger::Log(msg); // ← ここでエラーメッセージを出力
+    Engine::Logger::Log(msg); // ← ここでエラーメッセージを出力
     OutputDebugStringA(msg);
     assert(false);
   }
@@ -776,7 +778,7 @@ Dx12Core::CompileShader(const std::wstring &filePath, const wchar_t *profile) {
   assert(SUCCEEDED(hr));
 
   // 成功したログを出す
-  Logger::Log(StringUtil::ConvertString(std::format(
+  Engine::Logger::Log(Engine::StringUtil::ConvertString(std::format(
       L"Compile Succeeded, path:{}, profile:{}\n", filePath, profile)));
 
   // 実行用のバイナリを返却
@@ -954,7 +956,7 @@ DirectX::ScratchImage Dx12Core::LoadTexture(const std::string &filePath) {
 
   // テクスチャファイルを読んでプログラムで扱えるようにする
   DirectX::ScratchImage image{};
-  std::wstring filePathW = StringUtil::ConvertString(filePath);
+  std::wstring filePathW = Engine::StringUtil::ConvertString(filePath);
   // HRESULT hr = DirectX::LoadFromWICFile(
   //     filePathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
   // assert(SUCCEEDED(hr));
@@ -1036,3 +1038,5 @@ void Dx12Core::TransitionResource(ID3D12Resource* resource, D3D12_RESOURCE_STATE
   // 4. 名簿の状態を更新
   resourceStates_[resource] = newState;
 }
+
+} // namespace Engine

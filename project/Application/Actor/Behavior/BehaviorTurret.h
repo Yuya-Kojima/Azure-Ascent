@@ -40,7 +40,7 @@ public:
   // 弾が自機に届くころの、自機の位置を返す。
   // 自機はレールに沿って進み、レールから見た今のずれ（右・上・前）を保つとみなす
   // rail が nullptr か弾速が 0 以下なら、自機の今の位置を返す
-  static Vector3 PredictPlayerPos(const RailCamera* rail, const Vector3& myPos, const Vector3& playerPos, float bulletSpeed);
+  static Engine::Vector3 PredictPlayerPos(const RailCamera* rail, const Engine::Vector3& myPos, const Engine::Vector3& playerPos, float bulletSpeed);
 
 private:
   enum class State {
@@ -56,5 +56,5 @@ private:
   float activeTimer_ = 0.0f;
   float shotTimer_ = 0.0f;
   bool isInitialRotationSet_ = false;
-  Vector3 restRotation_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 restRotation_ = {0.0f, 0.0f, 0.0f};
 };

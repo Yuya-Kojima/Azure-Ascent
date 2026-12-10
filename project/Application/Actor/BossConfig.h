@@ -36,22 +36,22 @@ public:
   float partRingRadius = 0.6f; // コアと装甲を上下左右に並べる、中心からの距離（ボスの大きさに対する割合）
   float coreDepth = -0.6f; // コアを置く前後の位置（ボスの大きさに対する割合。負で手前）
   float bitDepth = -1.2f; // 装甲を置く前後の位置（同じ割合）
-  Vector3 coreModelScale = {0.4f, 0.4f, 0.4f}; // コアのモデルの大きさ
-  Vector4 coreColor = {1.0f, 0.1f, 0.2f, 1.0f}; // コアの色
+  Engine::Vector3 coreModelScale = {0.4f, 0.4f, 0.4f}; // コアのモデルの大きさ
+  Engine::Vector4 coreColor = {1.0f, 0.1f, 0.2f, 1.0f}; // コアの色
   float coreScaleRate = 0.3f; // コアの大きさの、ボスの大きさに対する割合
-  Vector4 coreDisabledColor = {0.3f, 0.3f, 0.3f, 1.0f}; // 突進・形態変化の間のコアの色
-  Vector4 coreDeadColor = {0.1f, 0.1f, 0.1f, 1.0f}; // 倒されたあとのコアの色
+  Engine::Vector4 coreDisabledColor = {0.3f, 0.3f, 0.3f, 1.0f}; // 突進・形態変化の間のコアの色
+  Engine::Vector4 coreDeadColor = {0.1f, 0.1f, 0.1f, 1.0f}; // 倒されたあとのコアの色
   int bitHp = 30; // 装甲 1 枚の HP
-  Vector3 bitModelScale = {0.8f, 1.2f, 0.15f}; // 装甲のモデルの大きさ
-  Vector4 bitColor = {0.9f, 0.95f, 1.0f, 1.0f}; // 装甲の色
+  Engine::Vector3 bitModelScale = {0.8f, 1.2f, 0.15f}; // 装甲のモデルの大きさ
+  Engine::Vector4 bitColor = {0.9f, 0.95f, 1.0f, 1.0f}; // 装甲の色
   float bitScaleRate = 0.6f; // 装甲の大きさの、ボスの大きさに対する割合
   float bitColliderRadius = 1.2f; // 装甲の当たり判定の半径（m）
   float bitFollowRate = 0.1f; // 装甲が元の位置へ 1 フレームで近づく割合
-  Vector4 bitSpreadColor = {0.3f, 0.3f, 0.3f, 1.0f}; // 突進の予兆で装甲が退いている間の色
-  Vector4 hitFlashColor = {1.0f, 0.0f, 0.0f, 1.0f}; // 被弾したときに点滅する色
-  Vector4 telegraphColor = {1.0f, 0.5f, 0.0f, 1.0f}; // 予兆の体の色
-  Vector4 dashTelegraphColor = {1.0f, 0.0f, 0.0f, 1.0f}; // 突進の予兆の体の色
-  Vector4 coreBlastColor = {1.0f, 0.5f, 0.0f, 1.0f}; // 撃破のときにコアが爆発する色
+  Engine::Vector4 bitSpreadColor = {0.3f, 0.3f, 0.3f, 1.0f}; // 突進の予兆で装甲が退いている間の色
+  Engine::Vector4 hitFlashColor = {1.0f, 0.0f, 0.0f, 1.0f}; // 被弾したときに点滅する色
+  Engine::Vector4 telegraphColor = {1.0f, 0.5f, 0.0f, 1.0f}; // 予兆の体の色
+  Engine::Vector4 dashTelegraphColor = {1.0f, 0.0f, 0.0f, 1.0f}; // 突進の予兆の体の色
+  Engine::Vector4 coreBlastColor = {1.0f, 0.5f, 0.0f, 1.0f}; // 撃破のときにコアが爆発する色
   // 形態変化
   float transitionRetreatDepth = 200.0f; // 形態変化で下がる、カメラから前への距離（m）
   float transitionBurstSeconds = 0.5f; // 形態変化の終わりの、動かずに光る秒数
@@ -63,11 +63,11 @@ public:
   float phase1HoverSeconds = 2.5f; // 攻撃の前に移る秒数
   float phase1CooldownSeconds = 2.0f; // 攻撃のあと、次の攻撃へ移るまでの秒数
   float phase1TelegraphShake = 0.1f; // 予兆で震える幅（m）
-  Vector3 phase1BarrageOffset = {0.0f, 5.0f, 110.0f}; // 通常弾の前に移る先（カメラの右・上・前の向きで m）
-  Vector2 phase1BarrageJitter = {40.0f, 0.0f}; // 通常弾の前に移る先をワールドの X・Y にばらつかせる幅（m）
+  Engine::Vector3 phase1BarrageOffset = {0.0f, 5.0f, 110.0f}; // 通常弾の前に移る先（カメラの右・上・前の向きで m）
+  Engine::Vector2 phase1BarrageJitter = {40.0f, 0.0f}; // 通常弾の前に移る先をワールドの X・Y にばらつかせる幅（m）
   float phase1BarrageTelegraphSeconds = 1.0f; // 通常弾の予兆の秒数
-  Vector3 phase1MissileOffset = {0.0f, 15.0f, 250.0f}; // ミサイルの前に移る先（同じ向きで m）
-  Vector2 phase1MissileJitter = {40.0f, 0.0f}; // ミサイルの前に移る先のばらつきの幅（m）
+  Engine::Vector3 phase1MissileOffset = {0.0f, 15.0f, 250.0f}; // ミサイルの前に移る先（同じ向きで m）
+  Engine::Vector2 phase1MissileJitter = {40.0f, 0.0f}; // ミサイルの前に移る先のばらつきの幅（m）
   float phase1MissileTelegraphSeconds = 2.0f; // ミサイルの予兆の秒数
   float telegraphChargeSeconds = 1.0f; // 予兆の粒とミサイルの照準が溜まりきるまでの秒数
   int barrageCount = 5; // 通常弾を扇に撃つ数
@@ -80,21 +80,21 @@ public:
   int phase1MissileFirstWait = 40; // 1 発目のミサイルが追い始めるまでのフレーム数
   int phase1MissileWaitStep = 50; // 次のミサイルが追い始めるまでに足すフレーム数
   // 移るときの曲線（カメラの位置から、カメラの右・上・前の向きで m）
-  Vector3 curveLeftStart = {-600.0f, 50.0f, 0.0f}; // 左から回り込む曲線の、動き出す側の引っ張り点
-  Vector3 curveLeftEnd = {600.0f, -50.0f, 0.0f}; // 左から回り込む曲線の、着く側の引っ張り点
-  Vector3 curveUpStart = {0.0f, 600.0f, 100.0f}; // 上空へ膨らむ曲線の、動き出す側の引っ張り点
-  Vector3 curveUpEnd = {0.0f, -600.0f, 100.0f}; // 上空へ膨らむ曲線の、着く側の引っ張り点
-  Vector3 curveRightStart = {600.0f, 50.0f, 0.0f}; // 右から回り込む曲線の、動き出す側の引っ張り点
-  Vector3 curveRightEnd = {-600.0f, -50.0f, 0.0f}; // 右から回り込む曲線の、着く側の引っ張り点
+  Engine::Vector3 curveLeftStart = {-600.0f, 50.0f, 0.0f}; // 左から回り込む曲線の、動き出す側の引っ張り点
+  Engine::Vector3 curveLeftEnd = {600.0f, -50.0f, 0.0f}; // 左から回り込む曲線の、着く側の引っ張り点
+  Engine::Vector3 curveUpStart = {0.0f, 600.0f, 100.0f}; // 上空へ膨らむ曲線の、動き出す側の引っ張り点
+  Engine::Vector3 curveUpEnd = {0.0f, -600.0f, 100.0f}; // 上空へ膨らむ曲線の、着く側の引っ張り点
+  Engine::Vector3 curveRightStart = {600.0f, 50.0f, 0.0f}; // 右から回り込む曲線の、動き出す側の引っ張り点
+  Engine::Vector3 curveRightEnd = {-600.0f, -50.0f, 0.0f}; // 右から回り込む曲線の、着く側の引っ張り点
   // 第 2 形態
   float phase2HoverSeconds = 1.5f; // 攻撃の前に移る秒数
   float phase2CooldownSeconds = 1.0f; // 攻撃のあと、次の攻撃へ移るまでの秒数
   float phase2FirstCooldownSeconds = 2.0f; // 形態変化の直後、初めの攻撃へ移るまでの秒数
   float phase2TelegraphShake = 0.2f; // 予兆で震える幅（m）
-  Vector3 phase2MissileOffset = {0.0f, 0.0f, 200.0f}; // ミサイルの前に移る先（カメラの右・上・前の向きで m）
-  Vector2 phase2MissileJitter = {40.0f, 0.0f}; // ミサイルの前に移る先のばらつきの幅（m）
+  Engine::Vector3 phase2MissileOffset = {0.0f, 0.0f, 200.0f}; // ミサイルの前に移る先（カメラの右・上・前の向きで m）
+  Engine::Vector2 phase2MissileJitter = {40.0f, 0.0f}; // ミサイルの前に移る先のばらつきの幅（m）
   float phase2MissileTelegraphSeconds = 1.0f; // ミサイルの予兆の秒数
-  Vector2 phase2DashJitter = {24.0f, 12.0f}; // 突進の前に出てくる位置へ移るときのばらつきの幅（m）
+  Engine::Vector2 phase2DashJitter = {24.0f, 12.0f}; // 突進の前に出てくる位置へ移るときのばらつきの幅（m）
   int phase2MissileCount = 6; // ミサイルを輪に広げる数
   float phase2MissileSpreadX = 7.5f; // ミサイルを横へ広げる速さ（m/フレーム）
   float phase2MissileSpreadY = 3.8f; // ミサイルを縦へ広げる速さ（m/フレーム）
@@ -111,7 +111,7 @@ public:
   float weakPointDistance = 1.8f; // 的を上下左右に並べる、中心からの距離（ボスの大きさに対する割合）
   float weakPointDepth = -1.0f; // 的を置く前後の位置（同じ割合。負で手前）
   float weakPointScale = 3.0f; // 的の大きさ
-  Vector4 weakPointColor = {1.0f, 0.2f, 0.2f, 1.0f}; // 的の色
+  Engine::Vector4 weakPointColor = {1.0f, 0.2f, 0.2f, 1.0f}; // 的の色
   float weakPointColliderRadius = 1.5f; // 的の当たり判定の半径（m）
   float weakPointBobSpeed = 0.1f; // 的が上下に浮く速さ（rad/フレーム）
   float weakPointBobAmount = 0.5f; // 的が上下に浮く幅（ボスの大きさに対する割合）
@@ -126,21 +126,21 @@ public:
   float staggerPitch = 1.2f; // 仰け反るいちばん大きな角度（rad）
   float staggerRoll = 0.8f; // 横に傾くいちばん大きな角度（rad）
   // 突進の警告とミサイルの照準（画面は 1280x720）
-  Vector2 dangerBarSize = {600.0f, 100.0f}; // 突進の警告の帯の大きさ（px）
-  Vector3 dangerBarColor = {1.0f, 0.0f, 0.0f}; // 突進の警告の帯の色
+  Engine::Vector2 dangerBarSize = {600.0f, 100.0f}; // 突進の警告の帯の大きさ（px）
+  Engine::Vector3 dangerBarColor = {1.0f, 0.0f, 0.0f}; // 突進の警告の帯の色
   float dangerBlinkSpeed = 20.0f; // 突進の警告が点滅する速さ（rad/秒）
   float dangerMaxAlpha = 0.8f; // 突進の警告のいちばん濃い不透明度
-  Vector3 reticleColor = {1.0f, 0.0f, 0.0f}; // ミサイルの照準の色
+  Engine::Vector3 reticleColor = {1.0f, 0.0f, 0.0f}; // ミサイルの照準の色
   float reticleOuterOffset = 160.0f; // 照準の外枠の、自機からの距離（px）
-  Vector2 reticleOuterSize = {100.0f, 6.0f}; // 照準の外枠の棒の大きさ（px）
+  Engine::Vector2 reticleOuterSize = {100.0f, 6.0f}; // 照準の外枠の棒の大きさ（px）
   float reticleOuterAlpha = 0.6f; // 溜まりきる前の外枠の不透明度
   float reticleInnerStartOffset = 200.0f; // 照準の内枠の、溜め始めの自機からの距離（px）
   float reticleInnerShrink = 150.0f; // 溜まりきるまでに内枠が近づく距離（px）
-  Vector2 reticleInnerSize = {10.0f, 50.0f}; // 照準の内枠の棒の大きさ（px）
+  Engine::Vector2 reticleInnerSize = {10.0f, 50.0f}; // 照準の内枠の棒の大きさ（px）
   float reticleBlinkStart = 0.7f; // 内枠が点滅し始める、溜めの割合
   float reticleBlinkSpeed = 15.0f; // 内枠が点滅する速さ（1 秒あたりの回数）
   float reticleBlinkAlpha = 0.2f; // 点滅で消えている間の内枠の不透明度
-  Vector2 reticleDotSize = {14.0f, 14.0f}; // 溜まりきったときの真ん中の点の大きさ（px）
+  Engine::Vector2 reticleDotSize = {14.0f, 14.0f}; // 溜まりきったときの真ん中の点の大きさ（px）
 
   template <class Visitor> void Visit(Visitor &&visit) {
     visit("maxHp", maxHp);

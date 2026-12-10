@@ -25,12 +25,12 @@ using Config = DragonWingAnimator::Config;
 const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/DragonWingConfig.json";
 
-constexpr float kDegToRad = kPi / kHalfCircleDegrees;
+constexpr float kDegToRad = Engine::kPi / Engine::kHalfCircleDegrees;
 
 // モデル空間の軸（右が +X・上が +Y・頭が +Z）
-const Vector3 kLateralAxis = {1.0f, 0.0f, 0.0f};
-const Vector3 kVerticalAxis = {0.0f, 1.0f, 0.0f};
-const Vector3 kForwardAxis = {0.0f, 0.0f, 1.0f};
+const Engine::Vector3 kLateralAxis = {1.0f, 0.0f, 0.0f};
+const Engine::Vector3 kVerticalAxis = {0.0f, 1.0f, 0.0f};
+const Engine::Vector3 kForwardAxis = {0.0f, 0.0f, 1.0f};
 
 // 翼の左右（左の翼は -X 側にある）
 const float kLeftSide = -1.0f;
@@ -159,7 +159,7 @@ const ConfigItem kConfigItems[] = {
 };
 
 // 直接モードで、付け根が動く速さを求めるときの時間の差（秒）
-const float kDirectVelocitySec = kFixedDeltaTime;
+const float kDirectVelocitySec = Engine::kFixedDeltaTime;
 
 // 風の揺れの位置のずらし方（IrregularWave の offset、ラジアン）
 const float kWindSideOffset = 2.0f;      // 左右の翼の差（片側あたり）
@@ -169,8 +169,8 @@ const float kWindNeckOffset = 4.0f;      // 首（尾と別の揺れにする）
 /// <summary>
 /// 向き direction が、上向き up に垂直な面（水平）から上へ向いている角度（度。下向きは負）
 /// </summary>
-float UpAngle(const Vector3 &direction, const Vector3 &up) {
-  const float sine = Dot(SafeNormalize(direction), SafeNormalize(up));
+float UpAngle(const Engine::Vector3 &direction, const Engine::Vector3 &up) {
+  const float sine = Engine::Dot(Engine::SafeNormalize(direction), Engine::SafeNormalize(up));
   return std::asin(std::clamp(sine, -1.0f, 1.0f)) / kDegToRad;
 }
 
@@ -206,8 +206,8 @@ const GesturePoseSlot kGesturePoseSlots[] = {
 };
 
 // 向きベクトルを行列で変換する（平行移動は無視し、長さ 1 に戻す）
-Vector3 TransformDirection(const Vector3 &direction, const Matrix4x4 &matrix) {
-  return Normalize(TransformNormal(direction, matrix));
+Engine::Vector3 TransformDirection(const Engine::Vector3 &direction, const Engine::Matrix4x4 &matrix) {
+  return Engine::Normalize(Engine::TransformNormal(direction, matrix));
 }
 
 // 2つの回転を同じとみなす内積の下限（どの飛行姿勢でもこれより近い関節は動かさない）
@@ -217,14 +217,14 @@ const float kSameRotationDot = 0.99999f;
 float Wrap01(float value) { return value - std::floor(value); }
 
 // 2つの回転が同じとみなせるか
-bool IsSameRotation(const Quaternion &a, const Quaternion &b) {
+bool IsSameRotation(const Engine::Quaternion &a, const Engine::Quaternion &b) {
   const float dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
   return std::abs(dot) >= kSameRotationDot;
 }
 
 // アニメーションの先頭（時刻 0）の回転を、関節の名前で拾う。なければ fallback
-Quaternion PoseRotation(const Animation *pose, const std::string &jointName,
-                        const Quaternion &fallback) {
+Engine::Quaternion PoseRotation(const Engine::Animation *pose, const std::string &jointName,
+                        const Engine::Quaternion &fallback) {
   if (!pose) {
     return fallback;
   }
@@ -232,7 +232,7 @@ Quaternion PoseRotation(const Animation *pose, const std::string &jointName,
   if (it == pose->nodeAnimations.end() || it->second.rotate.keyframes.empty()) {
     return fallback;
   }
-  return CalculateValue(it->second.rotate.keyframes, 0.0f);
+  return Engine::CalculateValue(it->second.rotate.keyframes, 0.0f);
 }
 
 // current を target へ、割合 t だけ近づける
@@ -241,7 +241,7 @@ float Approach(float current, float target, float t) {
 }
 
 // 回さない回転
-const Quaternion kIdentityQuaternion = {0.0f, 0.0f, 0.0f, 1.0f};
+const Engine::Quaternion kIdentityQuaternion = {0.0f, 0.0f, 0.0f, 1.0f};
 
 // これより短いベクトルは向きを決められないとみなす
 const float kMinDirectionLength = 1.0e-4f;
@@ -250,46 +250,46 @@ const float kMinDirectionLength = 1.0e-4f;
 constexpr int kAxisCount = 3;
 
 // モデルの前（+Z）を forward へ、上（+Y）を up へ向ける回転（2つは直交していること）
-Quaternion RotationFromAxes(const Vector3 &forward, const Vector3 &up) {
-  const Vector3 right = Cross(up, forward);
-  Matrix4x4 matrix = MakeIdentity4x4();
-  const Vector3 rows[kAxisCount] = {right, up, forward};
+Engine::Quaternion RotationFromAxes(const Engine::Vector3 &forward, const Engine::Vector3 &up) {
+  const Engine::Vector3 right = Engine::Cross(up, forward);
+  Engine::Matrix4x4 matrix = Engine::MakeIdentity4x4();
+  const Engine::Vector3 rows[kAxisCount] = {right, up, forward};
   for (int row = 0; row < kAxisCount; ++row) {
     matrix.m[row][0] = rows[row].x;
     matrix.m[row][1] = rows[row].y;
     matrix.m[row][2] = rows[row].z;
   }
-  return MakeRotationFromMatrix(matrix);
+  return Engine::MakeRotationFromMatrix(matrix);
 }
 
 // v から axis の向きの成分を取り除き、長さ 1 にする。短すぎるときは fallback
-Vector3 PerpendicularDirection(const Vector3 &v, const Vector3 &axis,
-                               const Vector3 &fallback) {
-  const Vector3 perpendicular = v - axis * Dot(v, axis);
-  if (Length(perpendicular) < kMinDirectionLength) {
+Engine::Vector3 PerpendicularDirection(const Engine::Vector3 &v, const Engine::Vector3 &axis,
+                               const Engine::Vector3 &fallback) {
+  const Engine::Vector3 perpendicular = v - axis * Engine::Dot(v, axis);
+  if (Engine::Length(perpendicular) < kMinDirectionLength) {
     return fallback;
   }
-  return Normalize(perpendicular);
+  return Engine::Normalize(perpendicular);
 }
 } // namespace
 
 DragonWingAnimator::State DragonWingAnimator::LerpState(const State &a, const State &b, float t) {
   State result;
-  result.strength = Lerp(a.strength, b.strength, t);
-  result.frequency = Lerp(a.frequency, b.frequency, t);
-  result.fold = Lerp(a.fold, b.fold, t);
-  result.asymmetry = Lerp(a.asymmetry, b.asymmetry, t);
-  result.pose = Lerp(a.pose, b.pose, t);
-  result.hover = Lerp(a.hover, b.hover, t);
-  result.sideLag = Lerp(a.sideLag, b.sideLag, t);
-  result.buckle = Lerp(a.buckle, b.buckle, t);
-  result.flail = Lerp(a.flail, b.flail, t);
+  result.strength = Engine::Lerp(a.strength, b.strength, t);
+  result.frequency = Engine::Lerp(a.frequency, b.frequency, t);
+  result.fold = Engine::Lerp(a.fold, b.fold, t);
+  result.asymmetry = Engine::Lerp(a.asymmetry, b.asymmetry, t);
+  result.pose = Engine::Lerp(a.pose, b.pose, t);
+  result.hover = Engine::Lerp(a.hover, b.hover, t);
+  result.sideLag = Engine::Lerp(a.sideLag, b.sideLag, t);
+  result.buckle = Engine::Lerp(a.buckle, b.buckle, t);
+  result.flail = Engine::Lerp(a.flail, b.flail, t);
   return result;
 }
 
-void DragonWingAnimator::Initialize(SkinnedObject *skinned,
-                                    const Animation *glidePose,
-                                    const Animation *hoverPose) {
+void DragonWingAnimator::Initialize(Engine::SkinnedObject *skinned,
+                                    const Engine::Animation *glidePose,
+                                    const Engine::Animation *hoverPose) {
   assert(skinned);
   skinned_ = skinned;
   LoadConfig();
@@ -326,9 +326,9 @@ void DragonWingAnimator::Initialize(SkinnedObject *skinned,
     legSpringJoints_.insert(legSpringJoints_.end(), joints.begin(),
                             joints.end());
   }
-  const Matrix4x4 &restBodyMatrix =
+  const Engine::Matrix4x4 &restBodyMatrix =
       skinned_->GetSkeleton().joints[body_.index].skeletonSpaceMatrix;
-  restBodyRotation_ = MakeRotationFromMatrix(restBodyMatrix);
+  restBodyRotation_ = Engine::MakeRotationFromMatrix(restBodyMatrix);
   restBodyPosition_ = {restBodyMatrix.m[3][0], restBodyMatrix.m[3][1],
                        restBodyMatrix.m[3][2]};
 
@@ -353,26 +353,26 @@ DragonWingAnimator::MakeJoint(const char *name) const {
   joint.restTranslation = skinned_->GetRestTranslation(joint.index);
 
   // 関節の回転は親の空間で表されるので、モデル空間の軸を元の姿勢での親の向きで表し直す
-  const Skeleton &skeleton = skinned_->GetSkeleton();
+  const Engine::Skeleton &skeleton = skinned_->GetSkeleton();
   const std::optional<int32_t> parent = skeleton.joints[joint.index].parent;
-  const Matrix4x4 modelToParent =
-      parent ? Inverse(skeleton.joints[*parent].skeletonSpaceMatrix)
-             : MakeIdentity4x4();
+  const Engine::Matrix4x4 modelToParent =
+      parent ? Engine::Inverse(skeleton.joints[*parent].skeletonSpaceMatrix)
+             : Engine::MakeIdentity4x4();
   joint.lateralAxis = TransformDirection(kLateralAxis, modelToParent);
   joint.verticalAxis = TransformDirection(kVerticalAxis, modelToParent);
   joint.forwardAxis = TransformDirection(kForwardAxis, modelToParent);
   return joint;
 }
 
-void DragonWingAnimator::SetupFlightPoses(const Animation *glidePose,
-                                          const Animation *hoverPose) {
-  const std::vector<Joint> &joints = skinned_->GetSkeleton().joints;
+void DragonWingAnimator::SetupFlightPoses(const Engine::Animation *glidePose,
+                                          const Engine::Animation *hoverPose) {
+  const std::vector<Engine::Joint> &joints = skinned_->GetSkeleton().joints;
   restRotations_.clear();
   glideRotations_.clear();
   hoverRotations_.clear();
   posedJoints_.clear();
-  for (const Joint &joint : joints) {
-    const Quaternion &rest = skinned_->GetRestRotation(joint.index);
+  for (const Engine::Joint &joint : joints) {
+    const Engine::Quaternion &rest = skinned_->GetRestRotation(joint.index);
     restRotations_.push_back(rest);
     glideRotations_.push_back(PoseRotation(glidePose, joint.name, rest));
     hoverRotations_.push_back(PoseRotation(hoverPose, joint.name, rest));
@@ -385,13 +385,13 @@ void DragonWingAnimator::SetupFlightPoses(const Animation *glidePose,
   lieChestRotations_.clear();
 }
 
-void DragonWingAnimator::SetLiePoses(const Animation *liePose,
-                                     const Animation *lieChestPose) {
-  const std::vector<Joint> &joints = skinned_->GetSkeleton().joints;
+void DragonWingAnimator::SetLiePoses(const Engine::Animation *liePose,
+                                     const Engine::Animation *lieChestPose) {
+  const std::vector<Engine::Joint> &joints = skinned_->GetSkeleton().joints;
   lieRotations_.clear();
   lieChestRotations_.clear();
-  for (const Joint &joint : joints) {
-    const Quaternion &rest = restRotations_[joint.index];
+  for (const Engine::Joint &joint : joints) {
+    const Engine::Quaternion &rest = restRotations_[joint.index];
     lieRotations_.push_back(PoseRotation(liePose, joint.name, rest));
     lieChestRotations_.push_back(PoseRotation(
         lieChestPose ? lieChestPose : liePose, joint.name, rest));
@@ -406,17 +406,17 @@ void DragonWingAnimator::SetLiePoses(const Animation *liePose,
   }
 }
 
-Quaternion DragonWingAnimator::BaseRotation(int32_t jointIndex) const {
-  Quaternion ground = restRotations_[jointIndex];
+Engine::Quaternion DragonWingAnimator::BaseRotation(int32_t jointIndex) const {
+  Engine::Quaternion ground = restRotations_[jointIndex];
   if (!lieRotations_.empty() && gesture_.lie > 0.0f) {
-    const Quaternion lie =
-        Slerp(lieRotations_[jointIndex], lieChestRotations_[jointIndex],
+    const Engine::Quaternion lie =
+        Engine::Slerp(lieRotations_[jointIndex], lieChestRotations_[jointIndex],
               std::clamp(gesture_.lieChest, 0.0f, 1.0f));
-    ground = Slerp(ground, lie, std::clamp(gesture_.lie, 0.0f, 1.0f));
+    ground = Engine::Slerp(ground, lie, std::clamp(gesture_.lie, 0.0f, 1.0f));
   }
-  const Quaternion flight = Slerp(glideRotations_[jointIndex],
+  const Engine::Quaternion flight = Engine::Slerp(glideRotations_[jointIndex],
                                   hoverRotations_[jointIndex], hoverWeight_);
-  return Slerp(ground, flight, currentState_.pose);
+  return Engine::Slerp(ground, flight, currentState_.pose);
 }
 
 DragonWingAnimator::Wing
@@ -448,7 +448,7 @@ void DragonWingAnimator::SetStateImmediate(const State &state) {
 }
 
 void DragonWingAnimator::Update(float deltaTime,
-                                const Matrix4x4 &worldMatrix) {
+                                const Engine::Matrix4x4 &worldMatrix) {
   if (!skinned_) {
     return;
   }
@@ -538,7 +538,7 @@ void DragonWingAnimator::DrawNextBeat() {
 }
 
 float DragonWingAnimator::BeatJitter(BeatJitterKind kind) const {
-  return Lerp(beatFrom_[kind], beatTo_[kind], EaseSmoothStep(phase_));
+  return Engine::Lerp(beatFrom_[kind], beatTo_[kind], Engine::EaseSmoothStep(phase_));
 }
 
 float DragonWingAnimator::Stroke(float lag) const {
@@ -546,10 +546,10 @@ float DragonWingAnimator::Stroke(float lag) const {
   const float down = config_.downstrokeRatio;
   if (u < down) {
     // 打ち下ろし: +1 → -1 を down の割合の時間で
-    return std::cos(kPi * u / down);
+    return std::cos(Engine::kPi * u / down);
   }
   // 打ち上げ: -1 → +1 を残りの時間で
-  return -std::cos(kPi * (u - down) / (1.0f - down));
+  return -std::cos(Engine::kPi * (u - down) / (1.0f - down));
 }
 
 float DragonWingAnimator::StrokeVelocity(float lag) const {
@@ -557,10 +557,10 @@ float DragonWingAnimator::StrokeVelocity(float lag) const {
   const float down = config_.downstrokeRatio;
   if (u < down) {
     // 打ち下ろし: 途中で最も速く下へ動く
-    return std::sin(kPi * u / down);
+    return std::sin(Engine::kPi * u / down);
   }
   // 打ち上げ: 途中で最も速く上へ動く
-  return -std::sin(kPi * (u - down) / (1.0f - down));
+  return -std::sin(Engine::kPi * (u - down) / (1.0f - down));
 }
 
 float DragonWingAnimator::GetDownstrokePush(bool isRight) const {
@@ -578,7 +578,7 @@ float DragonWingAnimator::UpstrokeWeight(float lag) const {
   if (u < down) {
     return 0.0f;
   }
-  return std::sin(kPi * (u - down) / (1.0f - down));
+  return std::sin(Engine::kPi * (u - down) / (1.0f - down));
 }
 
 float DragonWingAnimator::DirectRootAngle(bool isRight, float lag) const {
@@ -632,15 +632,15 @@ void DragonWingAnimator::ApplyRotation(const DrivenJoint &joint,
   }
   // Multiply(a, b) は b のあとに a で回す。
   // 先に骨の空間で骨の向きまわりにねじり、混ぜた姿勢のあとに、親の空間で X → Z → Y と回す
-  Quaternion rotate = Multiply(
+  Engine::Quaternion rotate = Engine::Multiply(
       BaseRotation(joint.index),
-      MakeRotateAxisAngleQuaternion(kVerticalAxis, aroundBone));
-  rotate = Multiply(
-      MakeRotateAxisAngleQuaternion(joint.lateralAxis, aroundLateral), rotate);
-  rotate = Multiply(
-      MakeRotateAxisAngleQuaternion(joint.forwardAxis, aroundForward), rotate);
-  rotate = Multiply(
-      MakeRotateAxisAngleQuaternion(joint.verticalAxis, aroundVertical),
+      Engine::MakeRotateAxisAngleQuaternion(kVerticalAxis, aroundBone));
+  rotate = Engine::Multiply(
+      Engine::MakeRotateAxisAngleQuaternion(joint.lateralAxis, aroundLateral), rotate);
+  rotate = Engine::Multiply(
+      Engine::MakeRotateAxisAngleQuaternion(joint.forwardAxis, aroundForward), rotate);
+  rotate = Engine::Multiply(
+      Engine::MakeRotateAxisAngleQuaternion(joint.verticalAxis, aroundVertical),
       rotate);
   skinned_->SetJointRotation(joint.index, rotate);
 }
@@ -656,19 +656,19 @@ void DragonWingAnimator::UpdatePose() const {
 }
 
 void DragonWingAnimator::UpdateSprings(float deltaTime,
-                                       const Matrix4x4 &worldMatrix) {
+                                       const Engine::Matrix4x4 &worldMatrix) {
   // 力が抜けるほど、重さを足し、脚のばねを弱めて大きく曲がれるようにする
   // 風を受けるほど、重さで垂れるのをやめ、動く向きの後ろへ押す。押す強さは鎖ごとに位置をずらして揺らがせる
   const float hang = std::clamp(gesture_.hang, 0.0f, 1.0f);
   const float wind = std::clamp(gesture_.wind, 0.0f, 1.0f);
   SpringBoneChain::Settings settings;
   settings.gravity =
-      Lerp(config_.springGravity, config_.hangSpringGravity, hang) *
+      Engine::Lerp(config_.springGravity, config_.hangSpringGravity, hang) *
       (1.0f - wind);
   settings.resetDistance = config_.springResetDistance;
   auto airDragOf = [&](float offset) {
     return config_.windAirDrag * wind *
-           (1.0f + config_.windGust * IrregularWave(windTime_,
+           (1.0f + config_.windGust * Engine::IrregularWave(windTime_,
                                                     config_.windGustFrequency,
                                                     offset));
   };
@@ -680,10 +680,10 @@ void DragonWingAnimator::UpdateSprings(float deltaTime,
   tailSpring_.Update(deltaTime, worldMatrix, settings);
 
   settings.stiffness =
-      Lerp(config_.legSpringStiffness, config_.hangLegStiffness, hang);
+      Engine::Lerp(config_.legSpringStiffness, config_.hangLegStiffness, hang);
   settings.drag = config_.legSpringDrag;
   settings.maxAngle =
-      Lerp(config_.legSpringMaxAngle, config_.hangLegMaxAngle, hang) *
+      Engine::Lerp(config_.legSpringMaxAngle, config_.hangLegMaxAngle, hang) *
       kDegToRad;
   for (size_t leg = 0; leg < legSprings_.size(); ++leg) {
     settings.airDrag = airDragOf(float(leg + 1));
@@ -739,7 +739,7 @@ float DragonWingAnimator::UpdateWing(const Wing &wing, float gain,
   const float wind = std::clamp(gesture_.wind, 0.0f, 1.0f);
   auto flutter = [&](float offset) {
     return config_.windFlutter * wind *
-           IrregularWave(windTime_, config_.windFlutterFrequency,
+           Engine::IrregularWave(windTime_, config_.windFlutterFrequency,
                          offset + wing.side * kWindSideOffset);
   };
 
@@ -819,7 +819,7 @@ void DragonWingAnimator::UpdateTail() const {
     const float left =
         config_.tailTurn * currentState_.asymmetry +
         config_.windTailSway * wind *
-            IrregularWave(windTime_, config_.windSwayFrequency,
+            Engine::IrregularWave(windTime_, config_.windSwayFrequency,
                           -kWindTailJointOffset * float(i));
     ApplyRotation(tail_[i], up * kDegToRad, left * kDegToRad, 0.0f);
   }
@@ -836,7 +836,7 @@ void DragonWingAnimator::UpdateSpine() const {
 }
 
 float DragonWingAnimator::PaddleCycle(int leg) const {
-  return kTwoPi *
+  return Engine::kTwoPi *
          Wrap01(gesture_.paddlePhase -
                 config_.legPaddleLag * float(kLegPaddleOrder[leg]));
 }
@@ -892,7 +892,7 @@ float DragonWingAnimator::GestureAngle(float GesturePose::*part) const {
 float DragonWingAnimator::TrembleWave(float phaseOffset) const {
   // 骨ごとに位相をずらす量（ラジアン）
   const float kPhaseStep = 1.7f;
-  const float phase = kTwoPi * config_.trembleFrequency * trembleTime_ +
+  const float phase = Engine::kTwoPi * config_.trembleFrequency * trembleTime_ +
                       kPhaseStep * phaseOffset;
   return gesture_.tremble * std::sin(phase);
 }
@@ -904,7 +904,7 @@ void DragonWingAnimator::UpdateBody() const {
   // 打ち下ろしで体が持ち上がる（翼が下にあるほど体は上）
   const float lift = -config_.bodyBob * StrokeStrength() * flapScale_ *
                      MeanStroke(config_.bodyLag);
-  Vector3 translate = body_.restTranslation;
+  Engine::Vector3 translate = body_.restTranslation;
   translate.y += lift;
   skinned_->SetJointTranslation(body_.index, translate);
 
@@ -912,16 +912,16 @@ void DragonWingAnimator::UpdateBody() const {
   ApplyRotation(body_, bodyPitch_, 0.0f, bodyRoll_);
 }
 
-Quaternion DragonWingAnimator::JointModelRotation(int32_t jointIndex) const {
-  return MakeRotationFromMatrix(skinned_->ComputeJointModelMatrix(jointIndex));
+Engine::Quaternion DragonWingAnimator::JointModelRotation(int32_t jointIndex) const {
+  return Engine::MakeRotationFromMatrix(skinned_->ComputeJointModelMatrix(jointIndex));
 }
 
-Vector3 DragonWingAnimator::JointModelPosition(int32_t jointIndex) const {
-  const Matrix4x4 matrix = skinned_->ComputeJointModelMatrix(jointIndex);
+Engine::Vector3 DragonWingAnimator::JointModelPosition(int32_t jointIndex) const {
+  const Engine::Matrix4x4 matrix = skinned_->ComputeJointModelMatrix(jointIndex);
   return {matrix.m[3][0], matrix.m[3][1], matrix.m[3][2]};
 }
 
-float DragonWingAnimator::UpdateHead(const Matrix4x4 &worldMatrix) const {
+float DragonWingAnimator::UpdateHead(const Engine::Matrix4x4 &worldMatrix) const {
   if (head_.index < 0 || body_.index < 0) {
     return 0.0f;
   }
@@ -934,63 +934,63 @@ float DragonWingAnimator::UpdateHead(const Matrix4x4 &worldMatrix) const {
   ApplyRotation(head_, 0.0f, 0.0f, 0.0f);
 
   // 世界の上向きを、モデル空間で表す
-  const Vector3 worldUp =
-      TransformDirection(kVerticalAxis, Inverse(worldMatrix));
+  const Engine::Vector3 worldUp =
+      TransformDirection(kVerticalAxis, Engine::Inverse(worldMatrix));
 
   //---- 向き ----
   // 体の今の回転 = 揺れ（脚の反動の左右の傾き × 羽ばたきの前後の傾き）× 飛び方の体の向き。揺れを外して飛び方の向きを取り出す
-  const Quaternion flap =
-      Multiply(MakeRotateAxisAngleQuaternion(kForwardAxis, bodyRoll_),
-               MakeRotateAxisAngleQuaternion(kLateralAxis, bodyPitch_));
-  const Quaternion body =
-      Multiply(Conjugate(flap), JointModelRotation(body_.index));
+  const Engine::Quaternion flap =
+      Engine::Multiply(Engine::MakeRotateAxisAngleQuaternion(kForwardAxis, bodyRoll_),
+               Engine::MakeRotateAxisAngleQuaternion(kLateralAxis, bodyPitch_));
+  const Engine::Quaternion body =
+      Engine::Multiply(Engine::Conjugate(flap), JointModelRotation(body_.index));
   // 元の姿勢から体がどれだけ回ったか。モデルの前・上がどこを向いたかが分かる
-  const Quaternion bodyTurn = Multiply(body, Conjugate(restBodyRotation_));
-  const Vector3 bodyForward = RotateVector(bodyTurn, kForwardAxis);
-  const Vector3 bodyUp = RotateVector(bodyTurn, kVerticalAxis);
+  const Engine::Quaternion bodyTurn = Engine::Multiply(body, Engine::Conjugate(restBodyRotation_));
+  const Engine::Vector3 bodyForward = Engine::RotateVector(bodyTurn, kForwardAxis);
+  const Engine::Vector3 bodyUp = Engine::RotateVector(bodyTurn, kVerticalAxis);
 
   // 前向き: 水平に戻した前向きへ headLevelPitch の割合だけ寄せ、曲がる方向へ先に向ける
-  const Vector3 levelForward =
+  const Engine::Vector3 levelForward =
       PerpendicularDirection(bodyForward, worldUp, bodyForward);
   // 重ねる姿勢の重みの分だけ水平に戻すのを弱め、体を起こした向きを頭に伝える
   const float levelPitch = config_.headLevelPitch * flapScale_;
-  Vector3 forward =
-      SafeNormalize(Lerp(bodyForward, levelForward, levelPitch));
+  Engine::Vector3 forward =
+      Engine::SafeNormalize(Engine::Lerp(bodyForward, levelForward, levelPitch));
   const float turnLead =
       config_.headTurnLead * kDegToRad * currentState_.asymmetry;
-  forward = RotateVector(MakeRotateAxisAngleQuaternion(worldUp, turnLead),
+  forward = Engine::RotateVector(Engine::MakeRotateAxisAngleQuaternion(worldUp, turnLead),
                          forward);
   // 向ける先があれば、前向きはその向き（体から逸らせる角度は下で headMaxAngle に抑える）
   if (lookDirection_) {
-    const Vector3 look =
-        TransformDirection(*lookDirection_, Inverse(worldMatrix));
-    if (Length(look) > kMinDirectionLength) {
-      forward = Normalize(look);
+    const Engine::Vector3 look =
+        TransformDirection(*lookDirection_, Engine::Inverse(worldMatrix));
+    if (Engine::Length(look) > kMinDirectionLength) {
+      forward = Engine::Normalize(look);
     }
   }
 
   // 上向き: 前向きに垂直なまま、ロールを除いた上向き（世界の上に最も近い向き）へ headLevelRoll の割合だけ寄せる
-  const Vector3 keptUp = PerpendicularDirection(bodyUp, forward, bodyUp);
-  const Vector3 levelUp = PerpendicularDirection(worldUp, forward, keptUp);
-  const Vector3 up = PerpendicularDirection(
-      Lerp(keptUp, levelUp, config_.headLevelRoll), forward, keptUp);
+  const Engine::Vector3 keptUp = PerpendicularDirection(bodyUp, forward, bodyUp);
+  const Engine::Vector3 levelUp = PerpendicularDirection(worldUp, forward, keptUp);
+  const Engine::Vector3 up = PerpendicularDirection(
+      Engine::Lerp(keptUp, levelUp, config_.headLevelRoll), forward, keptUp);
 
   // 体の飛び方の向き → 頭の目標の向き、への回転。羽ばたきの傾きも打ち消し、首が折れない範囲に抑える
-  const Quaternion level =
-      Multiply(RotationFromAxes(forward, up), Conjugate(bodyTurn));
+  const Engine::Quaternion level =
+      Engine::Multiply(RotationFromAxes(forward, up), Engine::Conjugate(bodyTurn));
   // 体についていかせる割合の分だけ、目標の向きへの回転を弱める
   const float headFollow = std::clamp(gesture_.headFollow, 0.0f, 1.0f);
-  const Quaternion headDelta =
-      Slerp(ClampRotationAngle(Multiply(level, Conjugate(flap)),
+  const Engine::Quaternion headDelta =
+      Engine::Slerp(Engine::ClampRotationAngle(Engine::Multiply(level, Engine::Conjugate(flap)),
                                config_.headMaxAngle * kDegToRad),
             kIdentityQuaternion, headFollow);
 
   //---- 高さ ----
   // 羽ばたき（体の上下と傾き）がなかったときの頭の位置との差を求める
-  const Vector3 headPosition = JointModelPosition(head_.index);
-  const Vector3 bodyPosition = JointModelPosition(body_.index);
-  const Vector3 headWithoutFlap =
-      RotateVector(Conjugate(flap), headPosition - bodyPosition) +
+  const Engine::Vector3 headPosition = JointModelPosition(head_.index);
+  const Engine::Vector3 bodyPosition = JointModelPosition(body_.index);
+  const Engine::Vector3 headWithoutFlap =
+      Engine::RotateVector(Engine::Conjugate(flap), headPosition - bodyPosition) +
       restBodyPosition_;
   const float headRise = headPosition.y - headWithoutFlap.y;
 
@@ -1017,16 +1017,16 @@ float DragonWingAnimator::UpdateHead(const Matrix4x4 &worldMatrix) const {
       config_.neckTremble * gesture_.neckTrembleRatio * TrembleWave(0.0f) +
       (neck_.empty() ? 0.0f : gesture_.headDrop / float(neck_.size())) +
       config_.windNeckSway * std::clamp(gesture_.wind, 0.0f, 1.0f) *
-          IrregularWave(windTime_, config_.windSwayFrequency,
+          Engine::IrregularWave(windTime_, config_.windSwayFrequency,
                         kWindNeckOffset);
   float headGestureAngle = GestureAngle(&GesturePose::head);
   // 姿勢どおりの頭蓋の回転（頭蓋の目標の向きは、これに向きの差と重ねる姿勢を足して決める）
-  const Quaternion headPose = JointModelRotation(head_.index);
+  const Engine::Quaternion headPose = JointModelRotation(head_.index);
   auto headTargetFor = [&](float neckAngle) {
     const float headAngle =
         (neckAngle * float(neck_.size()) + headGestureAngle) * kDegToRad;
-    return Multiply(MakeRotateAxisAngleQuaternion(kLateralAxis, headAngle),
-                    Multiply(headDelta, headPose));
+    return Engine::Multiply(Engine::MakeRotateAxisAngleQuaternion(kLateralAxis, headAngle),
+                    Engine::Multiply(headDelta, headPose));
   };
 
   // 顔の向きを世界で決める: 頭蓋がこのまま向く顔の向きを求め、faceUpAngle になるまでの差を頭蓋だけで回す（首は曲げない）
@@ -1034,35 +1034,35 @@ float DragonWingAnimator::UpdateHead(const Matrix4x4 &worldMatrix) const {
   const bool hasFace = faceBase_.index >= 0 && faceTip_.index >= 0;
   if (hasFace && gesture_.faceUp > 0.0f) {
     // 頭蓋から見た顔の向き（頭蓋の先の骨の根元から先へ）
-    const Vector3 faceInHead = RotateVector(
-        Conjugate(headPose), JointModelPosition(faceTip_.index) -
+    const Engine::Vector3 faceInHead = Engine::RotateVector(
+        Engine::Conjugate(headPose), JointModelPosition(faceTip_.index) -
                                  JointModelPosition(faceBase_.index));
-    const Vector3 face =
-        RotateVector(headTargetFor(neckGestureAngle), faceInHead);
+    const Engine::Vector3 face =
+        Engine::RotateVector(headTargetFor(neckGestureAngle), faceInHead);
     const float faceAngle = UpAngle(face, worldUp);
     // 頭蓋の角度は正で鼻先が下がるので、上げたい角度の分だけ引く
     headGestureAngle -= gesture_.faceUp * (gesture_.faceUpAngle - faceAngle);
   }
   const float gestureNeck = neckGestureAngle * kDegToRad;
-  const Quaternion headTarget = headTargetFor(neckGestureAngle);
+  const Engine::Quaternion headTarget = headTargetFor(neckGestureAngle);
   const float shareRatio =
       neck_.empty() ? 0.0f : config_.neckShare / float(neck_.size());
-  const Quaternion neckDelta = Multiply(
-      Slerp(kIdentityQuaternion, headDelta, shareRatio),
-      MakeRotateAxisAngleQuaternion(kLateralAxis, neckPitch + gestureNeck));
-  const std::vector<Joint> &joints = skinned_->GetSkeleton().joints;
+  const Engine::Quaternion neckDelta = Engine::Multiply(
+      Engine::Slerp(kIdentityQuaternion, headDelta, shareRatio),
+      Engine::MakeRotateAxisAngleQuaternion(kLateralAxis, neckPitch + gestureNeck));
+  const std::vector<Engine::Joint> &joints = skinned_->GetSkeleton().joints;
   auto rotateInModelSpace = [&](const DrivenJoint &joint,
-                                const Quaternion &modelTarget) {
+                                const Engine::Quaternion &modelTarget) {
     // 関節の回転 = 親のモデル空間の回転の逆 × 目標のモデル空間の回転
     const std::optional<int32_t> parent = joints[joint.index].parent;
-    const Quaternion parentRotation =
+    const Engine::Quaternion parentRotation =
         parent ? JointModelRotation(*parent) : kIdentityQuaternion;
     skinned_->SetJointRotation(
-        joint.index, Multiply(Conjugate(parentRotation), modelTarget));
+        joint.index, Engine::Multiply(Engine::Conjugate(parentRotation), modelTarget));
   };
   for (const DrivenJoint &joint : neck_) {
     rotateInModelSpace(joint,
-                       Multiply(neckDelta, JointModelRotation(joint.index)));
+                       Engine::Multiply(neckDelta, JointModelRotation(joint.index)));
   }
   // 頭蓋: 首の曲げで残ったずれを、ここでちょうど目標の向きに合わせる
   rotateInModelSpace(head_, headTarget);

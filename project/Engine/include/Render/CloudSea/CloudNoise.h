@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <wrl.h>
 
+namespace Engine {
+
 class SrvManager;
 
 /// <summary>
@@ -12,7 +14,7 @@ class SrvManager;
 /// </summary>
 class CloudNoise {
 public:
-  void Initialize(Dx12Core *dx12Core, SrvManager *srvManager);
+  void Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager);
 
   /// <summary>
   /// まだ作っていなければ、ノイズを作る命令をコマンドリストに積む
@@ -35,8 +37,8 @@ private:
   struct NoiseTexture {
     Microsoft::WRL::ComPtr<ID3D12Resource> resource;
     uint32_t size = 0;
-    SrvHandle srv;
-    SrvHandle uav;
+    Engine::SrvHandle srv;
+    Engine::SrvHandle uav;
   };
 
   // 作り方の指示（シェーダーの NoiseParams と同じ並び）
@@ -66,8 +68,8 @@ private:
   static constexpr uint32_t kVolumeThreadGroupSize_ = 4;
   static constexpr uint32_t kTopThreadGroupSize_ = 8;
 
-  Dx12Core *dx12Core_ = nullptr;
-  SrvManager *srvManager_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
+  Engine::SrvManager *srvManager_ = nullptr;
 
   NoiseTexture base_;
   NoiseTexture detail_;
@@ -80,3 +82,5 @@ private:
   // 上の面の起伏の 2 次元ノイズを作る PSO
   Microsoft::WRL::ComPtr<ID3D12PipelineState> topPipelineState_;
 };
+
+} // namespace Engine

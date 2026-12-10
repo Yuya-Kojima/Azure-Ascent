@@ -13,11 +13,11 @@
 #include <cmath>
 
 namespace {
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = kFixedDeltaTime;
-const float kScreenWidth = WindowSystem::kClientWidthF;
-const float kScreenHeight = WindowSystem::kClientHeightF;
+const float kFrameSec = Engine::kFixedDeltaTime;
+const float kScreenWidth = Engine::WindowSystem::kClientWidthF;
+const float kScreenHeight = Engine::WindowSystem::kClientHeightF;
 const std::string kDir = "resources/UI/Score/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
@@ -54,7 +54,7 @@ struct HudConfig {
   float lockFadeSec = 0.12f; // 現れる・消えるまでの時間（秒）
   float lockPopSec = 0.18f; // ロックした印が大きくなってから戻るまで（秒）
   float lockPopScale = 0.6f; // ロックした瞬間に大きくなる量（1 に足す倍率）
-  Vector3 lockColor = {1.0f, 0.25f, 0.25f}; // ロックした印の色
+  Engine::Vector3 lockColor = {1.0f, 0.25f, 0.25f}; // ロックした印の色
 
   //---- 得点 ----
   float popupBaseSize = 22.0f; // 1 体の文字の大きさ（px）
@@ -137,7 +137,7 @@ const char *const kConfigPath = "resources/config/HudConfig.json";
 // HUD の調整値
 HudConfig config;
 
-Vector4 ToColor(const float color[3], float alpha) {
+Engine::Vector4 ToColor(const float color[3], float alpha) {
   return {color[0], color[1], color[2], alpha};
 }
 } // namespace
@@ -150,26 +150,26 @@ GameHud::GameHud() = default;
 
 GameHud::~GameHud() = default;
 
-void GameHud::Initialize(SpriteRenderer *spriteRenderer) {
-  const Vector2 kLeftCenter = {0.0f, 0.5f};
-  const Vector2 kCenter = {0.5f, 0.5f};
+void GameHud::Initialize(Engine::SpriteRenderer *spriteRenderer) {
+  const Engine::Vector2 kLeftCenter = {0.0f, 0.5f};
+  const Engine::Vector2 kCenter = {0.5f, 0.5f};
 
   InitializeBar(hpBar_, spriteRenderer);
-  scoreLabel_ = Sprite::Create(spriteRenderer, kDir + "hud_score.png", kLeftCenter);
+  scoreLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "hud_score.png", kLeftCenter);
   scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kScoreMaxChars);
   for (int i = 0; i < kLockMarkCount; ++i) {
-    lockOnMarks_[i] = Sprite::Create(spriteRenderer, kDir + "lock_on.png", kCenter);
-    lockOffMarks_[i] = Sprite::Create(spriteRenderer, kDir + "lock_off.png", kCenter);
+    lockOnMarks_[i] = Engine::Sprite::Create(spriteRenderer, kDir + "lock_on.png", kCenter);
+    lockOffMarks_[i] = Engine::Sprite::Create(spriteRenderer, kDir + "lock_off.png", kCenter);
   }
   for (Popup &popup : popups_) {
     popup.digits = std::make_unique<DigitText>();
     popup.digits->Initialize(spriteRenderer, DigitText::Style::Glow, kPopupMaxChars);
   }
-  maxLockWord_ = Sprite::Create(spriteRenderer, kDir + "max_lock_word.png", kCenter);
-  maxLockLine_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kCenter);
+  maxLockWord_ = Engine::Sprite::Create(spriteRenderer, kDir + "max_lock_word.png", kCenter);
+  maxLockLine_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kCenter);
   maxLockDigits_.Initialize(spriteRenderer, DigitText::Style::Glow, kPopupMaxChars);
   InitializeBar(bossBar_, spriteRenderer);
-  bossLabel_ = Sprite::Create(spriteRenderer, kDir + "hud_boss.png", kLeftCenter);
+  bossLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "hud_boss.png", kLeftCenter);
   Reset();
 }
 
@@ -189,7 +189,7 @@ void GameHud::Reset() {
 }
 
 void GameHud::Update(const Player &player, ScoreKeeper &scoreKeeper,
-                     const Boss *boss, const Matrix4x4 &viewProjection,
+                     const Boss *boss, const Engine::Matrix4x4 &viewProjection,
                      float alpha) {
   alpha_ = alpha;
   UpdateHpBar(player);
@@ -220,7 +220,7 @@ void GameHud::UpdateScore(int score) {
   }
   const std::string text =
       DigitText::FormatNumber(static_cast<int>(shownScore_));
-  const Vector4 white = {1.0f, 1.0f, 1.0f, alpha_};
+  const Engine::Vector4 white = {1.0f, 1.0f, 1.0f, alpha_};
   scoreDigits_.Set(text, {(kScreenWidth - config.scoreRightMargin), (kScreenHeight - config.scoreBottomMargin - config.scoreSize * 0.5f)}, config.scoreSize, 1.0f,
                    white);
   // 「スコア」は数字の左に、下をそろえて置く
@@ -249,18 +249,18 @@ void GameHud::UpdateLockMarks(const Player &player) {
   const float step = config.lockFadeSec > 0.0f ? kFrameSec / config.lockFadeSec : 1.0f;
   lockAlpha_ = std::clamp(lockAlpha_ + (isShown ? step : -step), 0.0f, 1.0f);
 
-  const Vector2 reticle = player.GetReticlePosition();
+  const Engine::Vector2 reticle = player.GetReticlePosition();
   const float y = reticle.y + config.lockOffsetY;
   const float left =
       reticle.x - config.lockSpacing * static_cast<float>(kLockMarkCount - 1) * 0.5f;
   const float alpha = lockAlpha_ * alpha_;
   for (int i = 0; i < kLockMarkCount; ++i) {
-    const Vector2 pos = {left + config.lockSpacing * static_cast<float>(i), y};
+    const Engine::Vector2 pos = {left + config.lockSpacing * static_cast<float>(i), y};
     const float pop =
-        1.0f + config.lockPopScale * (1.0f - EaseOutCubic(lockPopTimers_[i] / config.lockPopSec));
+        1.0f + config.lockPopScale * (1.0f - Engine::EaseOutCubic(lockPopTimers_[i] / config.lockPopSec));
     lockOnMarks_[i]->SetPosition(pos);
     lockOnMarks_[i]->SetScale({pop, pop});
-    lockOnMarks_[i]->SetColor(Vector4{config.lockColor.x, config.lockColor.y, config.lockColor.z, alpha});
+    lockOnMarks_[i]->SetColor(Engine::Vector4{config.lockColor.x, config.lockColor.y, config.lockColor.z, alpha});
     lockOnMarks_[i]->Update(kUvTransform);
     lockOffMarks_[i]->SetPosition(pos);
     lockOffMarks_[i]->SetColor({1.0f, 1.0f, 1.0f, alpha});
@@ -269,14 +269,14 @@ void GameHud::UpdateLockMarks(const Player &player) {
 }
 
 void GameHud::UpdatePopups(ScoreKeeper &scoreKeeper,
-                           const Matrix4x4 &viewProjection) {
+                           const Engine::Matrix4x4 &viewProjection) {
   // 点が決まった射撃ごとに、空いている枠へ文字を出す（8 体は最大ロックのカード）
   for (const ScoreKeeper::ScoreEvent &event : scoreKeeper.ConsumeEvents()) {
     const std::string text = DigitText::FormatNumber(event.points);
     if (event.kills >= ScoreKeeper::kMaxLockKills) {
       maxLockCard_ = {true, event.position, text, 0.0f};
       for (float pitch : kCardChordPitches) {
-        SoundManager::GetInstance()->PlaySE("lockon", 1.0f, pitch);
+        Engine::SoundManager::GetInstance()->PlaySE("lockon", 1.0f, pitch);
       }
       continue;
     }
@@ -308,17 +308,17 @@ void GameHud::UpdatePopups(ScoreKeeper &scoreKeeper,
       popup.isActive = false;
       continue;
     }
-    const Vector2 screen =
-        WorldToScreen(popup.worldPosition, viewProjection, kScreenWidth,
+    const Engine::Vector2 screen =
+        Engine::WorldToScreen(popup.worldPosition, viewProjection, kScreenWidth,
                       kScreenHeight);
     const float t = popup.timer;
     const float alpha =
-        Progress(t, 0.0f, config.popupFadeInSec) *
-        (1.0f - Progress(t, config.popupSec - config.popupFadeOutSec, config.popupFadeOutSec)) *
+        Engine::Progress(t, 0.0f, config.popupFadeInSec) *
+        (1.0f - Engine::Progress(t, config.popupSec - config.popupFadeOutSec, config.popupFadeOutSec)) *
         alpha_;
     const float pop =
-        1.0f + config.popupPopScale * (1.0f - EaseOutCubic(Progress(t, 0.0f, config.popupPopSec)));
-    const float rise = config.popupRise * EaseOutCubic(Progress(t, 0.0f, config.popupSec));
+        1.0f + config.popupPopScale * (1.0f - Engine::EaseOutCubic(Engine::Progress(t, 0.0f, config.popupPopSec)));
+    const float rise = config.popupRise * Engine::EaseOutCubic(Engine::Progress(t, 0.0f, config.popupSec));
     popup.digits->Set(popup.text,
                       {screen.x, screen.y + config.popupOffsetY - rise},
                       popup.size * pop, 0.5f, {1.0f, 1.0f, 1.0f, alpha});
@@ -329,7 +329,7 @@ void GameHud::UpdatePopups(ScoreKeeper &scoreKeeper,
     if (maxLockCard_.timer >= config.cardSec) {
       maxLockCard_.isActive = false;
     } else {
-      Vector2 screen = WorldToScreen(maxLockCard_.worldPosition,
+      Engine::Vector2 screen = Engine::WorldToScreen(maxLockCard_.worldPosition,
                                      viewProjection, kScreenWidth,
                                      kScreenHeight);
       // カードが画面からはみ出さないよう、端から離す
@@ -337,14 +337,14 @@ void GameHud::UpdatePopups(ScoreKeeper &scoreKeeper,
       screen.y = std::clamp(screen.y, config.cardMargin, kScreenHeight - config.cardMargin);
       const float t = maxLockCard_.timer;
       const float alpha =
-          Progress(t, 0.0f, config.popupFadeInSec) *
-          (1.0f - Progress(t, config.cardSec - config.popupFadeOutSec, config.popupFadeOutSec)) *
+          Engine::Progress(t, 0.0f, config.popupFadeInSec) *
+          (1.0f - Engine::Progress(t, config.cardSec - config.popupFadeOutSec, config.popupFadeOutSec)) *
           alpha_;
       const float pop = 1.0f + config.popupPopScale *
-                                   (1.0f - EaseOutCubic(Progress(t, 0.0f, config.popupPopSec)));
+                                   (1.0f - Engine::EaseOutCubic(Engine::Progress(t, 0.0f, config.popupPopSec)));
       // 線は真ん中から左右へ伸びる
       const float lineWidth =
-          config.cardLineWidth * EaseOutCubic(Progress(t, 0.0f, config.popupPopSec * 2.0f));
+          config.cardLineWidth * Engine::EaseOutCubic(Engine::Progress(t, 0.0f, config.popupPopSec * 2.0f));
       maxLockLine_->SetPosition(screen);
       maxLockLine_->SetSize({lineWidth, config.cardLineHeight});
       maxLockLine_->SetColor(ToColor(UiColor::kGold, alpha));
@@ -383,9 +383,9 @@ void GameHud::UpdateBossBar(const Boss *boss) {
   bossLabel_->Update(kUvTransform);
 }
 
-void GameHud::InitializeBar(Bar &bar, SpriteRenderer *spriteRenderer) {
+void GameHud::InitializeBar(Bar &bar, Engine::SpriteRenderer *spriteRenderer) {
   auto create = [spriteRenderer]() {
-    return Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
+    return Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
   };
   bar.base = create();
   for (auto &edge : bar.frame) {
@@ -397,8 +397,8 @@ void GameHud::InitializeBar(Bar &bar, SpriteRenderer *spriteRenderer) {
 void GameHud::PlaceBar(Bar &bar, float left, float top, float width,
                        float height, float ratio, const float fillColor[3],
                        float alpha) {
-  auto place = [](Sprite &sprite, Vector2 pos, Vector2 size,
-                  const Vector4 &color) {
+  auto place = [](Engine::Sprite &sprite, Engine::Vector2 pos, Engine::Vector2 size,
+                  const Engine::Vector4 &color) {
     sprite.SetPosition(pos);
     sprite.SetSize(size);
     sprite.SetColor(color);
@@ -407,7 +407,7 @@ void GameHud::PlaceBar(Bar &bar, float left, float top, float width,
   const float kLine = 1.0f;
   place(*bar.base, {left, top}, {width, height},
         ToColor(UiColor::kPlate, config.barBaseAlpha * alpha));
-  const Vector4 frameColor = ToColor(UiColor::kGold, config.barFrameAlpha * alpha);
+  const Engine::Vector4 frameColor = ToColor(UiColor::kGold, config.barFrameAlpha * alpha);
   place(*bar.frame[0], {left, top}, {width, kLine}, frameColor);
   place(*bar.frame[1], {left, top + height - kLine}, {width, kLine},
         frameColor);

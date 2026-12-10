@@ -8,22 +8,24 @@
 #include "Math/Vector3.h"
 #include "Math/MathUtil.h"
 
+namespace Engine {
+
 // "レベルデータ" というデータの塊なので個別のオブジェクトとは扱いが違う
 struct LevelData {
 
     struct ColliderData {
         std::string type; // "BOX", "SPHERE" など
-        Vector3 center;
-        Vector3 size;     // BOXの場合
+        Engine::Vector3 center;
+        Engine::Vector3 size;     // BOXの場合
         float radius;     // SPHEREの場合
     };
 
     // 自キャラの生成データ
     struct PlayerSpawnData {
         // 平行移動
-        Vector3 translation;
+        Engine::Vector3 translation;
         // 回転角
-        Vector3 rotation;
+        Engine::Vector3 rotation;
     };
 
     // 敵キャラの生成データ
@@ -31,9 +33,9 @@ struct LevelData {
         // ファイル名
         std::string fileName;
         // 平行移動
-        Vector3 translation;
+        Engine::Vector3 translation;
         // 回転角
-        Vector3 rotation;
+        Engine::Vector3 rotation;
     };
 
     struct ObjectData {
@@ -45,9 +47,9 @@ struct LevelData {
         std::string fileName;
 
         // トランスフォーム
-        Vector3 translation;
-        Vector3 rotation;
-        Vector3 scaling;
+        Engine::Vector3 translation;
+        Engine::Vector3 rotation;
+        Engine::Vector3 scaling;
 
         // コライダー情報 (オプション)
         bool hasCollider = false;
@@ -67,13 +69,13 @@ struct LevelData {
     std::vector<EnemySpawnData> enemies;
 
     // Blender の座標（Z が上）の値を、Y が上の座標に入れ替えて読む
-    static Vector3 ReadBlenderVector(const nlohmann::json& value) {
+    static Engine::Vector3 ReadBlenderVector(const nlohmann::json& value) {
         return { (float)value[0], (float)value[2], (float)value[1] };
     }
 
     // Blender の回転（度）を、符号を反転し YとZを入れ替えてラジアンで読む
-    static Vector3 ReadBlenderRotation(const nlohmann::json& value) {
-        return { DegToRad(-(float)value[0]), DegToRad(-(float)value[2]), DegToRad(-(float)value[1]) };
+    static Engine::Vector3 ReadBlenderRotation(const nlohmann::json& value) {
+        return { Engine::DegToRad(-(float)value[0]), Engine::DegToRad(-(float)value[2]), Engine::DegToRad(-(float)value[1]) };
     }
 
     // 無効フラグが設定されているか
@@ -214,3 +216,5 @@ struct LevelData {
         }
     }
 };
+
+} // namespace Engine

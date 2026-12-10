@@ -7,8 +7,8 @@
 #include <memory>
 #include <vector>
 
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// 迎撃しないといけない攻撃の拍を決め、撃てる所（印の元）のまわりの放電と、放たれた電撃を画面に描く
@@ -46,7 +46,7 @@ public:
     float zapJitter = 18.0f; // 電撃のぎざぎざの横のずれ（px）
     float zapThickness = 5.0f; // 電撃の線の太さ（px）
     float zapFlickerRate = 30.0f; // 電撃の形を変える回数（1 秒あたり）
-    Vector4 zapColor = {1.6f, 1.3f, 2.2f, 1.0f}; // 電撃と放電の色（紫がかった白）
+    Engine::Vector4 zapColor = {1.6f, 1.3f, 2.2f, 1.0f}; // 電撃と放電の色（紫がかった白）
     float arcBend = 0.6f; // 放電の先を、出る所の向きから振る最大の角度（ラジアン）
 
     template <class Visitor> void Visit(Visitor &&visit) {
@@ -92,7 +92,7 @@ public:
   InterceptCue();
   ~InterceptCue();
 
-  void Initialize(SpriteRenderer *spriteRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer);
 
   /// <summary>
   /// 印を 1 つ足す。返す番号で UpdateMark・BreakMark・RemoveMark を呼ぶ
@@ -102,7 +102,7 @@ public:
   /// <summary>
   /// 印の元の位置と大きさ（半径 m）、溜まり切るまでの残りの秒を渡す
   /// </summary>
-  void UpdateMark(int id, const Vector3 &sourceWorld, float sourceRadius, float remainingSeconds);
+  void UpdateMark(int id, const Engine::Vector3 &sourceWorld, float sourceRadius, float remainingSeconds);
 
   /// <summary>
   /// 印の元が撃たれた: 放電が止まり、拍の強さが 1 段下がる
@@ -117,7 +117,7 @@ public:
   /// <summary>
   /// from から to へ電撃を走らせる（見た目だけ。当たりは持ち主が決める）
   /// </summary>
-  void PlayZap(const Vector3 &fromWorld, const Vector3 &toWorld);
+  void PlayZap(const Engine::Vector3 &fromWorld, const Engine::Vector3 &toWorld);
 
   /// <summary>
   /// 印と電撃を全部消す
@@ -127,7 +127,7 @@ public:
   /// <summary>
   /// 時間を進め、拍を決める。画面の行列も受け取る
   /// </summary>
-  void Update(const Matrix4x4 &viewProjection);
+  void Update(const Engine::Matrix4x4 &viewProjection);
 
   void Draw();
 
@@ -150,7 +150,7 @@ private:
   // 印 1 つ
   struct Mark {
     int id = 0;
-    Vector3 source = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 source = {0.0f, 0.0f, 0.0f};
     float radius = 0.0f;      // 印の元の大きさ（半径 m）
     float remaining = 0.0f;   // 溜まり切るまでの残りの秒
     bool isBroken = false;
@@ -159,8 +159,8 @@ private:
 
   // 電撃 1 本
   struct Zap {
-    Vector3 from = {0.0f, 0.0f, 0.0f};
-    Vector3 to = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 from = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 to = {0.0f, 0.0f, 0.0f};
     float timer = 0.0f;  // 走り始めてからの秒数
     unsigned int seed = 0; // ぎざぎざの形を決める数
   };
@@ -173,23 +173,23 @@ private:
   /// <summary>
   /// ワールドの点を画面の座標にする。カメラの後ろなら false
   /// </summary>
-  bool ToScreen(const Vector3 &world, Vector2 &screen) const;
+  bool ToScreen(const Engine::Vector3 &world, Engine::Vector2 &screen) const;
 
   /// <summary>
   /// 今のフレームで次に使うスプライト（足りなければ作る）
   /// </summary>
-  Sprite *NextSprite();
+  Engine::Sprite *NextSprite();
 
   /// <summary>
   /// 白い板を、a から b への太さ thickness の線として描く
   /// </summary>
-  void DrawSegment(Vector2 a, Vector2 b, float thickness, const Vector4 &color);
+  void DrawSegment(Engine::Vector2 a, Engine::Vector2 b, float thickness, const Engine::Vector4 &color);
 
   /// <summary>
   /// a から b へ、joints 本に区切って間の折れ目を横へ最大 jitter（px）ずらした、ぎざぎざの線を描く
   /// </summary>
-  void DrawJagged(Vector2 a, Vector2 b, int joints, float jitter, unsigned int seed,
-                  float thickness, const Vector4 &color);
+  void DrawJagged(Engine::Vector2 a, Engine::Vector2 b, int joints, float jitter, unsigned int seed,
+                  float thickness, const Engine::Vector4 &color);
 
   /// <summary>
   /// 印の元のまわりに、拍に合わせた放電を描く
@@ -200,10 +200,10 @@ private:
 
   static Config config_; // 調整値
 
-  static constexpr float kFrameTime_ = kFixedDeltaTime;      // 1 フレームの秒数
+  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime;      // 1 フレームの秒数
 
-  SpriteRenderer *spriteRenderer_ = nullptr;
-  Matrix4x4 viewProjection_;
+  Engine::SpriteRenderer *spriteRenderer_ = nullptr;
+  Engine::Matrix4x4 viewProjection_;
   std::vector<Mark> marks_;
   std::vector<Zap> zaps_;
   float beatPhase_ = 0.0f;   // 今の拍から次の拍までの進み（0〜1）
@@ -216,6 +216,6 @@ private:
   int nextId_ = 1;
   unsigned int nextSeed_ = 1;
 
-  std::vector<std::unique_ptr<Sprite>> sprites_;
+  std::vector<std::unique_ptr<Engine::Sprite>> sprites_;
   size_t usedSprites_ = 0;
 };

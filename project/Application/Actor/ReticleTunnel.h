@@ -9,9 +9,9 @@
 #include <numbers>
 #include <string>
 
-class SpriteRenderer;
-class ICamera;
-class Input;
+namespace Engine { class SpriteRenderer; }
+namespace Engine { class ICamera; }
+namespace Engine { class Input; }
 
 /// <summary>
 /// パンツァードラグーン風 3D視線トンネル照準クラス
@@ -54,12 +54,12 @@ public:
   /// <summary>
   /// 初期化処理
   /// </summary>
-  void Initialize(SpriteRenderer* spriteRenderer);
+  void Initialize(Engine::SpriteRenderer* spriteRenderer);
 
   /// <summary>
   /// 毎フレームの更新処理（入力操作・3D視線計算・頂点投影）
   /// </summary>
-  void Update(Input* input, const ICamera* camera, const Vector3& playerPos, bool isLockOn);
+  void Update(Engine::Input* input, const Engine::ICamera* camera, const Engine::Vector3& playerPos, bool isLockOn);
 
   /// <summary>
   /// 2Dトンネル枠線スプライトの描画
@@ -77,9 +77,9 @@ public:
   void SetAlpha(float alpha) { alpha_ = alpha; }
 
   // プレイヤーおよび武器システム用のアクセサ
-  const Vector2& Get2DPosition() const { return position_; }
-  const Vector3& GetTarget3DPosition() const { return target3DPos_; }
-  const Vector3& GetRayDirection() const { return rayDirection_; }
+  const Engine::Vector2& Get2DPosition() const { return position_; }
+  const Engine::Vector3& GetTarget3DPosition() const { return target3DPos_; }
+  const Engine::Vector3& GetRayDirection() const { return rayDirection_; }
 
   /// <summary>
   /// エディタで調整値を直す・保存する
@@ -96,16 +96,16 @@ private:
   void SaveConfig();
 
   Config config_;
-  SpriteRenderer* spriteRenderer_ = nullptr;
+  Engine::SpriteRenderer* spriteRenderer_ = nullptr;
 
   float lockOnLerp_ = 0.0f; // ロックオン状態のアニメーション用（0.0〜1.0）
 
   float alpha_ = 1.0f; // 照準全体の不透明度
 
-  Vector2 position_ = {}; // 2Dスクリーン座標（Initialize で画面中央に初期化）
+  Engine::Vector2 position_ = {}; // 2Dスクリーン座標（Initialize で画面中央に初期化）
 
-  Vector3 target3DPos_ = { 0.0f, 0.0f, 0.0f };  // 3D空間上の射撃目標地点
-  Vector3 rayDirection_ = { 0.0f, 0.0f, 1.0f }; // 3D視線の単位方向ベクトル
+  Engine::Vector3 target3DPos_ = { 0.0f, 0.0f, 0.0f };  // 3D空間上の射撃目標地点
+  Engine::Vector3 rayDirection_ = { 0.0f, 0.0f, 1.0f }; // 3D視線の単位方向ベクトル
 
   float spinRot_ = 0.0f; // トンネル全体（3つの枠共通）の累積回転角
 
@@ -118,8 +118,8 @@ private:
   // 中・奥の四角：4辺 × 2重 × 2枠 = 16本
   // 奥の中心点：2重 = 2本
   static constexpr size_t kMaxLineSprites = 42;
-  std::array<std::unique_ptr<Sprite>, kMaxLineSprites> lineSprites_;
+  std::array<std::unique_ptr<Engine::Sprite>, kMaxLineSprites> lineSprites_;
 
   // スプライトの更新ヘルパー
-  void UpdateLineSprite(size_t index, Vector2 p1, Vector2 p2, float thickness, const Vector4& color);
+  void UpdateLineSprite(size_t index, Engine::Vector2 p1, Engine::Vector2 p2, float thickness, const Engine::Vector4& color);
 };

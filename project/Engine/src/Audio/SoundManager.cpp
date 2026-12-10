@@ -11,6 +11,8 @@
 #pragma comment(lib, "Mfreadwrite.lib")
 #pragma comment(lib, "mfuuid.lib")
 
+namespace Engine {
+
 using namespace Microsoft::WRL;
 
 namespace {
@@ -388,3 +390,5 @@ void SoundManager::StopAllSE() {
   seVoices_.clear();
   seVoiceKeys_.clear();
 }
+
+} // namespace Engine

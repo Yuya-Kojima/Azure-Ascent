@@ -6,12 +6,14 @@
 #include <cmath>
 #include <limits>
 
+namespace Engine {
+
 namespace {
 constexpr UINT kSkinningThreadGroupSize = 1024; // 1 グループで計算する頂点の数（Skinning.CS.hlsl の numthreads と同じ）
 } // namespace
 
 void SkinnedObject::Initialize(Object3dRenderer *object3dRenderer,
-                               SrvManager *srvManager,
+                               Engine::SrvManager *srvManager,
                                const std::string &directoryPath,
                                const std::string &filename) {
   object3dRenderer_ = object3dRenderer;
@@ -39,7 +41,7 @@ void SkinnedObject::Initialize(Object3dRenderer *object3dRenderer,
   translationOverrides_.assign(skeleton_.joints.size(), std::nullopt);
 
   // 関節の行列を元の姿勢で計算しておく（最初の Update の前でも関節の行列を読めるように）
-  ::Update(skeleton_);
+  Engine::Update(skeleton_);
 
   // スキンクラスターの作成
   skinCluster_ = CreateSkinCluster(object3dRenderer->GetDx12Core(), srvManager,
@@ -78,10 +80,10 @@ void SkinnedObject::Update(float deltaTime) {
   }
 
   // スケルトンの更新（親から子への行列伝播）
-  ::Update(skeleton_);
+  Engine::Update(skeleton_);
 
   // スキンクラスターの更新（パレットの更新）
-  ::Update(skinCluster_, skeleton_);
+  Engine::Update(skinCluster_, skeleton_);
 
   // ComputeShaderを実行してスキニング計算
   if (object3dRenderer_ && srvManager_ && model_) {
@@ -151,24 +153,24 @@ std::optional<int32_t> SkinnedObject::FindJoint(const std::string &name) const {
   return it->second;
 }
 
-const Quaternion &SkinnedObject::GetRestRotation(int32_t jointIndex) const {
+const Engine::Quaternion &SkinnedObject::GetRestRotation(int32_t jointIndex) const {
   assert(0 <= jointIndex && jointIndex < int32_t(restTransforms_.size()));
   return restTransforms_[jointIndex].rotate;
 }
 
 void SkinnedObject::SetJointRotation(int32_t jointIndex,
-                                     const Quaternion &rotate) {
+                                     const Engine::Quaternion &rotate) {
   assert(0 <= jointIndex && jointIndex < int32_t(rotationOverrides_.size()));
   rotationOverrides_[jointIndex] = rotate;
 }
 
-const Vector3 &SkinnedObject::GetRestTranslation(int32_t jointIndex) const {
+const Engine::Vector3 &SkinnedObject::GetRestTranslation(int32_t jointIndex) const {
   assert(0 <= jointIndex && jointIndex < int32_t(restTransforms_.size()));
   return restTransforms_[jointIndex].translate;
 }
 
 void SkinnedObject::SetJointTranslation(int32_t jointIndex,
-                                        const Vector3 &translate) {
+                                        const Engine::Vector3 &translate) {
   assert(0 <= jointIndex &&
          jointIndex < int32_t(translationOverrides_.size()));
   translationOverrides_[jointIndex] = translate;
@@ -179,23 +181,23 @@ void SkinnedObject::ClearJointOverrides() {
   translationOverrides_.assign(skeleton_.joints.size(), std::nullopt);
 }
 
-Matrix4x4 SkinnedObject::GetJointWorldMatrix(int32_t jointIndex) const {
+Engine::Matrix4x4 SkinnedObject::GetJointWorldMatrix(int32_t jointIndex) const {
   assert(0 <= jointIndex && jointIndex < int32_t(skeleton_.joints.size()));
   // 関節のモデル空間での行列に、Object3d のワールド行列を掛ける
-  return Multiply(skeleton_.joints[jointIndex].skeletonSpaceMatrix,
+  return Engine::Multiply(skeleton_.joints[jointIndex].skeletonSpaceMatrix,
                   object3d_->GetWorldMatrix());
 }
 
-uint32_t SkinnedObject::FindNearestVertex(const Vector3 &modelPosition) const {
+uint32_t SkinnedObject::FindNearestVertex(const Engine::Vector3 &modelPosition) const {
   const std::vector<Model::VertexData> &vertices =
       model_->GetModelData().vertices;
   assert(!vertices.empty());
   uint32_t nearest = 0;
   float nearestDistanceSq = (std::numeric_limits<float>::max)();
   for (uint32_t i = 0; i < static_cast<uint32_t>(vertices.size()); ++i) {
-    const Vector4 &p = vertices[i].position;
+    const Engine::Vector4 &p = vertices[i].position;
     const float distanceSq =
-        LengthSq(Vector3{p.x, p.y, p.z} - modelPosition);
+        Engine::LengthSq(Engine::Vector3{p.x, p.y, p.z} - modelPosition);
     if (distanceSq < nearestDistanceSq) {
       nearestDistanceSq = distanceSq;
       nearest = i;
@@ -205,59 +207,61 @@ uint32_t SkinnedObject::FindNearestVertex(const Vector3 &modelPosition) const {
 }
 
 void SkinnedObject::ComputeSkinnedVertex(uint32_t vertexIndex,
-                                         Vector3 &position,
-                                         Vector3 &normal) const {
+                                         Engine::Vector3 &position,
+                                         Engine::Vector3 &normal) const {
   const std::vector<Model::VertexData> &vertices =
       model_->GetModelData().vertices;
   assert(vertexIndex < vertices.size());
   const Model::VertexData &vertex = vertices[vertexIndex];
   const VertexInfluence &influence = skinCluster_.mappedInfluence[vertexIndex];
-  const Vector3 restPosition = {vertex.position.x, vertex.position.y,
+  const Engine::Vector3 restPosition = {vertex.position.x, vertex.position.y,
                                 vertex.position.z};
 
   // 影響する関節ごとに（初期姿勢の逆行列 × 今の関節の行列）で動かし、重みで足し合わせる
-  Vector3 skinnedPosition{};
-  Vector3 skinnedNormal{};
+  Engine::Vector3 skinnedPosition{};
+  Engine::Vector3 skinnedNormal{};
   for (uint32_t i = 0; i < kNumMaxInfluence; ++i) {
     const float weight = influence.weights[i];
     if (weight <= 0.0f) {
       continue;
     }
     const int32_t jointIndex = influence.jointIndices[i];
-    const Matrix4x4 skinMatrix =
-        Multiply(skinCluster_.inverseBindPoseMatrices[jointIndex],
+    const Engine::Matrix4x4 skinMatrix =
+        Engine::Multiply(skinCluster_.inverseBindPoseMatrices[jointIndex],
                  skeleton_.joints[jointIndex].skeletonSpaceMatrix);
-    skinnedPosition += TransformPoint(restPosition, skinMatrix) * weight;
+    skinnedPosition += Engine::TransformPoint(restPosition, skinMatrix) * weight;
     skinnedNormal +=
-        TransformNormal(vertex.normal, Transpose(Inverse(skinMatrix))) * weight;
+        Engine::TransformNormal(vertex.normal, Engine::Transpose(Engine::Inverse(skinMatrix))) * weight;
   }
 
   // モデル空間からワールドへ
-  const Matrix4x4 &world = object3d_->GetWorldMatrix();
-  position = TransformPoint(skinnedPosition, world);
-  normal = Normalize(
-      TransformNormal(skinnedNormal, Transpose(Inverse(world))));
+  const Engine::Matrix4x4 &world = object3d_->GetWorldMatrix();
+  position = Engine::TransformPoint(skinnedPosition, world);
+  normal = Engine::Normalize(
+      Engine::TransformNormal(skinnedNormal, Engine::Transpose(Engine::Inverse(world))));
 }
 
-Matrix4x4 SkinnedObject::ComputeJointModelMatrix(int32_t jointIndex) const {
+Engine::Matrix4x4 SkinnedObject::ComputeJointModelMatrix(int32_t jointIndex) const {
   assert(0 <= jointIndex && jointIndex < int32_t(skeleton_.joints.size()));
   // 関節から根元へたどり、ローカル行列を右から掛けていく（関節 × 親 × 親の親 …）
-  Matrix4x4 result = MakeIdentity4x4();
+  Engine::Matrix4x4 result = Engine::MakeIdentity4x4();
   std::optional<int32_t> current = jointIndex;
   while (current) {
     const int32_t index = *current;
     const Joint &joint = skeleton_.joints[index];
     // 上書きのない関節は、アニメーションがあれば最後の Update の値、なければ元の姿勢
-    const QuaternionTransform &base =
+    const Engine::QuaternionTransform &base =
         HasAnimation() ? joint.transform : restTransforms_[index];
-    const Quaternion &rotate = rotationOverrides_[index]
+    const Engine::Quaternion &rotate = rotationOverrides_[index]
                                    ? *rotationOverrides_[index]
                                    : base.rotate;
-    const Vector3 &translate = translationOverrides_[index]
+    const Engine::Vector3 &translate = translationOverrides_[index]
                                    ? *translationOverrides_[index]
                                    : base.translate;
-    result = Multiply(result, MakeAffineMatrix(base.scale, rotate, translate));
+    result = Engine::Multiply(result, Engine::MakeAffineMatrix(base.scale, rotate, translate));
     current = joint.parent;
   }
   return result;
 }
+
+} // namespace Engine

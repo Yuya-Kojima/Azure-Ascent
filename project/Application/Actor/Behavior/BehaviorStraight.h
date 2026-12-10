@@ -47,5 +47,5 @@ public:
 private:
     Config config_;
     bool isInitialized_ = false;
-    Vector3 moveDirection_ = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 moveDirection_ = {0.0f, 0.0f, 0.0f};
 };

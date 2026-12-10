@@ -9,6 +9,8 @@
 #include <cmath>
 #include <numbers>
 
+namespace Engine {
+
 //=========================
 // Constants
 //=========================
@@ -416,3 +418,5 @@ Vector3 RGBToHSV(const Vector3& rgb);
 /// <param name="hsv">HSV (H: 0.0f～360.0f, S: 0.0f～1.0f, V: 0.0f～1.0f)</param>
 /// <returns>RGB (各0.0f～1.0f)</returns>
 Vector3 HSVToRGB(const Vector3& hsv);
+
+} // namespace Engine

@@ -21,7 +21,7 @@
 namespace {
 
 // 構図から見た位置（右・上・前の m）をワールドの位置へ直す
-Vector3 FramingToWorld(const RailCamera::Framing &frame, const Vector3 &local) {
+Engine::Vector3 FramingToWorld(const RailCamera::Framing &frame, const Engine::Vector3 &local) {
   return frame.position + frame.right * local.x + frame.up * local.y +
          frame.forward * local.z;
 }
@@ -37,14 +37,14 @@ HomingBullet::~HomingBullet() {
     onDestroyCallback_(originalTarget_.Get());
   }
   if (collider_) {
-    CollisionManager::GetInstance()->Remove(collider_.get());
+    Engine::CollisionManager::GetInstance()->Remove(collider_.get());
   }
 }
 
-void HomingBullet::Initialize(Object3dRenderer *renderer,
+void HomingBullet::Initialize(Engine::Object3dRenderer *renderer,
                               const RailCamera *camera,
-                              const Vector3 &localStart,
-                              const Vector3 &localBulge, BaseActor *target,
+                              const Engine::Vector3 &localStart,
+                              const Engine::Vector3 &localBulge, Engine::BaseActor *target,
                               float flightSeconds,
                               const HomingShotConfig &config) {
   config_ = config;
@@ -59,8 +59,8 @@ void HomingBullet::Initialize(Object3dRenderer *renderer,
   elapsedSeconds_ = 0.0f;
 
   const RailCamera::Framing &frame = camera_->GetFraming();
-  const Vector3 startPos = FramingToWorld(frame, localStart_);
-  const Vector3 bulgePos = FramingToWorld(frame, localBulge_);
+  const Engine::Vector3 startPos = FramingToWorld(frame, localStart_);
+  const Engine::Vector3 bulgePos = FramingToWorld(frame, localBulge_);
   if (target) {
     endPoint_ = target->GetTransform().translate;
   } else {
@@ -70,7 +70,7 @@ void HomingBullet::Initialize(Object3dRenderer *renderer,
 
   // 見た目は最初の 1 回だけ作り、入れ物から取り出して使い回すときは作り直さない
   if (!object3d_) {
-    object3d_ = std::make_unique<Object3d>();
+    object3d_ = std::make_unique<Engine::Object3d>();
     object3d_->Initialize(renderer);
   }
   trailHistory_.clear();
@@ -85,12 +85,12 @@ void HomingBullet::Initialize(Object3dRenderer *renderer,
 
   // コライダーの設定（作るのは最初の 1 回だけ）
   if (!collider_) {
-    collider_ = std::make_unique<SphereCollider>(this);
+    collider_ = std::make_unique<Engine::SphereCollider>(this);
   }
   collider_->SetRadius(config_.colliderRadius);
-  collider_->SetAttribute(kCollisionAttributePlayerBullet);
-  collider_->SetMask(kCollisionAttributeEnemy | kCollisionAttributeEnemyBullet);
-  CollisionManager::GetInstance()->Register(collider_.get());
+  collider_->SetAttribute(Engine::kCollisionAttributePlayerBullet);
+  collider_->SetMask(Engine::kCollisionAttributeEnemy | Engine::kCollisionAttributeEnemyBullet);
+  Engine::CollisionManager::GetInstance()->Register(collider_.get());
 
   // 撃った瞬間は、ふくらみの点へ向ける（ベジェの s=0 の向き）
   FaceDirection(bulgePos - startPos);
@@ -100,10 +100,10 @@ void HomingBullet::Initialize(Object3dRenderer *renderer,
 
 void HomingBullet::OnReturnToPool() {
   // 破棄されるときと同じ順に、消えたことを知らせ、当たり判定を外し、射撃のチケットを返す
-  if (std::function<void(BaseActor *)> onDestroy = std::exchange(onDestroyCallback_, nullptr)) {
+  if (std::function<void(Engine::BaseActor *)> onDestroy = std::exchange(onDestroyCallback_, nullptr)) {
     onDestroy(originalTarget_.Get());
   }
-  CollisionManager::GetInstance()->Remove(collider_.get());
+  Engine::CollisionManager::GetInstance()->Remove(collider_.get());
   volleyTicket_ = VolleyTicket();
   target_.Reset();
   originalTarget_.Reset();
@@ -114,7 +114,7 @@ void HomingBullet::Update() {
     return;
 
   // 狙った敵が先に倒れた・消えたら、最後にいた所（endPoint_）をそのまま終わりの点にする
-  BaseActor *target = target_.Get();
+  Engine::BaseActor *target = target_.Get();
   if (target && target->IsDead()) {
     target_.Reset();
     target = nullptr;
@@ -129,9 +129,9 @@ void HomingBullet::Update() {
   const bool arrived = elapsedSeconds_ + kFrameTime_ * 0.5f >= flightSeconds_;
   const float s = arrived ? 1.0f : elapsedSeconds_ / flightSeconds_;
 
-  const Vector3 prevPos = object3d_->GetTranslation();
-  const Vector3 pos = CalcPosition(s);
-  const Vector3 moved = pos - prevPos;
+  const Engine::Vector3 prevPos = object3d_->GetTranslation();
+  const Engine::Vector3 pos = CalcPosition(s);
+  const Engine::Vector3 moved = pos - prevPos;
   object3d_->SetTranslation(pos);
   // コライダーの中心座標を同期させる
   transform_.translate = pos;
@@ -155,25 +155,25 @@ void HomingBullet::Update() {
   }
 }
 
-Vector3 HomingBullet::CalcPosition(float s) const {
+Engine::Vector3 HomingBullet::CalcPosition(float s) const {
   // P0・P1 は今の構図の上に置き直す
   const RailCamera::Framing &frame = camera_->GetFraming();
-  const Vector3 p0 = FramingToWorld(frame, localStart_);
-  const Vector3 p1 = FramingToWorld(frame, localBulge_);
+  const Engine::Vector3 p0 = FramingToWorld(frame, localStart_);
+  const Engine::Vector3 p1 = FramingToWorld(frame, localBulge_);
 
   // 2 次ベジェ: (1-s)^2 P0 + 2(1-s)s P1 + s^2 P2
   const float u = 1.0f - s;
   return p0 * (u * u) + p1 * (2.0f * u * s) + endPoint_ * (s * s);
 }
 
-void HomingBullet::FaceDirection(const Vector3 &direction) {
+void HomingBullet::FaceDirection(const Engine::Vector3 &direction) {
   float lenSq = direction.x * direction.x + direction.y * direction.y +
                 direction.z * direction.z;
   if (lenSq <= kMinDirectionLengthSq) {
     return;
   }
-  Vector3 rot = DirectionToRotation(direction);
-  rot.x += kHalfPi;
+  Engine::Vector3 rot = Engine::DirectionToRotation(direction);
+  rot.x += Engine::kHalfPi;
   object3d_->SetRotation(rot);
   transform_.rotate = rot;
 }
@@ -181,7 +181,7 @@ void HomingBullet::FaceDirection(const Vector3 &direction) {
 void HomingBullet::Arrive() {
   isDead_ = true;
 
-  BaseActor *target = target_.Get();
+  Engine::BaseActor *target = target_.Get();
 
   // 射撃の券を返すとその射撃の点が決まるので、先にダメージを与えて倒した数を射撃に足しておく
   auto *hittable = dynamic_cast<IPlayerBulletHittable *>(target);
@@ -193,7 +193,7 @@ void HomingBullet::Arrive() {
     EffectManager::GetInstance()->PlayEffect(
         EffectType::HomingHit, object3d_->GetTranslation(), config_.hitColor);
 
-    Logger::Log("Homing Bullet Hit Target!\n");
+    Engine::Logger::Log("Homing Bullet Hit Target!\n");
     return;
   }
 
@@ -203,11 +203,11 @@ void HomingBullet::Arrive() {
       EffectType::HitSpark, object3d_->GetTranslation(), config_.hitColor);
 }
 
-void HomingBullet::OnCollision(Collider *other) {
+void HomingBullet::OnCollision(Engine::Collider *other) {
   if (isDead_)
     return;
 
-  BaseActor *owner = other->GetOwner();
+  Engine::BaseActor *owner = other->GetOwner();
   if (!owner)
     return;
 
@@ -218,7 +218,7 @@ void HomingBullet::OnCollision(Collider *other) {
 
   // 狙った敵を失った弾は、途中でぶつかった敵・敵の弾に当たる
   // 当て方は狙った敵と同じ（射撃番号を覚えさせてからダメージ）
-  if (other->GetAttribute() & kCollisionAttributeEnemy) {
+  if (other->GetAttribute() & Engine::kCollisionAttributeEnemy) {
     auto *hittable = dynamic_cast<IPlayerBulletHittable *>(owner);
     if (hittable && !owner->IsDead()) {
       hittable->OnPlayerBulletHit(config_.damage, volleyTicket_.GetVolleyId());
@@ -229,9 +229,9 @@ void HomingBullet::OnCollision(Collider *other) {
       EffectManager::GetInstance()->PlayEffect(
           EffectType::HomingHit, object3d_->GetTranslation(), config_.hitColor);
 
-      Logger::Log("Homing Bullet Hit Enemy!\n");
+      Engine::Logger::Log("Homing Bullet Hit Enemy!\n");
     }
-  } else if (other->GetAttribute() & kCollisionAttributeEnemyBullet) {
+  } else if (other->GetAttribute() & Engine::kCollisionAttributeEnemyBullet) {
     if (auto *hittable = dynamic_cast<IPlayerBulletHittable *>(owner)) {
       hittable->OnPlayerBulletHit(config_.enemyBulletDamage, volleyTicket_.GetVolleyId());
     }
@@ -242,7 +242,7 @@ void HomingBullet::OnCollision(Collider *other) {
     EffectManager::GetInstance()->PlayEffect(
         EffectType::HomingHit, object3d_->GetTranslation(), config_.hitColor);
 
-    Logger::Log("Homing Bullet Intercepted EnemyBullet!\n");
+    Engine::Logger::Log("Homing Bullet Intercepted EnemyBullet!\n");
   }
 }
 
@@ -252,39 +252,39 @@ void HomingBullet::Draw3D() {
 
 #ifdef USE_IMGUI
     // ==== デバッグ描画 ====
-    if (CollisionManager::GetInstance()->IsDebugDrawEnabled()) {
+    if (Engine::CollisionManager::GetInstance()->IsDebugDrawEnabled()) {
       constexpr int kDebugCircleSegments = 16;                 // デバッグの円の分割数
       constexpr float kDebugCircleRadius = 0.5f;               // デバッグの円の半径（m）
-      const Vector4 kDebugCircleColor = {0.0f, 1.0f, 1.0f, 1.0f}; // デバッグの円の色（水色）
-      LineRenderer *lineRenderer = LineRenderer::GetInstance();
+      const Engine::Vector4 kDebugCircleColor = {0.0f, 1.0f, 1.0f, 1.0f}; // デバッグの円の色（水色）
+      Engine::LineRenderer *lineRenderer = Engine::LineRenderer::GetInstance();
       int segments = kDebugCircleSegments;
-      float angleStep = kTwoPi / segments;
-      Vector4 color = kDebugCircleColor;
+      float angleStep = Engine::kTwoPi / segments;
+      Engine::Vector4 color = kDebugCircleColor;
       float radius = kDebugCircleRadius;
-      Vector3 pos = object3d_->GetTranslation();
+      Engine::Vector3 pos = object3d_->GetTranslation();
 
       for (int i = 0; i < segments; ++i) {
         float angle1 = i * angleStep;
         float angle2 = (i + 1) * angleStep;
 
         // XY plane
-        Vector3 p1_xy = {pos.x + std::cos(angle1) * radius,
+        Engine::Vector3 p1_xy = {pos.x + std::cos(angle1) * radius,
                          pos.y + std::sin(angle1) * radius, pos.z};
-        Vector3 p2_xy = {pos.x + std::cos(angle2) * radius,
+        Engine::Vector3 p2_xy = {pos.x + std::cos(angle2) * radius,
                          pos.y + std::sin(angle2) * radius, pos.z};
         lineRenderer->DrawLine(p1_xy, p2_xy, color);
 
         // XZ plane
-        Vector3 p1_xz = {pos.x + std::cos(angle1) * radius, pos.y,
+        Engine::Vector3 p1_xz = {pos.x + std::cos(angle1) * radius, pos.y,
                          pos.z + std::sin(angle1) * radius};
-        Vector3 p2_xz = {pos.x + std::cos(angle2) * radius, pos.y,
+        Engine::Vector3 p2_xz = {pos.x + std::cos(angle2) * radius, pos.y,
                          pos.z + std::sin(angle2) * radius};
         lineRenderer->DrawLine(p1_xz, p2_xz, color);
 
         // YZ plane
-        Vector3 p1_yz = {pos.x, pos.y + std::cos(angle1) * radius,
+        Engine::Vector3 p1_yz = {pos.x, pos.y + std::cos(angle1) * radius,
                          pos.z + std::sin(angle1) * radius};
-        Vector3 p2_yz = {pos.x, pos.y + std::cos(angle2) * radius,
+        Engine::Vector3 p2_yz = {pos.x, pos.y + std::cos(angle2) * radius,
                          pos.z + std::sin(angle2) * radius};
         lineRenderer->DrawLine(p1_yz, p2_yz, color);
       }
@@ -294,29 +294,29 @@ void HomingBullet::Draw3D() {
 
   // レーザーのリボントレイル描画登録
   if (trailHistory_.size() >= kMinTrailPointsToDraw) {
-    std::vector<TrailRenderer::TrailNode> nodes;
+    std::vector<Engine::TrailRenderer::TrailNode> nodes;
     nodes.reserve(trailHistory_.size());
 
     size_t count = trailHistory_.size();
     for (size_t i = 0; i < count; ++i) {
       float t = static_cast<float>(i) / static_cast<float>(count - 1); // 0.0(弾頭) 〜 1.0(末尾)
       // 太さ：弾頭直後から末尾へ線形補間
-      float width = Lerp(config_.trailHeadWidth, config_.trailTailWidth, t);
+      float width = Engine::Lerp(config_.trailHeadWidth, config_.trailTailWidth, t);
       // アルファ：末尾に向かって滑らかに減衰
       float alpha = 1.0f - t;
       // 末尾へ向かって薄くする
-      const Vector3 &trailColor = config_.trailColor;
-      Vector4 color = {trailColor.x * alpha, trailColor.y * alpha, trailColor.z * alpha, alpha};
+      const Engine::Vector3 &trailColor = config_.trailColor;
+      Engine::Vector4 color = {trailColor.x * alpha, trailColor.y * alpha, trailColor.z * alpha, alpha};
 
       nodes.push_back({trailHistory_[i], width, color});
     }
 
     // カメラ座標の取得
-    Vector3 cameraPos = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 cameraPos = {0.0f, 0.0f, 0.0f};
     if (renderer_ && renderer_->GetDefaultCamera()) {
       cameraPos = renderer_->GetDefaultCamera()->GetTranslate();
     }
 
-    TrailRenderer::GetInstance()->AddTrail(nodes, cameraPos);
+    Engine::TrailRenderer::GetInstance()->AddTrail(nodes, cameraPos);
   }
 }

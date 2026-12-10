@@ -12,18 +12,18 @@ BehaviorMeteor::BehaviorMeteor(Config config) : config_(config), stateTimer_(0.0
 void BehaviorMeteor::Update(Enemy* enemy) {
   if (!enemy) return;
 
-  stateTimer_ += kFixedDeltaTime;
+  stateTimer_ += Engine::kFixedDeltaTime;
 
   auto camera = enemy->GetCamera();
   auto player = enemy->GetPlayer();
   if (!camera || !player) return;
 
-  Vector3 currentCameraPos = camera->GetTranslate();
+  Engine::Vector3 currentCameraPos = camera->GetTranslate();
   if (isFirstFrame_) {
     previousCameraPos_ = currentCameraPos;
     isFirstFrame_ = false;
   }
-  Vector3 cameraDelta = {
+  Engine::Vector3 cameraDelta = {
       currentCameraPos.x - previousCameraPos_.x,
       currentCameraPos.y - previousCameraPos_.y,
       currentCameraPos.z - previousCameraPos_.z
@@ -35,9 +35,9 @@ void BehaviorMeteor::Update(Enemy* enemy) {
     enemy->GetTransform().translate = enemy->BaseToWorld(enemy->GetSpawnOffset());
 
     // プレイヤーの方を向く
-    Vector3 playerPos = player->GetTransform().translate;
-    Vector3 myPos = enemy->GetTransform().translate;
-    Vector3 dirToPlayer = {
+    Engine::Vector3 playerPos = player->GetTransform().translate;
+    Engine::Vector3 myPos = enemy->GetTransform().translate;
+    Engine::Vector3 dirToPlayer = {
         playerPos.x - myPos.x,
         playerPos.y - myPos.y,
         playerPos.z - myPos.z

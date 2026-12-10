@@ -1,5 +1,7 @@
 #include "Framework/ActorManager.h"
 
+namespace Engine {
+
 ActorManager* ActorManager::GetInstance() {
     static ActorManager instance;
     return &instance;
@@ -96,3 +98,5 @@ std::vector<BaseActor*> ActorManager::FindActorsIf(const std::function<bool(Base
     }
     return result;
 }
+
+} // namespace Engine

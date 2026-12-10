@@ -10,8 +10,8 @@
 #include <random>
 #include <vector>
 
-class SkinnedObject;
-struct Animation;
+namespace Engine { class SkinnedObject; }
+namespace Engine { struct Animation; }
 
 /// <summary>
 /// 自機ドラゴンの羽ばたき。翼・尾の関節を位相をずらした波で回し、頭は体の揺れを打ち消して保ち、
@@ -238,15 +238,15 @@ public:
   /// </summary>
   /// <param name="glidePose">滑空の飛行姿勢（先頭の姿勢を使う）。nullptr なら立ち姿勢のまま</param>
   /// <param name="hoverPose">羽ばたきの飛行姿勢（先頭の姿勢を使う）。nullptr なら滑空の姿勢を使う</param>
-  void Initialize(SkinnedObject *skinned, const Animation *glidePose = nullptr,
-                  const Animation *hoverPose = nullptr);
+  void Initialize(Engine::SkinnedObject *skinned, const Engine::Animation *glidePose = nullptr,
+                  const Engine::Animation *hoverPose = nullptr);
 
   /// <summary>
   /// 伏せの姿勢を読み込む（Initialize のあとに呼ぶ）。Gesture::lie・lieChest で立ち姿勢から寄せる
   /// </summary>
   /// <param name="liePose">伏せの姿勢（先頭の姿勢を使う）</param>
   /// <param name="lieChestPose">胸を起こした伏せの姿勢（先頭の姿勢を使う）。nullptr なら伏せの姿勢を使う</param>
-  void SetLiePoses(const Animation *liePose, const Animation *lieChestPose);
+  void SetLiePoses(const Engine::Animation *liePose, const Engine::Animation *lieChestPose);
 
   /// <summary>
   /// 目標の状態を渡す（今の状態は Config::stateResponse の速さで近づく）
@@ -279,7 +279,7 @@ public:
   /// <summary>
   /// 頭を向ける先の向き（ワールド空間）。空なら体の向きに沿って水平に戻す今までの向き
   /// </summary>
-  void SetLookDirection(const std::optional<Vector3> &direction) {
+  void SetLookDirection(const std::optional<Engine::Vector3> &direction) {
     lookDirection_ = direction;
   }
 
@@ -287,7 +287,7 @@ public:
   /// 羽ばたきを進めて関節に書き込む。SkinnedObject::Update の前に呼ぶ
   /// </summary>
   /// <param name="worldMatrix">このフレームの、SkinnedObject のワールド行列（親を含む）</param>
-  void Update(float deltaTime, const Matrix4x4 &worldMatrix);
+  void Update(float deltaTime, const Engine::Matrix4x4 &worldMatrix);
 
   /// <summary>
   /// 調整値の ImGui
@@ -323,10 +323,10 @@ private:
   // 書き込む関節。モデル空間の軸を、元の姿勢での親の向きで表したものを持つ
   struct DrivenJoint {
     int32_t index = -1; // 関節の番号。-1 は見つからなかった
-    Vector3 restTranslation{};
-    Vector3 lateralAxis{};  // モデルの左右の軸（X）
-    Vector3 verticalAxis{}; // モデルの上下の軸（Y）
-    Vector3 forwardAxis{};  // モデルの前後の軸（Z）
+    Engine::Vector3 restTranslation{};
+    Engine::Vector3 lateralAxis{};  // モデルの左右の軸（X）
+    Engine::Vector3 verticalAxis{}; // モデルの上下の軸（Y）
+    Engine::Vector3 forwardAxis{};  // モデルの前後の軸（Z）
   };
 
   // 1回ごとに揺らす量の種類
@@ -345,10 +345,10 @@ private:
   };
 
   DrivenJoint MakeJoint(const char *name) const;
-  void SetupFlightPoses(const Animation *glidePose, const Animation *hoverPose);
+  void SetupFlightPoses(const Engine::Animation *glidePose, const Engine::Animation *hoverPose);
 
   // 立ち姿勢（伏せの割合で伏せの姿勢へ寄せたもの）と飛行姿勢を、今の姿勢の割合で混ぜた回転（羽ばたきはこの上に重ねる）
-  Quaternion BaseRotation(int32_t jointIndex) const;
+  Engine::Quaternion BaseRotation(int32_t jointIndex) const;
   Wing MakeWing(const char *sidePrefix, float side) const;
 
   // 関節を混ぜた姿勢から、骨の向き（ローカル +Y）まわりにねじり、
@@ -390,7 +390,7 @@ private:
   void UpdateTail() const;
   void UpdateBody() const;
   // 戻り値は書き込んだあとの顔の向き（度。GetFaceAngle と同じ測り方）
-  float UpdateHead(const Matrix4x4 &worldMatrix) const;
+  float UpdateHead(const Engine::Matrix4x4 &worldMatrix) const;
   void UpdateSpine() const;
   // 脚 leg（左前・右前・左後・右後）の掻く周期の中の角度（ラジアン）
   float PaddleCycle(int leg) const;
@@ -405,19 +405,19 @@ private:
   float GestureAngle(float GesturePose::*part) const;
   // 震えの今の角度（-1 〜 1 に Gesture::tremble を掛けたもの）
   float TrembleWave(float phaseOffset) const;
-  void UpdateSprings(float deltaTime, const Matrix4x4 &worldMatrix);
+  void UpdateSprings(float deltaTime, const Engine::Matrix4x4 &worldMatrix);
 
   // 関節のモデル空間の回転・位置（今の上書きを反映したもの）
-  Quaternion JointModelRotation(int32_t jointIndex) const;
-  Vector3 JointModelPosition(int32_t jointIndex) const;
+  Engine::Quaternion JointModelRotation(int32_t jointIndex) const;
+  Engine::Vector3 JointModelPosition(int32_t jointIndex) const;
 
-  SkinnedObject *skinned_ = nullptr;
+  Engine::SkinnedObject *skinned_ = nullptr;
   Config config_;
   State targetState_;
   State currentState_;
   float phase_ = 0.0f; // 周期の中の位置（0〜1）。0 で上げきり、そこから打ち下ろす
   DirectRootFunction directRoot_; // 直接モードの付け根の角度（空なら周期で打つ）
-  std::optional<Vector3> lookDirection_; // 頭を向ける先の向き（ワールド空間、空なら使わない）
+  std::optional<Engine::Vector3> lookDirection_; // 頭を向ける先の向き（ワールド空間、空なら使わない）
 
   // 1回ごとの揺らぎ（-1 〜 1）。周期の始めに beatFrom_、終わりに beatTo_ になる
   std::mt19937 random_;
@@ -425,12 +425,12 @@ private:
   std::array<float, kBeatJitterCount> beatTo_{};
 
   // 関節ごとの立ち姿勢・滑空・羽ばたきの回転と、立ち姿勢から動く関節の番号
-  std::vector<Quaternion> restRotations_;
-  std::vector<Quaternion> glideRotations_;
-  std::vector<Quaternion> hoverRotations_;
+  std::vector<Engine::Quaternion> restRotations_;
+  std::vector<Engine::Quaternion> glideRotations_;
+  std::vector<Engine::Quaternion> hoverRotations_;
   // 関節ごとの伏せ・胸を起こした伏せの回転（SetLiePoses を呼ぶまでは空）
-  std::vector<Quaternion> lieRotations_;
-  std::vector<Quaternion> lieChestRotations_;
+  std::vector<Engine::Quaternion> lieRotations_;
+  std::vector<Engine::Quaternion> lieChestRotations_;
   std::vector<int32_t> posedJoints_;
   float hoverWeight_ = 0.0f; // 飛行姿勢のうち羽ばたきの割合（0: 滑空 〜 1: 羽ばたき）
   float bodyPitch_ = 0.0f;   // 羽ばたきでの体の前後の傾き（ラジアン、モデルの左右の軸まわり）
@@ -468,6 +468,6 @@ private:
   SpringBoneChain tailSpring_;                        // 尾の先
   std::array<SpringBoneChain, kLegCount_> legSprings_; // 前脚・後脚
   std::vector<int32_t> legSpringJoints_;              // 脚の揺れものの骨（毎フレーム姿勢に戻す）
-  Quaternion restBodyRotation_{0.0f, 0.0f, 0.0f, 1.0f}; // 元の姿勢での体のモデル空間の回転
-  Vector3 restBodyPosition_{};                          // 元の姿勢での体のモデル空間の位置
+  Engine::Quaternion restBodyRotation_{0.0f, 0.0f, 0.0f, 1.0f}; // 元の姿勢での体のモデル空間の回転
+  Engine::Vector3 restBodyPosition_{};                          // 元の姿勢での体のモデル空間の位置
 };

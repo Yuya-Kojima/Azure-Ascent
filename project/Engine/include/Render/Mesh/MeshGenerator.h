@@ -2,7 +2,7 @@
 #include "Render/Model/Model.h"
 #include <vector>
 
-namespace RC {
+namespace Engine {
 
 /// @brief 基本的なプリミティブ形状のメッシュデータを生成する静的クラス
 class MeshGenerator {
@@ -50,4 +50,4 @@ public:
                                           uint32_t segments = 6);
 };
 
-} // namespace RC
+} // namespace Engine

@@ -5,6 +5,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace Engine {
+
 class SrvManager;
 
 /// <summary>
@@ -30,9 +32,9 @@ public:
   // 一度に出せる衝撃波の数（PostProcess.PS.hlsl の kMaxShockwaves と同じ）
   static constexpr size_t kMaxShockwaves_ = 5;
 
-  void Initialize(Dx12Core *dx12Core);
+  void Initialize(Engine::Dx12Core *dx12Core);
   void Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
-            SrvManager *srvManager);
+            Engine::SrvManager *srvManager);
 
   /// <summary>
   /// ImGuiを使用したデバッグ用の設定UIを描画する
@@ -204,7 +206,7 @@ public:
   /// プロジェクション行列の逆行列を設定する
   /// </summary>
   /// <param name="m">逆プロジェクション行列</param>
-  void SetProjectionInverse(const Matrix4x4 &m) { projectionInverse_ = m; }
+  void SetProjectionInverse(const Engine::Matrix4x4 &m) { projectionInverse_ = m; }
 
   /// <summary>
   /// Dissolveなどに使用するマスク画像のSRVインデックスを設定する
@@ -297,7 +299,7 @@ private:
     kRootParameterCount_ = 6,
   };
 
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
   int postEffectType_ = 0;
   bool useDepthOutline_ = false;
   bool useRadialBlur_ = false;
@@ -315,15 +317,15 @@ private:
     int32_t useGrayscale;
     int32_t useVignette;
     int32_t boxFilterK;
-    Vector3 monotoneColor; // グレースケールの色合い
+    Engine::Vector3 monotoneColor; // グレースケールの色合い
     float vignetteScale;   // ヴィネットの範囲
     float vignetteExponent;
     int32_t gaussianFilterK;  // ガウシアンぼかしサイズ（サンプリング半径）
     float gaussianSigma;      // ぼかし強さ
     float depthOutlineWeight; // アウトラインの太さ
     float depthOutlineAttenuation;
-    Vector3 flashColor; // 画面フラッシュの色
-    Matrix4x4 projectionInverse;
+    Engine::Vector3 flashColor; // 画面フラッシュの色
+    Engine::Matrix4x4 projectionInverse;
     float radialBlurCenter[2]; // ラジアルブラーの中心座標
     float radialBlurWidth;     // ラジアルブラーの強さ
     int32_t radialBlurSamples;
@@ -334,7 +336,7 @@ private:
     float dissolveThreshold; // ディゾルブ (画面消滅) の進行度
     float dissolveEdgeRange;
     float padding5[2];
-    Vector3 dissolveEdgeColor; // ディゾルブの境界線の発光色
+    Engine::Vector3 dissolveEdgeColor; // ディゾルブの境界線の発光色
     float time;
     float hsvFilterHue;        // HSV 色相の加算値
     float hsvFilterSaturation; // HSV 彩度の加算値
@@ -412,7 +414,7 @@ private:
 
   std::vector<ShockwaveParams> shockwaves_;
 
-  Matrix4x4 projectionInverse_;
+  Engine::Matrix4x4 projectionInverse_;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> constBuffer_ = nullptr;
 
@@ -422,3 +424,5 @@ private:
   void CreateRootSignature();
   void CreatePSO();
 };
+
+} // namespace Engine

@@ -28,26 +28,26 @@ const char *const kHeadJoint = "Head_3";
 const float kSpecularScale = 0.3f;
 
 // 傷の中心にする、右の胸〜脇腹（翼の付け根の下、前脚の後ろ）の表面の点（モデル空間。+X が右、+Z が前）
-const Vector3 kWoundModelPosition = {0.05f, 0.21f, 0.17f};
+const Engine::Vector3 kWoundModelPosition = {0.05f, 0.21f, 0.17f};
 } // namespace
 
 DragonModel::DragonModel() = default;
 DragonModel::~DragonModel() = default;
 
-void DragonModel::Initialize(Object3dRenderer *object3dRenderer,
-                             SrvManager *srvManager) {
-  skinned_ = std::make_unique<SkinnedObject>();
+void DragonModel::Initialize(Engine::Object3dRenderer *object3dRenderer,
+                             Engine::SrvManager *srvManager) {
+  skinned_ = std::make_unique<Engine::SkinnedObject>();
   skinned_->Initialize(object3dRenderer, srvManager, kModelDirectory,
                        kModelFile);
   skinned_->GetObject3d()->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
   skinned_->GetObject3d()->SetSpecularScale(kSpecularScale);
 
-  const Animation glidePose = LoadAnimationFile(kModelDirectory, kGlidePoseFile);
-  const Animation hoverPose = LoadAnimationFile(kModelDirectory, kHoverPoseFile);
+  const Engine::Animation glidePose = Engine::LoadAnimationFile(kModelDirectory, kGlidePoseFile);
+  const Engine::Animation hoverPose = Engine::LoadAnimationFile(kModelDirectory, kHoverPoseFile);
   wing_.Initialize(skinned_.get(), &glidePose, &hoverPose);
-  const Animation liePose = LoadAnimationFile(kModelDirectory, kLiePoseFile);
-  const Animation lieChestPose =
-      LoadAnimationFile(kModelDirectory, kLieChestPoseFile);
+  const Engine::Animation liePose = Engine::LoadAnimationFile(kModelDirectory, kLiePoseFile);
+  const Engine::Animation lieChestPose =
+      Engine::LoadAnimationFile(kModelDirectory, kLieChestPoseFile);
   wing_.SetLiePoses(&liePose, &lieChestPose);
 
   leftTipJoint_ = skinned_->FindJoint(kLeftTipJoint).value_or(-1);
@@ -74,7 +74,7 @@ void DragonModel::Update(float deltaTime) {
 }
 
 void DragonModel::UpdateGlow() {
-  Object3d *object = skinned_->GetObject3d();
+  Engine::Object3d *object = skinned_->GetObject3d();
   object->SetPatternGlow(glow_.patternColor, glow_.pattern, glow_.patternLow,
                          glow_.patternHigh);
 
@@ -84,15 +84,15 @@ void DragonModel::UpdateGlow() {
   //===========================
   skinned_->ComputeSkinnedVertex(woundVertex_, woundFrame_.center,
                                  woundFrame_.normal);
-  const Matrix4x4 &world = object->GetWorldMatrix();
-  const Vector3 bodyForward = {world.m[2][0], world.m[2][1], world.m[2][2]};
+  const Engine::Matrix4x4 &world = object->GetWorldMatrix();
+  const Engine::Vector3 bodyForward = {world.m[2][0], world.m[2][1], world.m[2][2]};
   woundFrame_.scale =
-      Length(Vector3{world.m[0][0], world.m[0][1], world.m[0][2]});
+      Length(Engine::Vector3{world.m[0][0], world.m[0][1], world.m[0][2]});
   woundFrame_.tangent =
       Normalize(bodyForward -
                 woundFrame_.normal * Dot(bodyForward, woundFrame_.normal));
 
-  Object3d::Wound wound;
+  Engine::Object3d::Wound wound;
   wound.center = woundFrame_.center;
   wound.normal = woundFrame_.normal;
   wound.tangent = woundFrame_.tangent;
@@ -108,10 +108,10 @@ void DragonModel::UpdateGlow() {
   object->SetWound(wound);
 }
 
-Matrix4x4 DragonModel::ComputeWorldMatrix() const {
-  const Object3d *object = skinned_->GetObject3d();
-  Matrix4x4 world = object->MakeTransformMatrix();
-  if (const Object3d *parent = object->GetParent()) {
+Engine::Matrix4x4 DragonModel::ComputeWorldMatrix() const {
+  const Engine::Object3d *object = skinned_->GetObject3d();
+  Engine::Matrix4x4 world = object->MakeTransformMatrix();
+  if (const Engine::Object3d *parent = object->GetParent()) {
     world = Multiply(world, parent->GetWorldMatrix());
   }
   return world;
@@ -119,17 +119,17 @@ Matrix4x4 DragonModel::ComputeWorldMatrix() const {
 
 void DragonModel::Draw() { skinned_->Draw(); }
 
-Object3d *DragonModel::GetObject3d() const { return skinned_->GetObject3d(); }
+Engine::Object3d *DragonModel::GetObject3d() const { return skinned_->GetObject3d(); }
 
-Vector3 DragonModel::GetLeftWingTip() const {
+Engine::Vector3 DragonModel::GetLeftWingTip() const {
   return GetWingTip(leftTipJoint_);
 }
 
-Vector3 DragonModel::GetRightWingTip() const {
+Engine::Vector3 DragonModel::GetRightWingTip() const {
   return GetWingTip(rightTipJoint_);
 }
 
-Vector3 DragonModel::GetHeadPosition() const {
+Engine::Vector3 DragonModel::GetHeadPosition() const {
   if (headJoint_ < 0) {
     return {};
   }
@@ -137,7 +137,7 @@ Vector3 DragonModel::GetHeadPosition() const {
                         skinned_->GetJointWorldMatrix(headJoint_));
 }
 
-Vector3 DragonModel::GetWingTip(int32_t jointIndex) const {
+Engine::Vector3 DragonModel::GetWingTip(int32_t jointIndex) const {
   if (jointIndex < 0) {
     return {};
   }

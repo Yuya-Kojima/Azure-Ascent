@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+namespace Engine {
+
 class SrvManager;
 
 /// <summary>
@@ -36,3 +38,5 @@ private:
   SrvManager *srvManager_ = nullptr;
   uint32_t index_ = 0;
 };
+
+} // namespace Engine

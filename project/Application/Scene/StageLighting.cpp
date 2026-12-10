@@ -28,7 +28,7 @@ enum class Vec3Kind { Color, Direction };
 
 struct Vec3Item {
   const char *key;
-  Vector3 StageLighting::Config::*member;
+  Engine::Vector3 StageLighting::Config::*member;
   Vec3Kind kind;
 };
 
@@ -121,21 +121,21 @@ const char *const kClearKey = "clear";
 // 晴れの円の境目の値のキー
 const char *const kClearEdgeKey = "clearEdge";
 
-Vector4 ToVector4(const Vector3 &v, float w) { return {v.x, v.y, v.z, w}; }
+Engine::Vector4 ToVector4(const Engine::Vector3 &v, float w) { return {v.x, v.y, v.z, w}; }
 
 // 晴れた空の既定値
-const Vector3 kDefaultClearSkyZenith = {0.10f, 0.28f, 0.75f};     // 晴れた空の天頂の色
-const Vector3 kDefaultClearSkyHorizon = {0.55f, 0.72f, 0.95f};    // 晴れた空の地平線の色
-const Vector3 kDefaultClearSunDir = {0.1f, 0.6f, 1.0f};           // 晴れた空の太陽の向き
-const Vector3 kDefaultClearSunColor = {1.0f, 0.92f, 0.8f};        // 晴れた空の太陽の色
+const Engine::Vector3 kDefaultClearSkyZenith = {0.10f, 0.28f, 0.75f};     // 晴れた空の天頂の色
+const Engine::Vector3 kDefaultClearSkyHorizon = {0.55f, 0.72f, 0.95f};    // 晴れた空の地平線の色
+const Engine::Vector3 kDefaultClearSunDir = {0.1f, 0.6f, 1.0f};           // 晴れた空の太陽の向き
+const Engine::Vector3 kDefaultClearSunColor = {1.0f, 0.92f, 0.8f};        // 晴れた空の太陽の色
 constexpr float kDefaultClearCloudAmount = 0.35f;                 // 晴れた空の雲の量
-const Vector3 kDefaultClearCloudColor = {0.85f, 0.88f, 0.95f};    // 晴れた空の雲の色
+const Engine::Vector3 kDefaultClearCloudColor = {0.85f, 0.88f, 0.95f};    // 晴れた空の雲の色
 constexpr float kDefaultClearCloudOpacity = 0.8f;                 // 晴れた空の雲の不透明度
 constexpr float kDefaultClearCloudRim = 0.3f;                     // 晴れた空の雲の縁の明るさ
-const Vector3 kDefaultClearLightColor = {1.0f, 0.97f, 0.9f};      // 晴れた空の平行光源の色
+const Engine::Vector3 kDefaultClearLightColor = {1.0f, 0.97f, 0.9f};      // 晴れた空の平行光源の色
 constexpr float kDefaultClearLightIntensity = 1.2f;               // 晴れた空の平行光源の強さ
-const Vector3 kDefaultClearSkyAmbient = {0.55f, 0.65f, 0.85f};    // 晴れた空の環境光（空側）
-const Vector3 kDefaultClearGroundAmbient = {0.35f, 0.38f, 0.42f}; // 晴れた空の環境光（地面側）
+const Engine::Vector3 kDefaultClearSkyAmbient = {0.55f, 0.65f, 0.85f};    // 晴れた空の環境光（空側）
+const Engine::Vector3 kDefaultClearGroundAmbient = {0.35f, 0.38f, 0.42f}; // 晴れた空の環境光（地面側）
 constexpr float kDefaultClearFogNear = 200.0f;                    // 晴れた空の霧の開始距離
 constexpr float kDefaultClearFogFar = 1200.0f;                    // 晴れた空の霧の終了距離
 
@@ -173,11 +173,11 @@ StageLighting::Config LerpConfig(const StageLighting::Config &a,
   for (const Section &section : kSections) {
     for (size_t i = 0; i < section.vec3Count; ++i) {
       const Vec3Item &item = section.vec3Items[i];
-      result.*item.member = Lerp(a.*item.member, b.*item.member, t);
+      result.*item.member = Engine::Lerp(a.*item.member, b.*item.member, t);
     }
     for (size_t i = 0; i < section.floatCount; ++i) {
       const FloatItem &item = section.floatItems[i];
-      result.*item.member = Lerp(a.*item.member, b.*item.member, t);
+      result.*item.member = Engine::Lerp(a.*item.member, b.*item.member, t);
     }
     for (size_t i = 0; i < section.boolCount; ++i) {
       const BoolItem &item = section.boolItems[i];
@@ -224,7 +224,7 @@ void WriteConfig(nlohmann::json &root, const StageLighting::Config &config) {
   for (const Section &section : kSections) {
     for (size_t i = 0; i < section.vec3Count; ++i) {
       const Vec3Item &item = section.vec3Items[i];
-      const Vector3 &v = config.*item.member;
+      const Engine::Vector3 &v = config.*item.member;
       root[item.key] = {v.x, v.y, v.z};
     }
     for (size_t i = 0; i < section.floatCount; ++i) {
@@ -253,7 +253,7 @@ void DrawConfigImGui(StageLighting::Config &config) {
     }
     for (size_t i = 0; i < section.vec3Count; ++i) {
       const Vec3Item &item = section.vec3Items[i];
-      Vector3 &v = config.*item.member;
+      Engine::Vector3 &v = config.*item.member;
       if (item.kind == Vec3Kind::Color) {
         // 1 を超える色（HDR）も入れられるようにする
         ImGui::ColorEdit3(item.key, &v.x, ImGuiColorEditFlags_HDR |
@@ -282,23 +282,23 @@ float StageLighting::GetClearAmount() const {
   return (std::max)(clearState_.amount, clearPreview_);
 }
 
-void StageLighting::FillCloudSeaClearing(CloudSeaClearing &out,
+void StageLighting::FillCloudSeaClearing(Engine::CloudSeaClearing &out,
                                          float skyTime) const {
   // 円の外側の霧は空の淀んだ空の地平線の色、内側は晴れた空の地平線の色
   const Config dark = LerpConfig(config_, clearConfig_, clearPreview_);
-  out.center = Normalize(clearState_.center);
+  out.center = Engine::Normalize(clearState_.center);
   out.radius = clearState_.radius;
-  out.softness = DegToRad(clearEdge_.softnessDeg);
-  out.darkWidth = DegToRad(clearEdge_.darkWidthDeg);
+  out.softness = Engine::DegToRad(clearEdge_.softnessDeg);
+  out.darkWidth = Engine::DegToRad(clearEdge_.darkWidthDeg);
   out.darkStrength = clearEdge_.darkStrength * clearState_.edgeDarkScale;
-  out.noiseWidth = DegToRad(clearEdge_.noiseDeg);
+  out.noiseWidth = Engine::DegToRad(clearEdge_.noiseDeg);
   out.skyTime = skyTime;
   out.darkFogColor = dark.skyHorizon;
   out.clearFogColor = clearConfig_.skyHorizon;
 }
 
-void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
-                          PostProcess *postProcess, float skyTime) const {
+void StageLighting::Apply(Engine::Skybox *skybox, Engine::Object3dRenderer *renderer,
+                          Engine::PostProcess *postProcess, float skyTime) const {
   // 光・霧・ポストエフェクトは、晴れの割合で 2 組の値を混ぜる
   const Config c = LerpConfig(config_, clearConfig_, GetClearAmount());
 
@@ -309,27 +309,27 @@ void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
     const Config &clear = clearConfig_;
     skybox->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
     skybox->SetSkyColors(dark.skyZenith, dark.skyHorizon);
-    skybox->SetSun(Normalize(dark.sunDir), dark.sunColor, dark.sunIntensity,
+    skybox->SetSun(Engine::Normalize(dark.sunDir), dark.sunColor, dark.sunIntensity,
                    dark.cloudAmount);
     skybox->SetCloudColor(dark.cloudColor, dark.cloudOpacity, dark.cloudRim);
     skybox->SetHorizonGlow(dark.horizonGlow, dark.horizonGlowHeight,
                            dark.horizonGlowAzimuth);
     skybox->SetClearSkyColors(clear.skyZenith, clear.skyHorizon);
-    const Vector3 clearSunDir = clearState_.hasSunDirection
+    const Engine::Vector3 clearSunDir = clearState_.hasSunDirection
                                     ? clearState_.sunDirection
                                     : clear.sunDir;
-    skybox->SetClearSun(Normalize(clearSunDir), clear.sunColor,
+    skybox->SetClearSun(Engine::Normalize(clearSunDir), clear.sunColor,
                         clear.sunIntensity * clearState_.sunIntensityScale,
                         clear.cloudAmount);
     skybox->SetClearCloudColor(clear.cloudColor, clear.cloudOpacity,
                                clear.cloudRim);
     skybox->SetClearHorizonGlow(clear.horizonGlow, clear.horizonGlowHeight,
                                 clear.horizonGlowAzimuth);
-    skybox->SetClearCircle(Normalize(clearState_.center), clearState_.radius);
-    skybox->SetClearEdge(DegToRad(clearEdge_.softnessDeg),
-                         DegToRad(clearEdge_.darkWidthDeg),
+    skybox->SetClearCircle(Engine::Normalize(clearState_.center), clearState_.radius);
+    skybox->SetClearEdge(Engine::DegToRad(clearEdge_.softnessDeg),
+                         Engine::DegToRad(clearEdge_.darkWidthDeg),
                          clearEdge_.darkStrength * clearState_.edgeDarkScale,
-                         DegToRad(clearEdge_.noiseDeg));
+                         Engine::DegToRad(clearEdge_.noiseDeg));
     skybox->SetSkyTime(skyTime);
   }
 
@@ -339,12 +339,12 @@ void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
       dl->color = ToVector4(c.lightColor, 1.0f);
       // シェーダーは「光が進む向き」を使うので、光が来る方向の逆にする
       // 晴れた空に太陽が見えているときは、光が来る方向を晴れの割合だけ太陽へ寄せる
-      Vector3 lightFrom = Normalize(c.lightFrom);
-      Vector3 backRimFrom = Normalize(c.backRimFrom);
+      Engine::Vector3 lightFrom = Engine::Normalize(c.lightFrom);
+      Engine::Vector3 backRimFrom = Engine::Normalize(c.backRimFrom);
       if (clearState_.hasSunDirection) {
-        const Vector3 sun = Normalize(clearState_.sunDirection);
-        lightFrom = Normalize(Lerp(lightFrom, sun, clearState_.amount));
-        backRimFrom = Normalize(Lerp(backRimFrom, sun, clearState_.amount));
+        const Engine::Vector3 sun = Engine::Normalize(clearState_.sunDirection);
+        lightFrom = Engine::Normalize(Engine::Lerp(lightFrom, sun, clearState_.amount));
+        backRimFrom = Engine::Normalize(Engine::Lerp(backRimFrom, sun, clearState_.amount));
       }
       dl->direction = lightFrom * -1.0f;
       dl->intensity = c.lightIntensity;
@@ -357,7 +357,7 @@ void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
 
     // 霧：遠くを地平線の色に溶かす
     // 晴れの円があるときは、空と同じ円の外側を淀んだ空、内側を晴れた空の地平線の色にする
-    FogData fog;
+    Engine::FogData fog;
     fog.color = ToVector4(c.skyHorizon, 1.0f);
     fog.nearDist = c.fogNear;
     fog.farDist = c.fogFar;
@@ -366,12 +366,12 @@ void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
       const Config dark = LerpConfig(config_, clearConfig_, clearPreview_);
       fog.color = ToVector4(dark.skyHorizon, 1.0f);
       fog.clearColor = ToVector4(clearConfig_.skyHorizon, 1.0f);
-      const Vector3 center = Normalize(clearState_.center);
+      const Engine::Vector3 center = Engine::Normalize(clearState_.center);
       fog.clearCircle = {center.x, center.y, center.z, clearState_.radius};
-      fog.clearEdge = {DegToRad(clearEdge_.softnessDeg),
-                       DegToRad(clearEdge_.darkWidthDeg),
+      fog.clearEdge = {Engine::DegToRad(clearEdge_.softnessDeg),
+                       Engine::DegToRad(clearEdge_.darkWidthDeg),
                        clearEdge_.darkStrength * clearState_.edgeDarkScale,
-                       DegToRad(clearEdge_.noiseDeg)};
+                       Engine::DegToRad(clearEdge_.noiseDeg)};
       fog.skyTime = skyTime;
     }
     renderer->SetFog(fog);
@@ -389,7 +389,7 @@ void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
   }
 }
 
-void StageLighting::ResetSharedLight(Object3dRenderer *renderer) {
+void StageLighting::ResetSharedLight(Engine::Object3dRenderer *renderer) {
   if (!renderer) {
     return;
   }

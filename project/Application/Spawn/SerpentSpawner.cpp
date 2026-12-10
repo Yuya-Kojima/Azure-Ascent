@@ -7,7 +7,7 @@ SpawnResult SerpentSpawner::Spawn(const SpawnEvent &ev,
   SpawnResult result;
   auto spline = context.splines->find(ev.splineName);
   if (spline == context.splines->end() || spline->second.size() < 2) {
-    Logger::Log("[SerpentSpawner] 大蛇の道筋が見つからない: " + ev.splineName +
+    Engine::Logger::Log("[SerpentSpawner] 大蛇の道筋が見つからない: " + ev.splineName +
                 "\n");
     return result;
   }

@@ -3,8 +3,10 @@
 #include "Render/Light/TiledLightCuller.h"
 #include "Util/StringUtil.h"
 
-void Object3dRenderer::Initialize(Dx12Core *dx12Core,
-                                  ConstantBufferManager *constantBufferManager) {
+namespace Engine {
+
+void Object3dRenderer::Initialize(Engine::Dx12Core *dx12Core,
+                                  Engine::ConstantBufferManager *constantBufferManager) {
   dx12Core_ = dx12Core;
   constantBufferManager_ = constantBufferManager;
 
@@ -350,7 +352,7 @@ ID3D12GraphicsCommandList *Object3dRenderer::PreparePrepassCommandList() {
 }
 
 void Object3dRenderer::CreateDirectionalLightData() {
-  UINT size = AlignConstantBufferSize(sizeof(DirectionalLight));
+  UINT size = Engine::AlignConstantBufferSize(sizeof(DirectionalLight));
   directionalLightResource_ = dx12Core_->CreateBufferResource(size);
 
   // データを書き込む
@@ -361,14 +363,14 @@ void Object3dRenderer::CreateDirectionalLightData() {
       0, nullptr, reinterpret_cast<void **>(&directionalLightData_));
 
   // Lightingの色
-  directionalLightData_->color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
-  directionalLightData_->direction = Normalize(Vector3(0.0f, -1.0f, 0.0f));
+  directionalLightData_->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+  directionalLightData_->direction = Engine::Normalize(Engine::Vector3(0.0f, -1.0f, 0.0f));
   directionalLightData_->intensity = 1.0f;
-  directionalLightData_->skyAmbient = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  directionalLightData_->groundAmbient = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  directionalLightData_->backRimColor = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  directionalLightData_->skyAmbient = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  directionalLightData_->groundAmbient = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  directionalLightData_->backRimColor = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   directionalLightData_->backRimPower = 2.5f;
-  directionalLightData_->backRimDirection = Vector3(0.0f, 0.0f, -1.0f);
+  directionalLightData_->backRimDirection = Engine::Vector3(0.0f, 0.0f, -1.0f);
   directionalLightData_->debugView = 0;
 }
 
@@ -444,15 +446,17 @@ void Object3dRenderer::CreateSkinningComputePSO() {
 }
 
 void Object3dRenderer::CreateFogData() {
-  UINT size = AlignConstantBufferSize(sizeof(FogData));
+  UINT size = Engine::AlignConstantBufferSize(sizeof(FogData));
   fogResource_ = dx12Core_->CreateBufferResource(size);
 
   fogData_ = nullptr;
   fogResource_->Map(0, nullptr, reinterpret_cast<void **>(&fogData_));
 
   // デフォルト値
-  fogData_->color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+  fogData_->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
   fogData_->nearDist = 100.0f;
   fogData_->farDist = 200.0f;
   fogData_->enabled = 0.0f;
 }
+
+} // namespace Engine

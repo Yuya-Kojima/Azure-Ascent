@@ -11,16 +11,16 @@ void BehaviorStraight::Update(Enemy* enemy) {
     float flySpeed = speed * config_.flySpeedScale;
 
     // 指定された移動方向ベクトル（カメラ基準）に従って純粋に直線移動
-    Vector3 localDir = enemy->GetMoveDirection();
+    Engine::Vector3 localDir = enemy->GetMoveDirection();
     if (localDir.x == 0.0f && localDir.y == 0.0f && localDir.z == 0.0f) {
         localDir = { 0.0f, 0.0f, 1.0f };
     }
     localDir = Normalize(localDir);
 
     if (enemy->GetCamera()) {
-        Vector3 camFwd = enemy->GetBaseForward();
-        Vector3 camRight = enemy->GetBaseRight();
-        Vector3 camUp = enemy->GetBaseUp();
+        Engine::Vector3 camFwd = enemy->GetBaseForward();
+        Engine::Vector3 camRight = enemy->GetBaseRight();
+        Engine::Vector3 camUp = enemy->GetBaseUp();
         moveDirection_ = {
             camRight.x * localDir.x + camUp.x * localDir.y + camFwd.x * localDir.z,
             camRight.y * localDir.x + camUp.y * localDir.y + camFwd.y * localDir.z,

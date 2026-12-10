@@ -4,7 +4,9 @@
 #include <cassert>
 #include <cmath>
 
-void TrailRenderer::Initialize(Dx12Core* dx12Core) {
+namespace Engine {
+
+void TrailRenderer::Initialize(Engine::Dx12Core* dx12Core) {
     dx12Core_ = dx12Core;
 
     CreateRootSignature();
@@ -24,21 +26,21 @@ void TrailRenderer::Finalize() {
     rootSignature_.Reset();
 }
 
-void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3& cameraPos) {
+void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Engine::Vector3& cameraPos) {
     if (nodes.size() < 2) {
         return; // 最低2点ないと帯が作れない
     }
 
     size_t nodeCount = nodes.size();
     // 左右頂点のリストを一時生成
-    std::vector<Vector3> leftPos(nodeCount);
-    std::vector<Vector3> rightPos(nodeCount);
+    std::vector<Engine::Vector3> leftPos(nodeCount);
+    std::vector<Engine::Vector3> rightPos(nodeCount);
 
-    Vector3 prevRight = {1.0f, 0.0f, 0.0f};
+    Engine::Vector3 prevRight = {1.0f, 0.0f, 0.0f};
 
     for (size_t i = 0; i < nodeCount; ++i) {
         // 進行方向ベクトルの計算
-        Vector3 dir = {0.0f, 0.0f, 1.0f};
+        Engine::Vector3 dir = {0.0f, 0.0f, 1.0f};
         if (i == 0) {
             dir = nodes[1].position - nodes[0].position;
         } else if (i == nodeCount - 1) {
@@ -58,7 +60,7 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
         }
 
         // カメラへの視線ベクトル
-        Vector3 toCamera = cameraPos - nodes[i].position;
+        Engine::Vector3 toCamera = cameraPos - nodes[i].position;
         float camLen = std::sqrt(toCamera.x * toCamera.x + toCamera.y * toCamera.y + toCamera.z * toCamera.z);
         if (camLen > kMinDirectionLen) {
             toCamera = {toCamera.x / camLen, toCamera.y / camLen, toCamera.z / camLen};
@@ -67,14 +69,14 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
         }
 
         // 進行方向とカメラ視線の外積で、カメラに正対する「帯の横方向ベクトル（Right）」を計算
-        Vector3 side = Cross(dir, toCamera);
+        Engine::Vector3 side = Engine::Cross(dir, toCamera);
         float sideLen = std::sqrt(side.x * side.x + side.y * side.y + side.z * side.z);
         if (sideLen > kMinSideLen) {
             side = {side.x / sideLen, side.y / sideLen, side.z / sideLen};
             prevRight = side;
         } else {
             // 視線と進行方向が平行（真後ろ・真正面から見る場合）のフォールバック
-            Vector3 fallbackSide = Cross(Vector3{0.0f, 1.0f, 0.0f}, toCamera);
+            Engine::Vector3 fallbackSide = Engine::Cross(Engine::Vector3{0.0f, 1.0f, 0.0f}, toCamera);
             float fallbackLen = std::sqrt(fallbackSide.x * fallbackSide.x + fallbackSide.y * fallbackSide.y + fallbackSide.z * fallbackSide.z);
             if (fallbackLen > kMinDirectionLen) {
                 side = {fallbackSide.x / fallbackLen, fallbackSide.y / fallbackLen, fallbackSide.z / fallbackLen};
@@ -100,10 +102,10 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
         float v1 = static_cast<float>(i + 1) / static_cast<float>(nodeCount - 1);
 
         // 頂点情報
-        VertexDataTrail tl = { Vector4(leftPos[i].x, leftPos[i].y, leftPos[i].z, 1.0f), Vector2(0.0f, v0), nodes[i].color };
-        VertexDataTrail tr = { Vector4(rightPos[i].x, rightPos[i].y, rightPos[i].z, 1.0f), Vector2(1.0f, v0), nodes[i].color };
-        VertexDataTrail bl = { Vector4(leftPos[i + 1].x, leftPos[i + 1].y, leftPos[i + 1].z, 1.0f), Vector2(0.0f, v1), nodes[i + 1].color };
-        VertexDataTrail br = { Vector4(rightPos[i + 1].x, rightPos[i + 1].y, rightPos[i + 1].z, 1.0f), Vector2(1.0f, v1), nodes[i + 1].color };
+        VertexDataTrail tl = { Engine::Vector4(leftPos[i].x, leftPos[i].y, leftPos[i].z, 1.0f), Engine::Vector2(0.0f, v0), nodes[i].color };
+        VertexDataTrail tr = { Engine::Vector4(rightPos[i].x, rightPos[i].y, rightPos[i].z, 1.0f), Engine::Vector2(1.0f, v0), nodes[i].color };
+        VertexDataTrail bl = { Engine::Vector4(leftPos[i + 1].x, leftPos[i + 1].y, leftPos[i + 1].z, 1.0f), Engine::Vector2(0.0f, v1), nodes[i + 1].color };
+        VertexDataTrail br = { Engine::Vector4(rightPos[i + 1].x, rightPos[i + 1].y, rightPos[i + 1].z, 1.0f), Engine::Vector2(1.0f, v1), nodes[i + 1].color };
 
         // 三角形1: TL -> TR -> BL
         vertices_.push_back(tl);
@@ -117,7 +119,7 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
     }
 }
 
-void TrailRenderer::Render(const Matrix4x4& viewProjectionMatrix, D3D12_GPU_DESCRIPTOR_HANDLE srvGpuHandle) {
+void TrailRenderer::Render(const Engine::Matrix4x4& viewProjectionMatrix, D3D12_GPU_DESCRIPTOR_HANDLE srvGpuHandle) {
     if (vertices_.empty()) {
         return;
     }
@@ -262,7 +264,9 @@ void TrailRenderer::CreateBuffer() {
     vertexBufferView_.SizeInBytes = vertexBufferSize;
     vertexBufferView_.StrideInBytes = sizeof(VertexDataTrail);
 
-    UINT constBufferSize = AlignConstantBufferSize(sizeof(ConstBufferData));
+    UINT constBufferSize = Engine::AlignConstantBufferSize(sizeof(ConstBufferData));
     constBuffer_ = dx12Core_->CreateBufferResource(constBufferSize);
     constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap_));
 }
+
+} // namespace Engine

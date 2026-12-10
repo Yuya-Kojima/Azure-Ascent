@@ -14,13 +14,13 @@ namespace {
 
 // v を単位ベクトル axis のまわりに angle（ラジアン）回す（ロドリゲスの回転公式）。
 // 正の角度で、axis の前にある向きは Cross(axis, 前) の向きへ回る
-Vector3 RotateAroundAxis(const Vector3 &v, const Vector3 &axis, float angle) {
+Engine::Vector3 RotateAroundAxis(const Engine::Vector3 &v, const Engine::Vector3 &axis, float angle) {
   const float c = std::cos(angle);
   const float s = std::sin(angle);
-  return v * c + Cross(axis, v) * s + axis * (Dot(axis, v) * (1.0f - c));
+  return v * c + Engine::Cross(axis, v) * s + axis * (Engine::Dot(axis, v) * (1.0f - c));
 }
 
-constexpr float kFrameTime = kFixedDeltaTime; // 1 フレームの秒数
+constexpr float kFrameTime = Engine::kFixedDeltaTime; // 1 フレームの秒数
 constexpr float kNearClip = 0.1f;               // 近くの描画限界の距離（m）
 constexpr float kFarClip = 1000.0f;             // 遠くの描画限界の距離（m）
 constexpr float kShakeCarryOverRatio = 0.2f;    // 揺れを重ねるときに今の強さから上乗せする割合
@@ -44,17 +44,17 @@ RailCamera::RailCamera() {
   transform_.translate = {0.0f, 0.0f, 0.0f};
 
   fov_ = kDefaultFov_;
-  aspectRatio_ = WindowSystem::kClientAspectRatio;
+  aspectRatio_ = Engine::WindowSystem::kClientAspectRatio;
   nearClip_ = kNearClip;
   farClip_ = kFarClip;
 
-  worldMatrix_ = MakeIdentity4x4();
-  viewMatrix_ = MakeIdentity4x4();
-  projectionMatrix_ = MakeIdentity4x4();
-  viewProjectionMatrix_ = MakeIdentity4x4();
+  worldMatrix_ = Engine::MakeIdentity4x4();
+  viewMatrix_ = Engine::MakeIdentity4x4();
+  projectionMatrix_ = Engine::MakeIdentity4x4();
+  viewProjectionMatrix_ = Engine::MakeIdentity4x4();
 }
 
-void RailCamera::Initialize(const std::vector<Vector3> &waypoints) {
+void RailCamera::Initialize(const std::vector<Engine::Vector3> &waypoints) {
   waypoints_ = waypoints;
   t_ = 0.0f;
   isFinished_ = false;
@@ -94,10 +94,10 @@ void RailCamera::Update() {
   }
 
   // --- 1. レール: レールの位置と向き（敵の動きの基準。構図・首振り・揺れの影響を受けない） ---
-  const Vector3 tangentNow = CalcTangent(t_);
-  const Vector3 worldUp = {0.0f, 1.0f, 0.0f};
-  const Vector3 right = SafeNormalize(Cross(worldUp, tangentNow));
-  const Vector3 upApprox = SafeNormalize(Cross(tangentNow, right)); // レールの近似上方向
+  const Engine::Vector3 tangentNow = CalcTangent(t_);
+  const Engine::Vector3 worldUp = {0.0f, 1.0f, 0.0f};
+  const Engine::Vector3 right = Engine::SafeNormalize(Engine::Cross(worldUp, tangentNow));
+  const Engine::Vector3 upApprox = Engine::SafeNormalize(Engine::Cross(tangentNow, right)); // レールの近似上方向
   railPos_ = CalcPosition(t_);
   railPos_.y += kRailHeight_;
   railForward_ = tangentNow;
@@ -106,63 +106,63 @@ void RailCamera::Update() {
 
   // --- 2. 構図: レールから少し見下ろし、注視対象と顔の向きのキーで位置と向きを決める ---
   // 自機はこの構図を土台に置かれるので、ここでは自機の位置を使わない
-  Vector3 framePos = railPos_;
-  Vector3 frameTarget = framePos + tangentNow * config_.lookDistance + Vector3{0.0f, -config_.lookDown, 0.0f};
-  Vector3 frameUp = upApprox;
+  Engine::Vector3 framePos = railPos_;
+  Engine::Vector3 frameTarget = framePos + tangentNow * config_.lookDistance + Engine::Vector3{0.0f, -config_.lookDown, 0.0f};
+  Engine::Vector3 frameUp = upApprox;
 
   // 注視の重みがあるときは注視点をそちらへ寄せる
   if (focusWeight_ > 0.0f) {
-    frameTarget.x = Lerp(frameTarget.x, focusPoint_.x, focusWeight_);
-    frameTarget.y = Lerp(frameTarget.y, focusPoint_.y, focusWeight_);
-    frameTarget.z = Lerp(frameTarget.z, focusPoint_.z, focusWeight_);
+    frameTarget.x = Engine::Lerp(frameTarget.x, focusPoint_.x, focusWeight_);
+    frameTarget.y = Engine::Lerp(frameTarget.y, focusPoint_.y, focusWeight_);
+    frameTarget.z = Engine::Lerp(frameTarget.z, focusPoint_.z, focusWeight_);
   }
 
   // 顔の向きのキー（位置をレールの右へずらし、見る向きを振って傾ける）
   const LookKey look = CurrentLook();
   if (look.yaw != 0.0f || look.roll != 0.0f || look.out != 0.0f) {
     // 位置をレールの右へずらす（注視点も同じだけずらし、見る向きは変えない）
-    const Vector3 shift = right * look.out;
+    const Engine::Vector3 shift = right * look.out;
     framePos += shift;
     frameTarget += shift;
 
     // 見る向きと上の向きを、レールの上の軸まわりに yaw だけ回す（正で右へ）
-    const float yawRad = look.yaw * (kPi / kHalfCircleDegrees);
-    const Vector3 viewDir = RotateAroundAxis(frameTarget - framePos, upApprox, yawRad);
-    frameUp = SafeNormalize(RotateAroundAxis(frameUp, upApprox, yawRad));
+    const float yawRad = look.yaw * (Engine::kPi / Engine::kHalfCircleDegrees);
+    const Engine::Vector3 viewDir = RotateAroundAxis(frameTarget - framePos, upApprox, yawRad);
+    frameUp = Engine::SafeNormalize(RotateAroundAxis(frameUp, upApprox, yawRad));
     frameTarget = framePos + viewDir;
 
     // 上の向きを、見る向きの軸まわりに roll だけ傾ける（バンクと同じ向きの正負）
-    const float rollRad = look.roll * (kPi / kHalfCircleDegrees);
-    const Vector3 viewForward = SafeNormalize(viewDir);
-    const Vector3 viewRight = SafeNormalize(Cross(frameUp, viewForward));
-    frameUp = SafeNormalize(frameUp * std::cos(rollRad) - viewRight * std::sin(rollRad));
+    const float rollRad = look.roll * (Engine::kPi / Engine::kHalfCircleDegrees);
+    const Engine::Vector3 viewForward = Engine::SafeNormalize(viewDir);
+    const Engine::Vector3 viewRight = Engine::SafeNormalize(Engine::Cross(frameUp, viewForward));
+    frameUp = Engine::SafeNormalize(frameUp * std::cos(rollRad) - viewRight * std::sin(rollRad));
   }
 
   // 構図の向きを、互いに直角な前・右・上にそろえる
   framing_.position = framePos;
-  framing_.forward = SafeNormalize(frameTarget - framePos);
-  framing_.right = SafeNormalize(Cross(frameUp, framing_.forward));
-  framing_.up = Cross(framing_.forward, framing_.right);
+  framing_.forward = Engine::SafeNormalize(frameTarget - framePos);
+  framing_.right = Engine::SafeNormalize(Engine::Cross(frameUp, framing_.forward));
+  framing_.up = Engine::Cross(framing_.forward, framing_.right);
 
   // --- 3. 反応: 構図の上での自機のずれに合わせて首を振って傾け、揺れを足す ---
   // 自機は構図を土台に置かれているので、構図から測ったずれは、自機が照準で動いた量そのものになる
-  const Vector3 toPlayer = playerWorldPos_ - framing_.position;
-  const float localX = Dot(toPlayer, framing_.right);
-  const float localY = Dot(toPlayer, framing_.up);
+  const Engine::Vector3 toPlayer = playerWorldPos_ - framing_.position;
+  const float localX = Engine::Dot(toPlayer, framing_.right);
+  const float localY = Engine::Dot(toPlayer, framing_.up);
 
   // プレイヤーのズレ → 目標のバンク角（プレイヤーが右にいれば右に傾く）
   const float targetBankAmount = localX * bankStrength_ * config_.bankScale;
 
   // バンク角を、1 フレームに config_.bankFollow の割合だけ目標へ近づける
-  currentBankAmount_ = Lerp(currentBankAmount_, targetBankAmount, config_.bankFollow);
+  currentBankAmount_ = Engine::Lerp(currentBankAmount_, targetBankAmount, config_.bankFollow);
 
   // カメラシェイク（位置を揺らし、注視点も同じだけ動かす）
-  Vector3 shake = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 shake = {0.0f, 0.0f, 0.0f};
   if (shakeTimer_ > 0.0f) {
     const float power = shakeIntensity_ * (shakeTimer_ / shakeDuration_);
-    shake.x = RandomFloat(-power, power);
-    shake.y = RandomFloat(-power, power);
-    shake.z = RandomFloat(-power, power);
+    shake.x = Engine::RandomFloat(-power, power);
+    shake.y = Engine::RandomFloat(-power, power);
+    shake.z = Engine::RandomFloat(-power, power);
 
     shakeTimer_ -= kFrameTime;
     if (shakeTimer_ <= 0.0f) {
@@ -173,24 +173,24 @@ void RailCamera::Update() {
   transform_.translate = framing_.position + shake;
 
   // 自機の方へ首を振る
-  const Vector3 lookTarget = transform_.translate + framing_.forward * config_.lookDistance +
+  const Engine::Vector3 lookTarget = transform_.translate + framing_.forward * config_.lookDistance +
                              framing_.right * (localX * config_.followWeightX) +
                              framing_.up * (localY * config_.followWeightY);
 
   // up を今のバンク角（currentBankAmount_）ぶん右へ傾ける
-  const Vector3 up = SafeNormalize(framing_.up - framing_.right * currentBankAmount_);
+  const Engine::Vector3 up = Engine::SafeNormalize(framing_.up - framing_.right * currentBankAmount_);
 
   // --- カメラ行列を基底ベクトルから直接構築 ---
-  viewMatrix_ = MakeLookAtMatrix(transform_.translate, lookTarget, up);
-  projectionMatrix_ = MakePerspectiveFovMatrix(fov_, aspectRatio_, nearClip_, farClip_);
+  viewMatrix_ = Engine::MakeLookAtMatrix(transform_.translate, lookTarget, up);
+  projectionMatrix_ = Engine::MakePerspectiveFovMatrix(fov_, aspectRatio_, nearClip_, farClip_);
   ApplyZoomPunch();
-  viewProjectionMatrix_ = Multiply(viewMatrix_, projectionMatrix_);
+  viewProjectionMatrix_ = Engine::Multiply(viewMatrix_, projectionMatrix_);
 
   // worldMatrix_ も整合性のために更新（デバッグ用途等に使用）
-  worldMatrix_ = Inverse(viewMatrix_);
+  worldMatrix_ = Engine::Inverse(viewMatrix_);
 }
 
-Vector3 RailCamera::CalcPosition(float t) const {
+Engine::Vector3 RailCamera::CalcPosition(float t) const {
   if (waypoints_.empty())
     return {0.0f, 0.0f, 0.0f};
   if (waypoints_.size() == 1)
@@ -210,12 +210,12 @@ Vector3 RailCamera::CalcPosition(float t) const {
   int idx2 = std::min(i + 1, maxIdx);
   int idx3 = std::min(i + 2, maxIdx);
 
-  const Vector3 &p0 = waypoints_[idx0];
-  const Vector3 &p1 = waypoints_[idx1];
-  const Vector3 &p2 = waypoints_[idx2];
-  const Vector3 &p3 = waypoints_[idx3];
+  const Engine::Vector3 &p0 = waypoints_[idx0];
+  const Engine::Vector3 &p1 = waypoints_[idx1];
+  const Engine::Vector3 &p2 = waypoints_[idx2];
+  const Engine::Vector3 &p3 = waypoints_[idx3];
 
-  return CatmullRom(p0, p1, p2, p3, localT);
+  return Engine::CatmullRom(p0, p1, p2, p3, localT);
 }
 
 void RailCamera::Shake(float intensity, float duration) {
@@ -300,10 +300,10 @@ RailCamera::LookKey RailCamera::SampleLook(float t) const {
       continue;
     }
     const float span = b.t - a.t;
-    const float k = (span > kLookKeySpanEpsilon) ? EaseSmoothStep((t - a.t) / span) : 1.0f;
-    result.yaw = Lerp(a.yaw, b.yaw, k);
-    result.roll = Lerp(a.roll, b.roll, k);
-    result.out = Lerp(a.out, b.out, k);
+    const float k = (span > kLookKeySpanEpsilon) ? Engine::EaseSmoothStep((t - a.t) / span) : 1.0f;
+    result.yaw = Engine::Lerp(a.yaw, b.yaw, k);
+    result.roll = Engine::Lerp(a.roll, b.roll, k);
+    result.out = Engine::Lerp(a.out, b.out, k);
     return result;
   }
   // キーが 1 つだけで、t がちょうどその位置のとき
@@ -314,13 +314,13 @@ RailCamera::LookKey RailCamera::SampleLook(float t) const {
   return result;
 }
 
-Vector3 RailCamera::CalcTangent(float t) const {
+Engine::Vector3 RailCamera::CalcTangent(float t) const {
   float delta = kTangentSampleDelta;
   float maxT = static_cast<float>(waypoints_.size() - 1);
-  Vector3 p0 = CalcPosition((std::max)(t - delta, 0.0f));
-  Vector3 p1 = CalcPosition((std::min)(t + delta, maxT));
-  Vector3 tangent = {p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
-  return SafeNormalize(tangent);
+  Engine::Vector3 p0 = CalcPosition((std::max)(t - delta, 0.0f));
+  Engine::Vector3 p1 = CalcPosition((std::min)(t + delta, maxT));
+  Engine::Vector3 tangent = {p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
+  return Engine::SafeNormalize(tangent);
 }
 
 void RailCamera::ChangeEventSpeedScale(float scale, float seconds) {
@@ -334,10 +334,10 @@ float RailCamera::GetEventSpeedScale() const {
   if (eventSpeedSeconds_ <= 0.0f) {
     return eventSpeedTo_;
   }
-  return Lerp(eventSpeedFrom_, eventSpeedTo_, EaseSmoothStep(eventSpeedTimer_ / eventSpeedSeconds_));
+  return Engine::Lerp(eventSpeedFrom_, eventSpeedTo_, Engine::EaseSmoothStep(eventSpeedTimer_ / eventSpeedSeconds_));
 }
 
-void RailCamera::PunchZoom(const Vector3 &anchor, float fovScale, float inSeconds,
+void RailCamera::PunchZoom(const Engine::Vector3 &anchor, float fovScale, float inSeconds,
                            float holdSeconds, float outSeconds) {
   zoomPunchAnchor_ = anchor;
   zoomPunchFovScale_ = std::clamp(fovScale, kMinZoomPunchFovScale_, 1.0f);
@@ -355,26 +355,26 @@ void RailCamera::ApplyZoomPunch() {
     return;
   }
   // 拡大の中心: 拡大する前の画面での、見る所の位置（-1〜1）
-  const Matrix4x4 &v = viewMatrix_;
-  const Matrix4x4 &p = projectionMatrix_;
-  const Vector3 &a = zoomPunchAnchor_;
-  const Vector3 view = {a.x * v.m[0][0] + a.y * v.m[1][0] + a.z * v.m[2][0] + v.m[3][0],
+  const Engine::Matrix4x4 &v = viewMatrix_;
+  const Engine::Matrix4x4 &p = projectionMatrix_;
+  const Engine::Vector3 &a = zoomPunchAnchor_;
+  const Engine::Vector3 view = {a.x * v.m[0][0] + a.y * v.m[1][0] + a.z * v.m[2][0] + v.m[3][0],
                         a.x * v.m[0][1] + a.y * v.m[1][1] + a.z * v.m[2][1] + v.m[3][1],
                         a.x * v.m[0][2] + a.y * v.m[1][2] + a.z * v.m[2][2] + v.m[3][2]};
   const float clipX = view.x * p.m[0][0] + view.y * p.m[1][0] + view.z * p.m[2][0] + p.m[3][0];
   const float clipY = view.x * p.m[0][1] + view.y * p.m[1][1] + view.z * p.m[2][1] + p.m[3][1];
   const float clipW = view.x * p.m[0][3] + view.y * p.m[1][3] + view.z * p.m[2][3] + p.m[3][3];
-  Vector2 center = {0.0f, 0.0f};
+  Engine::Vector2 center = {0.0f, 0.0f};
   if (clipW > kMinClipW) {
     center = {std::clamp(clipX / clipW, -1.0f, 1.0f), std::clamp(clipY / clipW, -1.0f, 1.0f)};
   }
   // 画面の上で center を動かさずに拡大する: x' = m × x + (1 − m) × center × w（y も同じ）
-  Matrix4x4 zoom = MakeIdentity4x4();
+  Engine::Matrix4x4 zoom = Engine::MakeIdentity4x4();
   zoom.m[0][0] = magnification;
   zoom.m[1][1] = magnification;
   zoom.m[3][0] = (1.0f - magnification) * center.x;
   zoom.m[3][1] = (1.0f - magnification) * center.y;
-  projectionMatrix_ = Multiply(projectionMatrix_, zoom);
+  projectionMatrix_ = Engine::Multiply(projectionMatrix_, zoom);
 }
 
 float RailCamera::ZoomPunchFovScale() const {
@@ -384,13 +384,13 @@ float RailCamera::ZoomPunchFovScale() const {
   // 押し込む間は 1 → 倍率、保つ間は倍率のまま、戻る間は 倍率 → 1（押し込む・戻るは smoothstep）
   float k = 1.0f;
   if (zoomPunchTimer_ < zoomPunchIn_) {
-    k = EaseSmoothStep(zoomPunchTimer_ / zoomPunchIn_);
+    k = Engine::EaseSmoothStep(zoomPunchTimer_ / zoomPunchIn_);
   } else if (zoomPunchTimer_ > zoomPunchIn_ + zoomPunchHold_) {
     k = zoomPunchOut_ > 0.0f
-            ? 1.0f - EaseSmoothStep((zoomPunchTimer_ - zoomPunchIn_ - zoomPunchHold_) / zoomPunchOut_)
+            ? 1.0f - Engine::EaseSmoothStep((zoomPunchTimer_ - zoomPunchIn_ - zoomPunchHold_) / zoomPunchOut_)
             : 0.0f;
   }
-  return Lerp(1.0f, zoomPunchFovScale_, k);
+  return Engine::Lerp(1.0f, zoomPunchFovScale_, k);
 }
 
 void RailCamera::HoldLook(float holdT) {
@@ -417,10 +417,10 @@ RailCamera::LookKey RailCamera::CurrentLook() const {
   LookKey now = SampleLook(t_);
   if (lookReleaseTimer_ < lookReleaseSeconds_) {
     // 解いてからの間は、解いたときの値から今の t の値へなめらかに戻す
-    const float k = EaseSmoothStep(lookReleaseTimer_ / lookReleaseSeconds_);
-    now.yaw = Lerp(lookReleaseFrom_.yaw, now.yaw, k);
-    now.roll = Lerp(lookReleaseFrom_.roll, now.roll, k);
-    now.out = Lerp(lookReleaseFrom_.out, now.out, k);
+    const float k = Engine::EaseSmoothStep(lookReleaseTimer_ / lookReleaseSeconds_);
+    now.yaw = Engine::Lerp(lookReleaseFrom_.yaw, now.yaw, k);
+    now.roll = Engine::Lerp(lookReleaseFrom_.roll, now.roll, k);
+    now.out = Engine::Lerp(lookReleaseFrom_.out, now.out, k);
   }
   return now;
 }

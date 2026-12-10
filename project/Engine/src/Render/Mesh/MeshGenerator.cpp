@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace RC {
+namespace Engine {
 
 namespace {
 // (slices + 1) x (stacks + 1) の格子に並んだ頂点を、四角 1 つにつき三角形 2 枚でつなぐ
@@ -73,7 +73,7 @@ Model::ModelData MeshGenerator::GeneratePlane(float width, float height,
   }
 
   data.rootNode.name = "Plane";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -84,9 +84,9 @@ Model::ModelData MeshGenerator::GenerateBox(float width, float height, float dep
   float d2 = depth * 0.5f;
 
   struct Face {
-    Vector3 normal;
-    Vector3 tangent;
-    Vector3 bitangent;
+    Engine::Vector3 normal;
+    Engine::Vector3 tangent;
+    Engine::Vector3 bitangent;
   };
   Face faces[6] = {
       {{0, 0, 1},  {-1, 0, 0}, {0, 1, 0}}, // Front
@@ -104,7 +104,7 @@ Model::ModelData MeshGenerator::GenerateBox(float width, float height, float dep
         float fx = x * 2.0f - 1.0f;
         float fy = y * 2.0f - 1.0f;
         Model::VertexData vtx;
-        Vector3 pos = faces[i].normal + faces[i].tangent * fx + faces[i].bitangent * fy;
+        Engine::Vector3 pos = faces[i].normal + faces[i].tangent * fx + faces[i].bitangent * fy;
         vtx.position = {pos.x * w2, pos.y * h2, pos.z * d2, 1.0f};
         vtx.normal = faces[i].normal;
         vtx.texcoord = {(float)x, 1.0f - y};
@@ -116,7 +116,7 @@ Model::ModelData MeshGenerator::GenerateBox(float width, float height, float dep
   }
 
   data.rootNode.name = "Box";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -143,7 +143,7 @@ Model::ModelData MeshGenerator::GenerateCircle(float radius, uint32_t segments) 
   }
 
   data.rootNode.name = "Circle";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -174,7 +174,7 @@ Model::ModelData MeshGenerator::GenerateRing(float innerRadius, float outerRadiu
   }
 
   data.rootNode.name = "Ring";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -202,7 +202,7 @@ Model::ModelData MeshGenerator::GenerateSphere(float radius, uint32_t slices, ui
 
   AppendGridIndices(data.indices, slices, stacks);
   data.rootNode.name = "Sphere";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -272,7 +272,7 @@ Model::ModelData MeshGenerator::GenerateCylinder(float radius, float height, uin
   }
 
   data.rootNode.name = "Cylinder";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -309,7 +309,7 @@ Model::ModelData MeshGenerator::GenerateCapsule(float radius, float height, uint
 
   AppendGridIndices(data.indices, slices, stacks);
   data.rootNode.name = "Capsule";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -355,7 +355,7 @@ Model::ModelData MeshGenerator::GenerateCone(float radius, float height, uint32_
   }
 
   data.rootNode.name = "Cone";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -365,14 +365,14 @@ Model::ModelData MeshGenerator::GenerateTorus(float majorRadius, float minorRadi
 
   for (uint32_t j = 0; j <= majorSegments; ++j) {
     float majorRad = (float)j / majorSegments * pi2;
-    Vector3 majorPos = {std::cos(majorRad), 0, std::sin(majorRad)};
+    Engine::Vector3 majorPos = {std::cos(majorRad), 0, std::sin(majorRad)};
     for (uint32_t i = 0; i <= minorSegments; ++i) {
       float minorRad = (float)i / minorSegments * pi2;
       float c = std::cos(minorRad);
       float s = std::sin(minorRad);
       
-      Vector3 normal = majorPos * c + Vector3{0, s, 0};
-      Vector3 pos = majorPos * majorRadius + normal * minorRadius;
+      Engine::Vector3 normal = majorPos * c + Engine::Vector3{0, s, 0};
+      Engine::Vector3 pos = majorPos * majorRadius + normal * minorRadius;
       
       Model::VertexData vtx;
       vtx.position = {pos.x, pos.y, pos.z, 1.0f};
@@ -398,7 +398,7 @@ Model::ModelData MeshGenerator::GenerateTorus(float majorRadius, float minorRadi
     }
   }
   data.rootNode.name = "Torus";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
@@ -416,22 +416,22 @@ Model::ModelData MeshGenerator::GenerateCrystal(float radius, float height, uint
   const float pi2 = 2.0f * std::numbers::pi_v<float>;
 
   // 赤道面（XY平面）の頂点座標を事前計算
-  std::vector<Vector3> equator(segments);
+  std::vector<Engine::Vector3> equator(segments);
   for (uint32_t i = 0; i < segments; ++i) {
     float rad = (float)i / segments * pi2;
     equator[i] = {std::cos(rad) * radius, std::sin(rad) * radius, 0.0f};
   }
 
   // +Z が前方尖端、-Z が後方尖端
-  Vector3 frontApex = {0.0f, 0.0f, h2};
-  Vector3 rearApex = {0.0f, 0.0f, -h2};
+  Engine::Vector3 frontApex = {0.0f, 0.0f, h2};
+  Engine::Vector3 rearApex = {0.0f, 0.0f, -h2};
 
   // 面ごとに独立した頂点を生成（フラットシェーディング／ハードエッジ）
-  auto addTriangle = [&](const Vector3& p0, const Vector3& p1, const Vector3& p2) {
+  auto addTriangle = [&](const Engine::Vector3& p0, const Engine::Vector3& p1, const Engine::Vector3& p2) {
     // 面法線の計算（外積）
-    Vector3 v01 = {p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
-    Vector3 v02 = {p2.x - p0.x, p2.y - p0.y, p2.z - p0.z};
-    Vector3 normal = {
+    Engine::Vector3 v01 = {p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
+    Engine::Vector3 v02 = {p2.x - p0.x, p2.y - p0.y, p2.z - p0.z};
+    Engine::Vector3 normal = {
         v01.y * v02.z - v01.z * v02.y,
         v01.z * v02.x - v01.x * v02.z,
         v01.x * v02.y - v01.y * v02.x
@@ -479,9 +479,9 @@ Model::ModelData MeshGenerator::GenerateCrystal(float radius, float height, uint
   }
 
   data.rootNode.name = "Crystal";
-  data.rootNode.localMatrix = MakeIdentity4x4();
+  data.rootNode.localMatrix = Engine::MakeIdentity4x4();
   return data;
 }
 
-} // namespace RC
+} // namespace Engine
 

@@ -16,24 +16,24 @@ class FracturePieceSet {
 public: // 型
   // 割れ目の線 1 本（外側の面と割れ口の面の境目）。元のモデルの座標
   struct CrackSegment {
-    Vector3 start = {0.0f, 0.0f, 0.0f};
-    Vector3 end = {0.0f, 0.0f, 0.0f};
-    Vector3 normal = {0.0f, 1.0f, 0.0f}; // 線が乗っている外側の面の外向き（長さ1）
+    Engine::Vector3 start = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 end = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 normal = {0.0f, 1.0f, 0.0f}; // 線が乗っている外側の面の外向き（長さ1）
   };
 
   // 破片1つ分の形
   struct Piece {
     // 外側の面（元のモデルの表面だった所）の GPU 用のモデル
     // 原点を重心に移し済みなので、置いた場所でそのまま回る
-    std::unique_ptr<Model> model = nullptr;
+    std::unique_ptr<Engine::Model> model = nullptr;
     // 割れ口の面（割ってできた新しい面）の GPU 用のモデル。原点は model と同じ。なければ nullptr
-    std::unique_ptr<Model> capModel = nullptr;
+    std::unique_ptr<Engine::Model> capModel = nullptr;
     // この破片のふちにある割れ目の線（隣の破片と同じ線を持つ）
     std::vector<CrackSegment> cracks;
     // 元のモデルの座標での重心（破片を置く位置）
-    Vector3 centroid = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 centroid = {0.0f, 0.0f, 0.0f};
     // 元のモデルの重心 → 破片の重心 の向き（長さ1。飛ばす向き）
-    Vector3 direction = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 direction = {0.0f, 0.0f, 0.0f};
   };
 
 public: // メンバ関数
@@ -45,7 +45,7 @@ public: // メンバ関数
   /// <param name="seedCount">種の数（≒ 破片の数）</param>
   /// <param name="randomSeed">種を置く乱数のシード（同じなら同じ割れ方）</param>
   /// <param name="seedBias">種の偏らせ方（破片の大小の差の付け方）</param>
-  void Create(const Model::ModelData &source, uint32_t seedCount,
+  void Create(const Engine::Model::ModelData &source, uint32_t seedCount,
               uint32_t randomSeed,
               const MeshFracture::SeedBias &seedBias = {});
 

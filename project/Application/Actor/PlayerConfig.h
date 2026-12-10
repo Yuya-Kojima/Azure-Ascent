@@ -10,10 +10,10 @@ struct NormalShotConfig {
   int damage = 1;                                // 敵に当たったときに与えるダメージ
   int enemyBulletDamage = 1;                     // 敵の弾に当たったときに与えるダメージ
   int lifeFrames = 180;                          // 撃ってから消えるまでのフレーム数
-  Vector3 scale = {1.5f, 10.0f, 1.5f};           // 見た目の大きさ（Y が弾の長さ）
-  Vector4 color = {3.0f, 1.5f, 0.2f, 1.0f};      // 見た目の色（1 を超えると光る）
+  Engine::Vector3 scale = {1.5f, 10.0f, 1.5f};           // 見た目の大きさ（Y が弾の長さ）
+  Engine::Vector4 color = {3.0f, 1.5f, 0.2f, 1.0f};      // 見た目の色（1 を超えると光る）
   float colliderRadius = 2.0f;                   // 当たり判定の半径（m）
-  Vector4 hitSparkColor = {2.0f, 1.4f, 0.4f, 1.0f}; // 当たったときの火花の色
+  Engine::Vector4 hitSparkColor = {2.0f, 1.4f, 0.4f, 1.0f}; // 当たったときの火花の色
 
   template <class Visitor> void Visit(Visitor &&visit) {
     visit("damage", damage);
@@ -32,13 +32,13 @@ struct NormalShotConfig {
 struct HomingShotConfig {
   int damage = 5;                                 // 敵に当たったときに与えるダメージ
   int enemyBulletDamage = 1;                      // 狙いを失ったあとに敵の弾に当たったときに与えるダメージ
-  Vector3 scale = {0.5f, 4.0f, 0.5f};             // 見た目の大きさ（Y が弾の長さ）
-  Vector4 color = {0.3f, 3.5f, 5.0f, 1.0f};       // 見た目の色（1 を超えると光る）
+  Engine::Vector3 scale = {0.5f, 4.0f, 0.5f};             // 見た目の大きさ（Y が弾の長さ）
+  Engine::Vector4 color = {0.3f, 3.5f, 5.0f, 1.0f};       // 見た目の色（1 を超えると光る）
   float colliderRadius = 1.0f;                    // 当たり判定の半径（m）
-  Vector4 hitColor = {0.6f, 2.5f, 4.0f, 1.0f};    // 当たったときの光と火花の色
+  Engine::Vector4 hitColor = {0.6f, 2.5f, 4.0f, 1.0f};    // 当たったときの光と火花の色
   float trailHeadWidth = 0.8f;                    // 軌跡の弾のすぐ後ろの太さ（m）
   float trailTailWidth = 0.05f;                   // 軌跡の末尾の太さ（m）
-  Vector3 trailColor = {0.2f, 3.5f, 4.5f};        // 軌跡の色（末尾へ向かって透明にする）
+  Engine::Vector3 trailColor = {0.2f, 3.5f, 4.5f};        // 軌跡の色（末尾へ向かって透明にする）
 
   template <class Visitor> void Visit(Visitor &&visit) {
     visit("damage", damage);
@@ -63,7 +63,7 @@ struct PlayerConfig {
   int contactDamage = 1;                            // 敵や敵の弾にぶつかったときに受けるダメージ
   int invincibleFrames = 60;                        // 被弾してから無敵でいるフレーム数
   int invincibleBlinkFrames = 4;                    // 無敵の間に点滅で消える・出るを切り替えるフレーム数
-  Vector3 damageFlashColor = {1.0f, 0.0f, 0.0f};    // 被弾したときに画面を光らせる色
+  Engine::Vector3 damageFlashColor = {1.0f, 0.0f, 0.0f};    // 被弾したときに画面を光らせる色
   float damageFlashIntensity = 0.6f;                // 被弾したときに画面を光らせる強さ
   float flashFadeRate = 0.9f;                       // 画面の光の強さに 1 フレームごとに掛ける割合
 
@@ -87,8 +87,8 @@ struct PlayerConfig {
   // 体と見た目
   float bodyScale = 5.0f;                           // 自機の大きさの倍率
   float colliderRadius = 0.4f;                      // 当たり判定の半径（m）
-  Vector4 threatBodyColor = {2.0f, 0.35f, 0.3f, 1.0f}; // 狙われている光がいちばん強いときの体の色
-  Vector3 threatRimColor = {1.0f, 0.1f, 0.05f};     // 狙われている間の体のふちの光の色
+  Engine::Vector4 threatBodyColor = {2.0f, 0.35f, 0.3f, 1.0f}; // 狙われている光がいちばん強いときの体の色
+  Engine::Vector3 threatRimColor = {1.0f, 0.1f, 0.05f};     // 狙われている間の体のふちの光の色
   float threatBodyMix = 0.7f;                       // 体の色を threatBodyColor へ寄せる最大の割合
   float threatRimIntensity = 2.0f;                  // 体のふちの光のいちばん強い明るさ
   float threatRimPower = 2.5f;                      // 体のふちの光の広がり（大きいほど細い）

@@ -14,11 +14,13 @@
 #include <imgui.h>
 #endif
 
+namespace Engine {
+
 // StructuredBuffer は 1 要素の大きさ（ストライド）で次の要素を読むので、シェーダーの構造体と同じ大きさにする
 static_assert(sizeof(LightManager::PointLight) == 48, "PointLight はシェーダーと同じ 48 バイトにする");
 static_assert(sizeof(LightManager::SpotLight) == 64, "SpotLight はシェーダーと同じ 64 バイトにする");
 
-void LightManager::Initialize(Dx12Core *dx12Core) {
+void LightManager::Initialize(Engine::Dx12Core *dx12Core) {
 	dx12Core_ = dx12Core;
 
 	pointLights_.reserve(kMaxPointLights_);
@@ -32,7 +34,7 @@ void LightManager::Initialize(Dx12Core *dx12Core) {
 	spotLightResource_->Map(0, nullptr, reinterpret_cast<void **>(&spotLightData_));
 
 	// 定数バッファは 256 バイト単位で作る
-	const size_t countsSize = AlignConstantBufferSize(sizeof(LightCounts));
+	const size_t countsSize = Engine::AlignConstantBufferSize(sizeof(LightCounts));
 	countsResource_ = dx12Core_->CreateBufferResource(countsSize);
 	countsResource_->Map(0, nullptr, reinterpret_cast<void **>(&countsData_));
 	*countsData_ = {};
@@ -46,7 +48,7 @@ void LightManager::Clear() {
 void LightManager::AddPointLight(const PointLight &light) {
 	if (pointLights_.size() >= kMaxPointLights_) {
 		if (!hasReportedOverflow_) {
-			Logger::Log("[LightManager] 点の光が上限 " + std::to_string(kMaxPointLights_) + " を超えた\n");
+			Engine::Logger::Log("[LightManager] 点の光が上限 " + std::to_string(kMaxPointLights_) + " を超えた\n");
 			hasReportedOverflow_ = true;
 		}
 		assert(false && "LightManager: 点の光が上限を超えた");
@@ -58,7 +60,7 @@ void LightManager::AddPointLight(const PointLight &light) {
 void LightManager::AddSpotLight(const SpotLight &light) {
 	if (spotLights_.size() >= kMaxSpotLights_) {
 		if (!hasReportedOverflow_) {
-			Logger::Log("[LightManager] スポットライトが上限 " + std::to_string(kMaxSpotLights_) + " を超えた\n");
+			Engine::Logger::Log("[LightManager] スポットライトが上限 " + std::to_string(kMaxSpotLights_) + " を超えた\n");
 			hasReportedOverflow_ = true;
 		}
 		assert(false && "LightManager: スポットライトが上限を超えた");
@@ -89,24 +91,24 @@ void LightManager::DrawRanges() const {
 	const float step = 2.0f * std::numbers::pi_v<float> / kRangeCircleSegments_;
 
 	// 中心 center、半径 radius の円を、互いに直交する 2 本の軸 axisA・axisB が張る面に描く
-	auto drawCircle = [&](const Vector3 &center, const Vector3 &axisA, const Vector3 &axisB, float radius,
-	                      const Vector4 &color) {
+	auto drawCircle = [&](const Engine::Vector3 &center, const Engine::Vector3 &axisA, const Engine::Vector3 &axisB, float radius,
+	                      const Engine::Vector4 &color) {
 		for (int i = 0; i < kRangeCircleSegments_; ++i) {
 			const float a0 = step * i;
 			const float a1 = step * (i + 1);
-			const Vector3 p0 = center + axisA * (std::cos(a0) * radius) + axisB * (std::sin(a0) * radius);
-			const Vector3 p1 = center + axisA * (std::cos(a1) * radius) + axisB * (std::sin(a1) * radius);
+			const Engine::Vector3 p0 = center + axisA * (std::cos(a0) * radius) + axisB * (std::sin(a0) * radius);
+			const Engine::Vector3 p1 = center + axisA * (std::cos(a1) * radius) + axisB * (std::sin(a1) * radius);
 			lineRenderer->DrawLine(p0, p1, color);
 		}
 	};
 
-	const Vector3 axisX = {1.0f, 0.0f, 0.0f};
-	const Vector3 axisY = {0.0f, 1.0f, 0.0f};
-	const Vector3 axisZ = {0.0f, 0.0f, 1.0f};
+	const Engine::Vector3 axisX = {1.0f, 0.0f, 0.0f};
+	const Engine::Vector3 axisY = {0.0f, 1.0f, 0.0f};
+	const Engine::Vector3 axisZ = {0.0f, 0.0f, 1.0f};
 
 	// 点の光: XY・YZ・XZ の 3 つの円で、届く範囲の球を表す
 	for (const PointLight &light : pointLights_) {
-		const Vector4 color = {light.color.x, light.color.y, light.color.z, 1.0f};
+		const Engine::Vector4 color = {light.color.x, light.color.y, light.color.z, 1.0f};
 		drawCircle(light.position, axisX, axisY, light.radius, color);
 		drawCircle(light.position, axisY, axisZ, light.radius, color);
 		drawCircle(light.position, axisX, axisZ, light.radius, color);
@@ -114,17 +116,17 @@ void LightManager::DrawRanges() const {
 
 	// スポットライト: 届く距離の所の円と、光の元からその円へ伸びる 4 本の線で円錐を表す
 	for (const SpotLight &light : spotLights_) {
-		const Vector4 color = {light.color.x, light.color.y, light.color.z, 1.0f};
-		const Vector3 direction = SafeNormalize(light.direction);
+		const Engine::Vector4 color = {light.color.x, light.color.y, light.color.z, 1.0f};
+		const Engine::Vector3 direction = Engine::SafeNormalize(light.direction);
 		// 向きとほぼ平行でない軸を選び、向きに直交する 2 本の軸を作る
-		const Vector3 helper = (std::abs(direction.y) < 0.99f) ? axisY : axisX;
-		const Vector3 sideA = Normalize(Cross(direction, helper));
-		const Vector3 sideB = Cross(direction, sideA);
+		const Engine::Vector3 helper = (std::abs(direction.y) < 0.99f) ? axisY : axisX;
+		const Engine::Vector3 sideA = Engine::Normalize(Engine::Cross(direction, helper));
+		const Engine::Vector3 sideB = Engine::Cross(direction, sideA);
 
 		const float cosAngle = std::clamp(light.cosAngle, -1.0f, 1.0f);
 		const float sinAngle = std::sqrt(1.0f - cosAngle * cosAngle);
 		// 円錐の母線の長さを distance とし、底の円の中心までの長さと半径を出す
-		const Vector3 baseCenter = light.position + direction * (light.distance * cosAngle);
+		const Engine::Vector3 baseCenter = light.position + direction * (light.distance * cosAngle);
 		const float baseRadius = light.distance * sinAngle;
 
 		drawCircle(baseCenter, sideA, sideB, baseRadius, color);
@@ -181,3 +183,5 @@ void LightManager::DrawImGui() {
 	}
 #endif
 }
+
+} // namespace Engine

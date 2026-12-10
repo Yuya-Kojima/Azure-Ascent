@@ -11,14 +11,14 @@
 
 class CaptionCard;
 class ClearFlight;
-class LineRenderer;
-class GameCamera;
-class ICamera;
-class Object3d;
-class Object3dRenderer;
+namespace Engine { class LineRenderer; }
+namespace Engine { class GameCamera; }
+namespace Engine { class ICamera; }
+namespace Engine { class Object3d; }
+namespace Engine { class Object3dRenderer; }
 class RailCamera;
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// クリア演出（ボスへの最後の一撃からリザルトの直前まで）
@@ -50,8 +50,8 @@ public:
   /// <summary>
   /// 初期化（上下の黒い帯・文字のカードと、光の玉・柱のモデルを作り、調整値を読み込む）
   /// </summary>
-  void Initialize(SpriteRenderer *spriteRenderer,
-                  Object3dRenderer *object3dRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer,
+                  Engine::Object3dRenderer *object3dRenderer);
 
   /// <summary>
   /// 演出を始める
@@ -61,9 +61,9 @@ public:
   /// <param name="bossSize">ボスの大きさ（カメラと光の大きさの単位にする）</param>
   /// <param name="bossRotation">ボスの向き（オイラー角。爆発で崩す前の向き）</param>
   /// <param name="blastPoints">爆発する体の表面の点の表（モデルの座標。大きさ 1。並びは爆発する順）</param>
-  void Start(const RailCamera &railCamera, const Vector3 &bossPos,
-             float bossSize, const Vector3 &bossRotation,
-             const std::vector<Vector3> &blastPoints);
+  void Start(const RailCamera &railCamera, const Engine::Vector3 &bossPos,
+             float bossSize, const Engine::Vector3 &bossRotation,
+             const std::vector<Engine::Vector3> &blastPoints);
 
   /// <summary>
   /// 止める（演出の途中で Play をやめたとき）
@@ -114,7 +114,7 @@ public:
   /// <summary>
   /// 演出のカメラ
   /// </summary>
-  const ICamera *GetCamera() const;
+  const Engine::ICamera *GetCamera() const;
 
   /// <summary>
   /// 晴れの進み具合（空・光・霧へ渡す）
@@ -125,11 +125,11 @@ public:
   /// <summary>
   /// 爆発で崩れたボスの向き（ワールドの回転）
   /// </summary>
-  Quaternion GetBossOrientation() const { return BossOrientationAt(timer_); }
+  Engine::Quaternion GetBossOrientation() const { return BossOrientationAt(timer_); }
   /// <summary>
   /// ボスを赤く光らせる色（HDR）と割合（0〜1）
   /// </summary>
-  Vector4 GetBossFlashColor() const { return ToFlashColor(); }
+  Engine::Vector4 GetBossFlashColor() const { return ToFlashColor(); }
   float GetBossFlash() const { return FlashAt(timer_); }
   /// <summary>
   /// 大爆発を見せる時刻か（飛ばして柱より後へ進んだときは、破片を出さずにボスを消すだけにする）
@@ -139,16 +139,16 @@ public:
   /// 大爆発の破片の調整値（寿命は柱へカットするまで）と見た目
   /// </summary>
   FractureDebris::Params GetDebrisParams() const;
-  FractureDebris::Look GetDebrisLook(const Vector4 &bossColor) const;
+  FractureDebris::Look GetDebrisLook(const Engine::Vector4 &bossColor) const;
 
   //---- ドラゴン ----
   /// <summary>
   /// ドラゴンを演出の経路で飛ばしているか（余韻の場面から）
   /// </summary>
   bool IsDragonFlying() const { return isActive_ && timer_ >= AfterglowStart(); }
-  const Vector3 &GetDragonPosition() const { return dragonPos_; }
-  const Vector3 &GetDragonRotation() const { return dragonRot_; }
-  const Quaternion &GetDragonOrientation() const { return dragonOrientation_; }
+  const Engine::Vector3 &GetDragonPosition() const { return dragonPos_; }
+  const Engine::Vector3 &GetDragonRotation() const { return dragonRot_; }
+  const Engine::Quaternion &GetDragonOrientation() const { return dragonOrientation_; }
   const DragonWingAnimator::State &GetWingState() const { return wing_; }
   // ドラゴンの逆光の縁の強さ（マテリアルの backRimScale。晴れの広がりに合わせて強める）
   float GetDragonBackRimScale() const;
@@ -161,12 +161,12 @@ public:
   /// <summary>
   /// 確認用の線（ドラゴンが飛んでいる間の、通った跡・行き先・リザルトの画面の枠）
   /// </summary>
-  void DrawDebugLines(LineRenderer &lines) const;
+  void DrawDebugLines(Engine::LineRenderer &lines) const;
 
   /// <summary>
   /// 確認用に、ドラゴンが飛ぶ所を真上から見下ろすカメラの位置と角度（ドラゴンが飛んでいないときは false）
   /// </summary>
-  bool GetTopView(Vector3 &translate, Vector3 &rotate) const;
+  bool GetTopView(Engine::Vector3 &translate, Engine::Vector3 &rotate) const;
 
   /// <summary>
   /// 調整値を JSON から読み込む・JSON へ保存する
@@ -177,8 +177,8 @@ public:
 private:
   // カメラの位置・見る点・画角
   struct Shot {
-    Vector3 position{};
-    Vector3 look{};
+    Engine::Vector3 position{};
+    Engine::Vector3 look{};
     float fov = 0.45f;
   };
 
@@ -200,9 +200,9 @@ private:
   float ResultTime() const { return AfterglowStart() + afterglowSec_; }
 
   // 基準の位置から、水平な右・上・前（レールカメラからボスへ）の向きで offset だけ動かした位置
-  Vector3 ToWorld(const Vector3 &base, const Vector3 &offset) const;
+  Engine::Vector3 ToWorld(const Engine::Vector3 &base, const Engine::Vector3 &offset) const;
   // offset の向きを、水平な右・上・前の向きからワールドの向きにする
-  Vector3 ToWorldDirection(const Vector3 &offset) const;
+  Engine::Vector3 ToWorldDirection(const Engine::Vector3 &offset) const;
 
   // 時刻 time の柱の先の高さ（ボスの位置から上へ）
   float PillarLengthAt(float time) const;
@@ -210,7 +210,7 @@ private:
   Shot NearShotAt(float time) const;
   Shot FarShot() const;
   // 晴れた空の太陽の向き（遠くのカメラから柱の天辺が見える向き。晴れの円の中心にもする）
-  Vector3 SunDirection() const;
+  Engine::Vector3 SunDirection() const;
   Shot ShotAt(float time) const;
 
   // ドラゴンが飛び始める時刻
@@ -227,28 +227,28 @@ private:
   // 時刻 time の、柱が細くなった割合（0: 収束の始め 〜 1: 柱が消えきる）
   float ConvergeAt(float time) const;
   // 時刻 time のカメラの揺れ
-  Vector3 ShakeAt(float time) const;
+  Engine::Vector3 ShakeAt(float time) const;
 
   //---- 壊れていく・大爆発・集まる ----
   // 小爆発の時刻の表（最後の一撃からの秒。間隔は explosionIntervalRatio_ の割合で縮む）
   std::vector<float> ExplosionTimes() const;
   // index 番目の小爆発で爆発する体の表面の点（モデルの座標。ボスの大きさ 1）
-  const Vector3 &ExplosionPoint(size_t index) const;
+  const Engine::Vector3 &ExplosionPoint(size_t index) const;
   // index 番目の小爆発で向きが崩れる回転の軸（モデルの座標）と角度（ラジアン）
-  Vector3 TiltAxis(size_t index) const;
+  Engine::Vector3 TiltAxis(size_t index) const;
   float TiltAngle(size_t index) const;
   // 時刻 time のボスの向き（Start の向きに、それまでの爆発の崩れを重ねる）
-  Quaternion BossOrientationAt(float time) const;
+  Engine::Quaternion BossOrientationAt(float time) const;
   // ボスのモデルの座標の点を、時刻 time のボスの位置・向き・大きさでワールドの位置にする
-  Vector3 BossPointToWorld(const Vector3 &point, float time) const;
+  Engine::Vector3 BossPointToWorld(const Engine::Vector3 &point, float time) const;
   // 時刻 time のボスを赤く光らせる割合（爆発のたびに光って消え、終わりに近づくほど赤いまま残る）
   float FlashAt(float time) const;
-  Vector4 ToFlashColor() const;
+  Engine::Vector4 ToFlashColor() const;
   // 時刻 from から to へ進んだときに通った小爆発・大爆発のパーティクルを出す
   void PlayExplosionsBetween(float from, float to);
 
   // 光の粒 index の、外へ飛ぶ向き・飛ぶ距離（ボスの大きさが単位）・戻り始めの遅れの割合（0〜1）
-  Vector3 MoteDirection(size_t index) const;
+  Engine::Vector3 MoteDirection(size_t index) const;
   float MoteDistance(size_t index) const;
   float MoteDelayRatio(size_t index) const;
   // 光の粒 index の、時刻 time の中心からの距離（ボスの大きさが単位）と、戻りきった割合（0〜1）
@@ -268,15 +268,15 @@ private:
   // 時刻 from から to へ進んだときに通った出来事を積む
   void PushCuesBetween(float from, float to);
 
-  std::unique_ptr<GameCamera> camera_;
-  std::unique_ptr<Object3d> orb_;      // ボスの中心に集まる光の玉
+  std::unique_ptr<Engine::GameCamera> camera_;
+  std::unique_ptr<Engine::Object3d> orb_;      // ボスの中心に集まる光の玉
   static constexpr size_t kMoteCount_ = 48;              // 光の粒の数
-  std::array<std::unique_ptr<Object3d>, kMoteCount_> motes_; // 大爆発で飛び散り、真ん中へ戻る光の粒
+  std::array<std::unique_ptr<Engine::Object3d>, kMoteCount_> motes_; // 大爆発で飛び散り、真ん中へ戻る光の粒
   bool isMoteVisible_ = false;
-  std::unique_ptr<Object3d> pillar_;   // 光の柱
-  std::unique_ptr<Object3d> tipOrb_;   // 柱の天辺で光る玉
-  std::unique_ptr<Sprite> letterboxTop_;    // 上の黒い帯
-  std::unique_ptr<Sprite> letterboxBottom_; // 下の黒い帯
+  std::unique_ptr<Engine::Object3d> pillar_;   // 光の柱
+  std::unique_ptr<Engine::Object3d> tipOrb_;   // 柱の天辺で光る玉
+  std::unique_ptr<Engine::Sprite> letterboxTop_;    // 上の黒い帯
+  std::unique_ptr<Engine::Sprite> letterboxBottom_; // 下の黒い帯
   std::unique_ptr<CaptionCard> card_;  // 「STAGE CLEAR」「第一空域　奪還」のカード
   std::unique_ptr<ClearFlight> flight_; // 晴れた空を自由に飛ぶドラゴンと、それを追うカメラの向き
   bool isFlightReset_ = false;         // flight_ を今の演出の基準でやり直したか
@@ -290,18 +290,18 @@ private:
   std::vector<Cue> cues_;
 
   // Start の時点の基準
-  Vector3 bossPos_{};
+  Engine::Vector3 bossPos_{};
   float bossSize_ = 1.0f;
-  Quaternion bossBaseOrientation_{0.0f, 0.0f, 0.0f, 1.0f}; // 爆発で崩す前のボスの向き
-  std::vector<Vector3> blastPoints_;     // 爆発する体の表面の点の表（Boss::GetBlastPoints）
-  Vector3 forward_ = {0.0f, 0.0f, 1.0f}; // レールカメラからボスへの水平な向き
-  Vector3 right_ = {1.0f, 0.0f, 0.0f};   // 水平な右
+  Engine::Quaternion bossBaseOrientation_{0.0f, 0.0f, 0.0f, 1.0f}; // 爆発で崩す前のボスの向き
+  std::vector<Engine::Vector3> blastPoints_;     // 爆発する体の表面の点の表（Boss::GetBlastPoints）
+  Engine::Vector3 forward_ = {0.0f, 0.0f, 1.0f}; // レールカメラからボスへの水平な向き
+  Engine::Vector3 right_ = {1.0f, 0.0f, 0.0f};   // 水平な右
   Shot railShot_;                        // 最後の一撃の瞬間のレールカメラ
 
   // 今のドラゴンの位置・向き・翼
-  Vector3 dragonPos_{};
-  Vector3 dragonRot_{};
-  Quaternion dragonOrientation_{0.0f, 0.0f, 0.0f, 1.0f};
+  Engine::Vector3 dragonPos_{};
+  Engine::Vector3 dragonRot_{};
+  Engine::Quaternion dragonOrientation_{0.0f, 0.0f, 0.0f, 1.0f};
   DragonWingAnimator::State wing_{};
 
   //---- 時間（秒） ----
@@ -336,22 +336,22 @@ private:
   float finishSec_ = 0.8f;       // 抜ける（境目が画面の外を空の反対側まで進み、闇が消えるまで）
 
   //---- カメラ（オフセットはボスの大きさを 1 とした、右・上・前の値。前はレールカメラからボスへの向き）----
-  Vector3 nearCameraOffset_ = {1.2f, 0.33f, -2.5f}; // 寄ったカメラの位置（ボスの斜め前。ボスを上下の黒い帯の内側に収める）
-  Vector3 nearLookOffset_ = {0.0f, 0.1f, 0.0f};     // 寄ったカメラの見る点
+  Engine::Vector3 nearCameraOffset_ = {1.2f, 0.33f, -2.5f}; // 寄ったカメラの位置（ボスの斜め前。ボスを上下の黒い帯の内側に収める）
+  Engine::Vector3 nearLookOffset_ = {0.0f, 0.1f, 0.0f};     // 寄ったカメラの見る点
   float nearFov_ = 0.6f;            // 寄ったカメラの画角（ラジアン）
   float approachLookRatio_ = 0.6f;  // 寄る時間のうち、見る点をボスへ向けきるまでの割合
   float pushIn_ = 0.85f;            // 壊れていく・大爆発・集まるの間に、寄ったカメラの距離をこの割合まで縮める
   float breakShake_ = 0.02f;        // 壊れていく終わりのカメラの揺れの大きさ（ボスの大きさが単位）
   float blastShake_ = 0.06f;        // 大爆発のカメラの揺れの大きさ（ボスの大きさが単位）
   float blastShakeSec_ = 0.6f;      // 大爆発の揺れが収まるまで（秒）
-  Vector3 farCameraOffset_ = {0.6f, -0.5f, -50.0f}; // 柱を見る遠くのカメラの位置（ボスの手前の低い所。柱の根元から天辺までを上下の黒い帯の内側に収める）
+  Engine::Vector3 farCameraOffset_ = {0.6f, -0.5f, -50.0f}; // 柱を見る遠くのカメラの位置（ボスの手前の低い所。柱の根元から天辺までを上下の黒い帯の内側に収める）
   float farPitchDeg_ = 20.0f;       // 遠くのカメラの見上げる角度（度）
   float farYawDeg_ = 0.0f;          // 遠くのカメラの、ボスの向きから横へずらす角度（度。正で右）
   float farFov_ = 1.0f;             // 遠くのカメラの画角（ラジアン）
   float launchShake_ = 0.05f;       // 柱が伸び始めたときのカメラの揺れの大きさ（ボスの大きさが単位）
   float launchShakeSec_ = 0.4f;     // 柱が伸び始めたときの揺れが収まるまで（秒）
-  Vector3 shakeFrequency_ = {53.0f, 71.0f, 37.0f}; // 揺れに使う 3 つの sin の 1 秒あたりの角度（ラジアン）
-  Vector3 shakePhase_ = {0.0f, 1.3f, 0.7f};        // 揺れに使う 3 つの sin のずらし（ラジアン）
+  Engine::Vector3 shakeFrequency_ = {53.0f, 71.0f, 37.0f}; // 揺れに使う 3 つの sin の 1 秒あたりの角度（ラジアン）
+  Engine::Vector3 shakePhase_ = {0.0f, 1.3f, 0.7f};        // 揺れに使う 3 つの sin のずらし（ラジアン）
 
   //---- 小爆発（壊れていく）----
   float explosionFirstDelay_ = 0.1f;   // 寄り始めから最初の爆発まで（秒）
@@ -361,7 +361,7 @@ private:
   float explosionEndGap_ = 0.1f;       // 最後の小爆発から大爆発までに空ける時間（秒）
   float explosionScaleStart_ = 0.3f;   // 最初の小爆発のパーティクルの大きさの倍率
   float explosionScaleEnd_ = 0.6f;     // 最後の小爆発のパーティクルの大きさの倍率
-  Vector3 explosionColor_ = {2.0f, 0.9f, 0.25f}; // 爆発の火の色（HDR）
+  Engine::Vector3 explosionColor_ = {2.0f, 0.9f, 0.25f}; // 爆発の火の色（HDR）
 
   //---- 向きの崩れ ----
   float tiltKickDeg_ = 7.0f;       // 1 回の爆発で崩れる角度（度）
@@ -372,7 +372,7 @@ private:
   float tiltMaxDeg_ = 35.0f;       // 崩れの合計の上限（度）
 
   //---- 赤い点滅 ----
-  Vector3 flashColor_ = {3.0f, 0.25f, 0.15f}; // 赤く光らせる色（HDR）
+  Engine::Vector3 flashColor_ = {3.0f, 0.25f, 0.15f}; // 赤く光らせる色（HDR）
   float flashPeak_ = 0.9f;         // 爆発の瞬間に赤く光らせる割合
   float flashSec_ = 0.15f;         // 爆発の赤い光が消えていく時定数（秒）
   float flashFloor_ = 0.35f;       // 大爆発の直前に、赤いまま残る割合（壊れていくにつれて増える）
@@ -384,7 +384,7 @@ private:
   float debrisGravity_ = 0.15f;    // 破片の重力（ボスの大きさ/秒²）
   float debrisDrag_ = 0.7f;        // 破片の空気抵抗（1 秒あたりに速度が減る割合）
   float debrisSpin_ = 4.0f;        // 破片の回る速さの最大（ラジアン/秒）
-  Vector3 debrisRimColor_ = {2.0f, 0.6f, 0.2f}; // 破片のふちの光の色（焼けた縁）
+  Engine::Vector3 debrisRimColor_ = {2.0f, 0.6f, 0.2f}; // 破片のふちの光の色（焼けた縁）
   float debrisRimIntensity_ = 1.0f; // 破片のふちの光の強さ
   float debrisRimPower_ = 2.0f;    // 破片のふちの光の鋭さ
 
@@ -399,11 +399,11 @@ private:
   float moteArriveShrink_ = 0.5f;   // 戻ってくる粒が、真ん中に着く直前に小さくなる割合
 
   //---- 光の玉と柱 ----
-  Vector3 glowColor_ = {1.0f, 0.8f, 0.45f}; // 光の色（温かい白〜金）
+  Engine::Vector3 glowColor_ = {1.0f, 0.8f, 0.45f}; // 光の色（温かい白〜金）
   float orbStartScale_ = 0.05f;     // 大爆発の瞬間の玉の半径（ボスの大きさが単位）
   float orbMaxScale_ = 0.35f;       // 粒が戻りきったときの玉の半径（ボスの大きさが単位）
   float orbIntensity_ = 3.0f;       // 玉の明るさ（光の色に掛ける）
-  Vector3 orbRimColor_ = {1.0f, 0.4f, 0.08f}; // 玉の縁取りの色（HDR）
+  Engine::Vector3 orbRimColor_ = {1.0f, 0.4f, 0.08f}; // 玉の縁取りの色（HDR）
   float orbRimIntensity_ = 3.0f;    // 玉の縁取りの強さ（0 でなし）
   float orbRimPower_ = 4.0f;        // 玉の縁取りの鋭さ（大きいほど細い）
   float squeezeSec_ = 0.15f;        // 柱を撃つ直前に、玉がぎゅっと縮む時間（秒。集まるの終わりに含む）

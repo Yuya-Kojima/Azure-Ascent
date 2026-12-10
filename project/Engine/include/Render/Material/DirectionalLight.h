@@ -1,4 +1,7 @@
 #pragma once
+
+namespace Engine {
+
 //#include "Vector3.h"
 //#include "Vector4.h"
 //
@@ -7,3 +10,5 @@
 //  Vector3 direction; // ライトの向き
 //  float intensity;   // 輝度
 //};
+
+} // namespace Engine

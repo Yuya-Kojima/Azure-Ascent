@@ -1,7 +1,7 @@
 #include "Spawn/EnemySpawner.h"
 #include "Camera/RailCamera.h"
 
-Vector3 EnemySpawner::CalcSpawnPosition(const SpawnEvent &ev,
+Engine::Vector3 EnemySpawner::CalcSpawnPosition(const SpawnEvent &ev,
                                         const RailCamera &camera) {
   if (ev.isWorldSpace) {
     return ev.spawnOffset;

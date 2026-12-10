@@ -4,6 +4,8 @@
 #include <memory>
 #include <string>
 
+namespace Engine {
+
 class BaseScene;
 class EngineBase;
 class AbstractSceneFactory;
@@ -18,16 +20,16 @@ private:
   std::unique_ptr<BaseScene> nextScene_ = nullptr;
   std::string nextSceneName_ = "";
 
-  EngineBase *engine_ = nullptr;
+  Engine::EngineBase *engine_ = nullptr;
 
-  Fade fade_;
+  Engine::Fade fade_;
 
   float transitionDurationSec_ = 0.35f;
-  Vector4 transitionColor_ = Vector4{0.0f, 0.0f, 0.0f, 1.0f};
-  Fade::FadeType transitionFadeType_ = Fade::FadeType::Solid;
-  Fade::EasingType transitionEasing_ = Fade::EasingType::EaseOutCubic;
-  Vector4 transitionCloudShadowColor_ = Fade::kDefaultCloudShadowColor;
-  Vector4 transitionCloudGlowColor_ = Fade::kDefaultCloudGlowColor;
+  Engine::Vector4 transitionColor_ = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
+  Engine::Fade::FadeType transitionFadeType_ = Engine::Fade::FadeType::Solid;
+  Engine::Fade::EasingType transitionEasing_ = Engine::Fade::EasingType::EaseOutCubic;
+  Engine::Vector4 transitionCloudShadowColor_ = Engine::Fade::kDefaultCloudShadowColor;
+  Engine::Vector4 transitionCloudGlowColor_ = Engine::Fade::kDefaultCloudGlowColor;
 
   float holdDurationSec_ = 0.20f; // 覆ったまま保つ秒数（シーンの差し替えにかかった時間も数える）
 
@@ -69,7 +71,7 @@ private:
 public:
   static SceneManager *GetInstance();
 
-  void Initialize(EngineBase *engine);
+  void Initialize(Engine::EngineBase *engine);
 
   void Finalize();
 
@@ -86,17 +88,17 @@ public:
   void ChangeScene(const std::string &sceneName);
 
   void SetNextTransitionFade(
-      float durationSec, Fade::FadeType type = Fade::FadeType::Solid,
-      const Vector4 &color = Vector4{0.0f, 0.0f, 0.0f, 1.0f},
-      Fade::EasingType easing = Fade::EasingType::EaseOutCubic);
+      float durationSec, Engine::Fade::FadeType type = Engine::Fade::FadeType::Solid,
+      const Engine::Vector4 &color = Engine::Vector4{0.0f, 0.0f, 0.0f, 1.0f},
+      Engine::Fade::EasingType easing = Engine::Fade::EasingType::EaseOutCubic);
 
   /// <summary>
   /// 次の遷移が雲のときの、影の色と縁の光の色（SetNextTransitionFade と一緒に呼ぶ。遷移が終わると既定に戻る）
   /// </summary>
-  void SetNextTransitionCloudShade(const Vector4 &shadowColor,
-                                   const Vector4 &glowColor);
+  void SetNextTransitionCloudShade(const Engine::Vector4 &shadowColor,
+                                   const Engine::Vector4 &glowColor);
 
-  PostProcess* GetCurrentScenePostProcess() const;
+  Engine::PostProcess* GetCurrentScenePostProcess() const;
 
   /// <summary>
   /// シーンの切り替え中か（次のシーンが決まってから、遷移のフェードが明けきるまで）
@@ -123,3 +125,5 @@ public:
     sceneFactory_ = sceneFactory;
   }
 };
+
+} // namespace Engine

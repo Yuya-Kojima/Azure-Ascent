@@ -6,6 +6,8 @@
 #include <cassert>
 #include <cstring>
 
+namespace Engine {
+
 void CloudSea::Initialize(CloudSeaRenderer *renderer) {
   renderer_ = renderer;
   dx12Core_ = renderer_->GetDx12Core();
@@ -14,7 +16,7 @@ void CloudSea::Initialize(CloudSeaRenderer *renderer) {
 }
 
 void CloudSea::CreateParamsResource() {
-  UINT size = AlignConstantBufferSize(sizeof(ParamsForGPU));
+  UINT size = Engine::AlignConstantBufferSize(sizeof(ParamsForGPU));
   paramsResource_ = dx12Core_->CreateBufferResource(size);
 
   HRESULT hr = paramsResource_->Map(0, nullptr,
@@ -49,19 +51,19 @@ void CloudSea::Update() {
 
   if (camera_) {
     paramsData_->inverseViewProjection =
-        Inverse(camera_->GetViewProjectionMatrix());
+        Engine::Inverse(camera_->GetViewProjectionMatrix());
     paramsData_->cameraPosition = camera_->GetTranslate();
-    const Matrix4x4 &projection = camera_->GetProjectionMatrix();
+    const Engine::Matrix4x4 &projection = camera_->GetProjectionMatrix();
     paramsData_->projection22 = projection.m[2][2];
     paramsData_->projection32 = projection.m[3][2];
   } else {
-    paramsData_->inverseViewProjection = MakeIdentity4x4();
+    paramsData_->inverseViewProjection = Engine::MakeIdentity4x4();
     paramsData_->cameraPosition = {0.0f, 0.0f, 0.0f};
     paramsData_->projection22 = 1.0f;
     paramsData_->projection32 = 0.0f;
   }
-  paramsData_->screenSize = {float(WindowSystem::kClientWidth),
-                             float(WindowSystem::kClientHeight)};
+  paramsData_->screenSize = {float(Engine::WindowSystem::kClientWidth),
+                             float(Engine::WindowSystem::kClientHeight)};
 
   constexpr float kMinCloudParam = 0.01f;
   paramsData_->time = time_;
@@ -118,10 +120,12 @@ void CloudSea::Draw() {
   renderer_->Begin(paramsResource_->GetGPUVirtualAddress());
 
   // 半分の解像度の画面全体を覆う三角形 1 枚で、雲を描く
-  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
 
   // 元の大きさの画面へ重ねる
   renderer_->Composite();
 
   renderer_->End();
 }
+
+} // namespace Engine

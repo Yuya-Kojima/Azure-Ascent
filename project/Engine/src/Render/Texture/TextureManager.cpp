@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <unordered_set>
 
+namespace Engine {
+
 // ImGuiで０番を使用するため、1番から使用する
 // uint32_t TextureManager::kSRVIndexTop = 1;
 
@@ -14,7 +16,7 @@ TextureManager *TextureManager::GetInstance() {
   return &instance;
 }
 
-void TextureManager::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
+void TextureManager::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager) {
 
   dx12Core_ = dx12Core;
 
@@ -40,7 +42,7 @@ void TextureManager::LoadTexture(const std::string &filePath) {
 
   DirectX::ScratchImage image{};
   DirectX::ScratchImage mipImages{};
-  std::wstring filePathW = StringUtil::ConvertString(filePath);
+  std::wstring filePathW = Engine::StringUtil::ConvertString(filePath);
 
   HRESULT hr = S_OK;
 
@@ -57,10 +59,10 @@ void TextureManager::LoadTexture(const std::string &filePath) {
   
   // 読み込み失敗時のフォールバック処理
   if (FAILED(hr)) {
-    Logger::Log("Texture failed to load: " + filePath + ", fallback to white1x1.png\n");
+    Engine::Logger::Log("Texture failed to load: " + filePath + ", fallback to white1x1.png\n");
     hr = DirectX::LoadFromWICFile(L"resources/white1x1.png", DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
     if (FAILED(hr)) {
-      Logger::Log("Fallback texture white1x1.png also failed to load.\n");
+      Engine::Logger::Log("Fallback texture white1x1.png also failed to load.\n");
       return;
     }
   }
@@ -174,7 +176,7 @@ TextureManager::GetSrvHandleGPU(const std::string &filePath) const {
   if (!textureDatas.contains(filePath)) {
     static std::unordered_set<std::string> loggedErrors;
     if (!loggedErrors.contains(filePath)) {
-      Logger::Log("Texture not found in GetSrvHandleGPU: " + filePath + "\n");
+      Engine::Logger::Log("Texture not found in GetSrvHandleGPU: " + filePath + "\n");
       loggedErrors.insert(filePath);
     }
     if (!textureDatas.empty()) {
@@ -207,3 +209,5 @@ uint32_t TextureManager::GetSrvIndex(const std::string &filePath) const {
   const TextureData &textureData = textureDatas.at(filePath);
   return textureData.srv.Index();
 }
+
+} // namespace Engine

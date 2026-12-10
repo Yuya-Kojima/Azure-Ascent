@@ -10,9 +10,9 @@
 #include <cmath>
 
 namespace {
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = kFixedDeltaTime;
+const float kFrameSec = Engine::kFixedDeltaTime;
 const std::string kDir = "resources/UI/Score/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
@@ -129,7 +129,7 @@ BriefingConfig config;
 /// <summary>
 /// ランクの文字を、文字の左端 inkLeft・縦の中心 centerY に、大きさ size（px）で置く
 /// </summary>
-void PlaceRank(Sprite &sprite, float inkLeft, float centerY, float size,
+void PlaceRank(Engine::Sprite &sprite, float inkLeft, float centerY, float size,
                float alpha) {
   const float scale = size / kRankImageSize;
   const float inkWidth = UiText::InkWidth(sprite, kRankPad) * scale;
@@ -148,34 +148,34 @@ StageBriefing::StageBriefing() = default;
 
 StageBriefing::~StageBriefing() = default;
 
-void StageBriefing::Initialize(SpriteRenderer *spriteRenderer) {
-  const Vector2 kLeftCenter = {0.0f, 0.5f};
-  const Vector2 kCenter = {0.5f, 0.5f};
+void StageBriefing::Initialize(Engine::SpriteRenderer *spriteRenderer) {
+  const Engine::Vector2 kLeftCenter = {0.0f, 0.5f};
+  const Engine::Vector2 kCenter = {0.5f, 0.5f};
 
   plate_.Initialize(spriteRenderer);
-  title_ = Sprite::Create(spriteRenderer, "resources/UI/GameOver/route_title.png", kLeftCenter);
-  titleLine_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  title_ = Engine::Sprite::Create(spriteRenderer, "resources/UI/GameOver/route_title.png", kLeftCenter);
+  titleLine_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
   for (size_t i = 0; i < descLines_.size(); ++i) {
     descLines_[i] =
-        Sprite::Create(spriteRenderer, kDir + "brief_desc" + std::to_string(i) + ".png", kLeftCenter);
+        Engine::Sprite::Create(spriteRenderer, kDir + "brief_desc" + std::to_string(i) + ".png", kLeftCenter);
   }
-  bestLabel_ = Sprite::Create(spriteRenderer, kDir + "label_best.png", kLeftCenter);
-  noRecord_ = Sprite::Create(spriteRenderer, kDir + "brief_no_record.png", kLeftCenter);
-  bestRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
+  bestLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "label_best.png", kLeftCenter);
+  noRecord_ = Engine::Sprite::Create(spriteRenderer, kDir + "brief_no_record.png", kLeftCenter);
+  bestRank_ = Engine::Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
   bestScore_.Initialize(spriteRenderer, DigitText::Style::Gold, kBriefScoreMaxChars);
-  bestKillRateLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_kill_rate.png", kLeftCenter);
+  bestKillRateLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "brief_kill_rate.png", kLeftCenter);
   bestKillRate_.Initialize(spriteRenderer, DigitText::Style::Pale, kBriefRateMaxChars);
-  nextLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_next.png", kLeftCenter);
-  needScoreLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_need_score.png", kLeftCenter);
-  needRateLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_need_rate.png", kLeftCenter);
+  nextLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "brief_next.png", kLeftCenter);
+  needScoreLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "brief_need_score.png", kLeftCenter);
+  needRateLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "brief_need_rate.png", kLeftCenter);
   for (NeedRow &row : needRows_) {
     row.digits.Initialize(spriteRenderer, DigitText::Style::Gold, kBriefScoreMaxChars);
-    row.rank = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
-    row.until = Sprite::Create(spriteRenderer, kDir + "brief_until.png", kLeftCenter);
+    row.rank = Engine::Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
+    row.until = Engine::Sprite::Create(spriteRenderer, kDir + "brief_until.png", kLeftCenter);
   }
-  sortie_ = Sprite::Create(spriteRenderer, kDir + "brief_sortie.png", kLeftCenter);
-  back_ = Sprite::Create(spriteRenderer, kDir + "brief_back.png", kLeftCenter);
-  underline_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  sortie_ = Engine::Sprite::Create(spriteRenderer, kDir + "brief_sortie.png", kLeftCenter);
+  back_ = Engine::Sprite::Create(spriteRenderer, kDir + "brief_back.png", kLeftCenter);
+  underline_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
 }
 
 void StageBriefing::Start(const std::string &stageName,
@@ -223,7 +223,7 @@ void StageBriefing::Start(const std::string &stageName,
   UpdateSprites();
 }
 
-void StageBriefing::Update(Input *input) {
+void StageBriefing::Update(Engine::Input *input) {
   if (!isActive_) {
     return;
   }
@@ -273,14 +273,14 @@ StageBriefing::Choice StageBriefing::ConsumeChoice() {
 
 void StageBriefing::UpdateSprites() {
   const float t = timer_;
-  const float leave = 1.0f - Progress(leaveTimer_, 0.0f, config.leaveSec);
-  const float plateIn = EaseOutCubic(Progress(t, 0.0f, config.plateSec));
+  const float leave = 1.0f - Engine::Progress(leaveTimer_, 0.0f, config.leaveSec);
+  const float plateIn = Engine::EaseOutCubic(Engine::Progress(t, 0.0f, config.plateSec));
   const float slide = config.plateSlide * (1.0f - plateIn);
   const float plateAlpha = plateIn * leave;
   const float contentAlpha =
-      EaseOutCubic(Progress(t, config.contentStart, config.contentSec)) * leave;
+      Engine::EaseOutCubic(Engine::Progress(t, config.contentStart, config.contentSec)) * leave;
   const float choiceAlpha =
-      EaseOutCubic(Progress(t, config.choiceStart, config.choiceSec)) * leave;
+      Engine::EaseOutCubic(Engine::Progress(t, config.choiceStart, config.choiceSec)) * leave;
   const float left = config.contentLeft + slide;
 
   //---- 1. 空域名 ----
@@ -304,7 +304,7 @@ void StageBriefing::UpdateSprites() {
   UiText::Place(*noRecord_, left, config.bestScoreY, kTextPad, contentAlpha);
   PlaceRank(*bestRank_, left, config.bestRankCenterY, config.bestRankSize, contentAlpha);
   const float valueLeft = config.bestValueLeft + slide;
-  const Vector4 contentColor = {1.0f, 1.0f, 1.0f, contentAlpha};
+  const Engine::Vector4 contentColor = {1.0f, 1.0f, 1.0f, contentAlpha};
   bestScore_.Set(DigitText::FormatNumber(record_.bestScore),
                  {valueLeft, config.bestScoreY}, config.bestScoreSize, 0.0f, contentColor);
   UiText::Place(*bestKillRateLabel_, valueLeft, config.bestRateY, kTextPad,
@@ -331,7 +331,7 @@ void StageBriefing::UpdateSprites() {
               config.needGap;
     UiText::Place(*row.until, x, y, kTextPad, contentAlpha);
     x += UiText::InkWidth(*row.until, kTextPad) + config.needGap * 2.0f;
-    Sprite &label = row.isScore ? *needScoreLabel_ : *needRateLabel_;
+    Engine::Sprite &label = row.isScore ? *needScoreLabel_ : *needRateLabel_;
     UiText::Place(label, x, y, kTextPad, contentAlpha);
     x += UiText::InkWidth(label, kTextPad) + config.needGap;
     row.digits.Set(row.text, {x, y}, config.needSize, 0.0f, contentColor);
@@ -342,13 +342,13 @@ void StageBriefing::UpdateSprites() {
   const float backWidth = UiText::InkWidth(*back_, kChoicePad);
   const float backLeft = left + sortieWidth + config.choiceGap;
   UiText::Place(*sortie_, left, config.choiceY, kChoicePad,
-            Lerp(config.unfocusedAlpha, 1.0f, 1.0f - focusPos_) * choiceAlpha);
+            Engine::Lerp(config.unfocusedAlpha, 1.0f, 1.0f - focusPos_) * choiceAlpha);
   UiText::Place(*back_, backLeft, config.choiceY, kChoicePad,
-            Lerp(config.unfocusedAlpha, 1.0f, focusPos_) * choiceAlpha);
-  const float eased = EaseInOutCubic(focusPos_);
+            Engine::Lerp(config.unfocusedAlpha, 1.0f, focusPos_) * choiceAlpha);
+  const float eased = Engine::EaseInOutCubic(focusPos_);
   underline_->SetPosition(
-      {Lerp(left, backLeft, eased), config.choiceY + config.underlineOffset});
-  underline_->SetSize({Lerp(sortieWidth, backWidth, eased), config.underlineHeight});
+      {Engine::Lerp(left, backLeft, eased), config.choiceY + config.underlineOffset});
+  underline_->SetSize({Engine::Lerp(sortieWidth, backWidth, eased), config.underlineHeight});
   underline_->SetColor({UiColor::kGold[0], UiColor::kGold[1],
                         UiColor::kGold[2], choiceAlpha});
   underline_->Update(kUvTransform);

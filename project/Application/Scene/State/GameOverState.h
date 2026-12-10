@@ -11,7 +11,7 @@ public:
   void Enter() override;
 
   float GetWorldTimeScale() const override;
-  const ICamera *UpdateSequence(bool canMove) override;
+  const Engine::ICamera *UpdateSequence(bool canMove) override;
 
   bool IsPlayerPosedBySequence() const override { return true; }
   bool MovesWing(bool isWorldUpdated, bool isSequenceMoving) const override;

@@ -4,6 +4,8 @@
 #include <set>
 #include <string>
 
+namespace Engine {
+
 class Model;
 
 class ModelRenderer;
@@ -17,7 +19,7 @@ public:
 
   static void Finalize();
 
-  void Initialize(Dx12Core *dx12Core);
+  void Initialize(Engine::Dx12Core *dx12Core);
 
 private:
   static bool isFinalized_;
@@ -55,3 +57,5 @@ public:
 
   static std::string ResolveModelPath(const std::string &input);
 };
+
+} // namespace Engine

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-class SkinnedObject;
+namespace Engine { class SkinnedObject; }
 
 /// <summary>
 /// 骨の並び1本ぶんの揺れもの（スプリングボーン）。
@@ -31,7 +31,7 @@ public:
   /// 初期化
   /// </summary>
   /// <param name="jointNames">根元から先へ並べた骨の名前。最後の1つは先端の位置を決めるだけで、回さない</param>
-  void Initialize(SkinnedObject *skinned,
+  void Initialize(Engine::SkinnedObject *skinned,
                   const std::vector<std::string> &jointNames);
 
   /// <summary>
@@ -39,7 +39,7 @@ public:
   /// </summary>
   /// <param name="deltaTime">経過時間（秒）。0 なら揺れを進めず、前の回転を当てる</param>
   /// <param name="worldMatrix">このフレームの、SkinnedObject のワールド行列</param>
-  void Update(float deltaTime, const Matrix4x4 &worldMatrix,
+  void Update(float deltaTime, const Engine::Matrix4x4 &worldMatrix,
               const Settings &settings);
 
   /// <summary>
@@ -56,17 +56,17 @@ private:
   struct Bone {
     int32_t index = -1;
     std::optional<int32_t> parent;
-    Vector3 localTip{};          // 骨の空間での先端の位置（次の骨の根元）
-    Vector3 tip{};               // 先端のワールド座標
-    Vector3 previousTip{};       // 1フレーム前の先端のワールド座標
-    Quaternion appliedRotation{0.0f, 0.0f, 0.0f, 1.0f}; // 最後に書き込んだ骨の回転（親に対する）
+    Engine::Vector3 localTip{};          // 骨の空間での先端の位置（次の骨の根元）
+    Engine::Vector3 tip{};               // 先端のワールド座標
+    Engine::Vector3 previousTip{};       // 1フレーム前の先端のワールド座標
+    Engine::Quaternion appliedRotation{0.0f, 0.0f, 0.0f, 1.0f}; // 最後に書き込んだ骨の回転（親に対する）
   };
 
-  SkinnedObject *skinned_ = nullptr;
+  Engine::SkinnedObject *skinned_ = nullptr;
   std::vector<Bone> bones_;
   std::vector<int32_t> jointIndices_;
-  Vector3 previousRoot_{};     // 1フレーム前の、最初の骨の根元のワールド座標
-  Vector3 previousRootMove_{}; // 1フレーム前に、最初の骨の根元が動いた量（ワールド）
+  Engine::Vector3 previousRoot_{};     // 1フレーム前の、最初の骨の根元のワールド座標
+  Engine::Vector3 previousRootMove_{}; // 1フレーム前に、最初の骨の根元が動いた量（ワールド）
   bool hasPreviousRoot_ = false; // previousRoot_ が前のフレームの正しい位置か
   bool needsReset_ = true;
 };

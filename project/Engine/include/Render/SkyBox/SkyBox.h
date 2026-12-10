@@ -7,40 +7,42 @@
 #include <vector>
 #include <wrl.h>
 
+namespace Engine {
+
 class ICamera;
 class SkyboxRenderer;
 
 class Skybox {
 
   struct TransformationMatrix {
-    Matrix4x4 WVP;
-    Matrix4x4 World;
+    Engine::Matrix4x4 WVP;
+    Engine::Matrix4x4 World;
   };
 
   struct Material {
-    Vector4 color;
+    Engine::Vector4 color;
     // x: モード(0=キューブマップ, 1=手続き空), y: 時間(雲スクロール用), z: 雲の縁の明るさ, w: 未使用
-    Vector4 skyParams;
-    Vector4 zenithColor;  // 天頂の色
-    Vector4 horizonColor; // 地平線の色
-    Vector4 sunDir;       // xyz: 太陽の方向(正規化), w: 雲の量(0〜1)
-    Vector4 sunColor;     // rgb: 太陽の色, a: 太陽の強さ
-    Vector4 cloudColor;   // rgb: 雲の色, a: 雲の不透明度（0 のときは白い雲）
+    Engine::Vector4 skyParams;
+    Engine::Vector4 zenithColor;  // 天頂の色
+    Engine::Vector4 horizonColor; // 地平線の色
+    Engine::Vector4 sunDir;       // xyz: 太陽の方向(正規化), w: 雲の量(0〜1)
+    Engine::Vector4 sunColor;     // rgb: 太陽の色, a: 太陽の強さ
+    Engine::Vector4 cloudColor;   // rgb: 雲の色, a: 雲の不透明度（0 のときは白い雲）
     // x: 地平線の光の強さ(0で無効), y: 光の帯の高さ, z: 方位の絞り, w: 未使用
-    Vector4 horizonGlow;
+    Engine::Vector4 horizonGlow;
 
     // 晴れた空の値（円の内側で使う。並びは上の空の値と同じ）
-    Vector4 clearZenithColor;  // 天頂の色
-    Vector4 clearHorizonColor; // 地平線の色
-    Vector4 clearSunDir;       // xyz: 太陽の方向(正規化), w: 雲の量(0〜1)
-    Vector4 clearSunColor;     // rgb: 太陽の色, a: 太陽の強さ
-    Vector4 clearCloudColor;   // rgb: 雲の色, a: 雲の不透明度（0 のときは白い雲）
+    Engine::Vector4 clearZenithColor;  // 天頂の色
+    Engine::Vector4 clearHorizonColor; // 地平線の色
+    Engine::Vector4 clearSunDir;       // xyz: 太陽の方向(正規化), w: 雲の量(0〜1)
+    Engine::Vector4 clearSunColor;     // rgb: 太陽の色, a: 太陽の強さ
+    Engine::Vector4 clearCloudColor;   // rgb: 雲の色, a: 雲の不透明度（0 のときは白い雲）
     // x: 地平線の光の強さ, y: 光の帯の高さ, z: 方位の絞り, w: 雲の縁の明るさ
-    Vector4 clearHorizonGlow;
+    Engine::Vector4 clearHorizonGlow;
     // xyz: 晴れの円の中心の向き(正規化), w: 円の半径（中心からの角度、ラジアン。0 以下で晴れなし）
-    Vector4 clearCircle;
+    Engine::Vector4 clearCircle;
     // x: 境目のぼかしの幅, y: 境目の外の闇が濃くなる帯の幅, z: 闇が濃くなる強さ(0〜1), w: 境目をノイズで揺らす幅（角度はすべてラジアン）
-    Vector4 clearEdge;
+    Engine::Vector4 clearEdge;
   };
 
 public:
@@ -54,12 +56,12 @@ public:
   void SetCamera(const ICamera *camera) { camera_ = camera; }
   void SetTexture(const std::string &filePath) { textureFilePath_ = filePath; }
 
-  void SetScale(const Vector3 &scale) { transform_.scale = scale; }
-  void SetRotation(const Vector3 &rotate) { transform_.rotate = rotate; }
-  void SetTranslation(const Vector3 &translate) {
+  void SetScale(const Engine::Vector3 &scale) { transform_.scale = scale; }
+  void SetRotation(const Engine::Vector3 &rotate) { transform_.rotate = rotate; }
+  void SetTranslation(const Engine::Vector3 &translate) {
     transform_.translate = translate;
   }
-  void SetColor(const Vector4 &color) { materialData_->color = color; }
+  void SetColor(const Engine::Vector4 &color) { materialData_->color = color; }
 
   /// 手続き空モードの有効/無効（無効時は従来のキューブマップ描画）
   void SetProceduralSky(bool enable) {
@@ -70,18 +72,18 @@ public:
     materialData_->skyParams.w = static_cast<float>(view);
   }
   /// 手続き空のパラメータ設定
-  void SetSkyColors(const Vector3 &zenith, const Vector3 &horizon) {
+  void SetSkyColors(const Engine::Vector3 &zenith, const Engine::Vector3 &horizon) {
     materialData_->zenithColor = {zenith.x, zenith.y, zenith.z, 1.0f};
     materialData_->horizonColor = {horizon.x, horizon.y, horizon.z, 1.0f};
   }
-  void SetSun(const Vector3 &dir, const Vector3 &color, float intensity,
+  void SetSun(const Engine::Vector3 &dir, const Engine::Vector3 &color, float intensity,
               float cloudAmount) {
     materialData_->sunDir = {dir.x, dir.y, dir.z, cloudAmount};
     materialData_->sunColor = {color.x, color.y, color.z, intensity};
   }
   void SetSkyTime(float time) { materialData_->skyParams.y = time; }
   /// 雲の色を指定する（opacity が 0 のときは白い雲）。rim は太陽側で雲の縁が光る強さ
-  void SetCloudColor(const Vector3 &color, float opacity, float rim) {
+  void SetCloudColor(const Engine::Vector3 &color, float opacity, float rim) {
     materialData_->cloudColor = {color.x, color.y, color.z, opacity};
     materialData_->skyParams.z = rim;
   }
@@ -92,16 +94,16 @@ public:
   }
 
   /// 晴れた空の値（SetSkyColors〜SetHorizonGlow と同じ意味。晴れの円の内側で使う）
-  void SetClearSkyColors(const Vector3 &zenith, const Vector3 &horizon) {
+  void SetClearSkyColors(const Engine::Vector3 &zenith, const Engine::Vector3 &horizon) {
     materialData_->clearZenithColor = {zenith.x, zenith.y, zenith.z, 1.0f};
     materialData_->clearHorizonColor = {horizon.x, horizon.y, horizon.z, 1.0f};
   }
-  void SetClearSun(const Vector3 &dir, const Vector3 &color, float intensity,
+  void SetClearSun(const Engine::Vector3 &dir, const Engine::Vector3 &color, float intensity,
                    float cloudAmount) {
     materialData_->clearSunDir = {dir.x, dir.y, dir.z, cloudAmount};
     materialData_->clearSunColor = {color.x, color.y, color.z, intensity};
   }
-  void SetClearCloudColor(const Vector3 &color, float opacity, float rim) {
+  void SetClearCloudColor(const Engine::Vector3 &color, float opacity, float rim) {
     materialData_->clearCloudColor = {color.x, color.y, color.z, opacity};
     materialData_->clearHorizonGlow.w = rim;
   }
@@ -111,7 +113,7 @@ public:
     materialData_->clearHorizonGlow.z = azimuthPower;
   }
   /// 晴れの円。center の向きから radius（ラジアン）より内側を晴れた空で描く。radius が 0 以下なら晴れなし
-  void SetClearCircle(const Vector3 &center, float radius) {
+  void SetClearCircle(const Engine::Vector3 &center, float radius) {
     materialData_->clearCircle = {center.x, center.y, center.z, radius};
   }
   /// 晴れの円の境目。softness はぼかしの幅、darkWidth は外側で闇が濃くなる帯の幅、
@@ -121,9 +123,9 @@ public:
     materialData_->clearEdge = {softness, darkWidth, darkStrength, noise};
   }
 
-  Vector3 GetScale() const { return transform_.scale; }
-  Vector3 GetRotation() const { return transform_.rotate; }
-  Vector3 GetTranslation() const { return transform_.translate; }
+  Engine::Vector3 GetScale() const { return transform_.scale; }
+  Engine::Vector3 GetRotation() const { return transform_.rotate; }
+  Engine::Vector3 GetTranslation() const { return transform_.translate; }
 
 private:
   void CreateVertices();
@@ -133,11 +135,11 @@ private:
 
 private:
   SkyboxRenderer *skyboxRenderer_ = nullptr;
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
   const ICamera *camera_ = nullptr;
 
-  Transform transform_{
+  Engine::Transform transform_{
       {1.0f, 1.0f, 1.0f},
       {0.0f, 0.0f, 0.0f},
       {0.0f, 0.0f, 0.0f},
@@ -145,11 +147,11 @@ private:
 
   std::string textureFilePath_;
 
-  std::vector<VertexData> vertices_;
+  std::vector<Engine::VertexData> vertices_;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
   D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
-  VertexData *vertexData_ = nullptr;
+  Engine::VertexData *vertexData_ = nullptr;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource_;
   TransformationMatrix *transformationMatrixData_ = nullptr;
@@ -157,3 +159,5 @@ private:
   Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
   Material *materialData_ = nullptr;
 };
+
+} // namespace Engine

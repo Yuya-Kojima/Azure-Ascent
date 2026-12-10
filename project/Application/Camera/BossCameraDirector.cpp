@@ -9,7 +9,7 @@
 #include <numbers>
 
 namespace {
-constexpr float kFrameTime = kFixedDeltaTime; // 1 フレームの秒数
+constexpr float kFrameTime = Engine::kFixedDeltaTime; // 1 フレームの秒数
 
 // 出来事 1 つぶんの揺れ
 struct EventShake {
@@ -22,7 +22,7 @@ struct EventShake {
 const char *const kBossCameraConfigPath = "resources/config/BossCameraConfig.json";
 
 // 度をラジアンに直す
-float ToRadians(float degrees) { return degrees * (kPi / kHalfCircleDegrees); }
+float ToRadians(float degrees) { return degrees * (Engine::kPi / Engine::kHalfCircleDegrees); }
 } // namespace
 
 BossCameraDirector::Config BossCameraDirector::config_;
@@ -72,11 +72,11 @@ void BossCameraDirector::Update(const Boss *boss, RailCamera &railCamera) {
     return;
   }
   flowTimer_ += kFrameTime;
-  const Vector3 &bossPos = boss->GetTransform().translate;
+  const Engine::Vector3 &bossPos = boss->GetTransform().translate;
 
   if (flow_ == Flow::ZoomIn) {
     // 最初の config_.zoomInSeconds 秒で画角を狭め、同じ緩急で注視を強めて、そのまま保つ
-    const float easeZoom = EaseSmoothStep(flowTimer_ / config_.zoomInSeconds);
+    const float easeZoom = Engine::EaseSmoothStep(flowTimer_ / config_.zoomInSeconds);
     railCamera.SetFov(std::lerp(RailCamera::kDefaultFov_, ToRadians(config_.zoomFovDegrees), easeZoom));
     railCamera.SetFocus(bossPos, easeZoom);
     // 形態変化が進むほど揺れを強める
@@ -89,7 +89,7 @@ void BossCameraDirector::Update(const Boss *boss, RailCamera &railCamera) {
   if (flowTimer_ > config_.holdSeconds) {
     pullBackT = (std::min)((flowTimer_ - config_.holdSeconds) / config_.pullBackSeconds, 1.0f);
   }
-  const float easePullBack = EaseOutCubic(pullBackT);
+  const float easePullBack = Engine::EaseOutCubic(pullBackT);
   railCamera.SetFov(std::lerp(ToRadians(config_.zoomFovDegrees), RailCamera::kDefaultFov_, easePullBack));
   railCamera.SetFocus(bossPos, 1.0f - easePullBack);
   if (flowTimer_ >= config_.holdSeconds + config_.pullBackSeconds) {

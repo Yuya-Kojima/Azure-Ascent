@@ -42,10 +42,10 @@ public:
     float scaleEndRate = 1.0f; // 寿命の終わりの大きさの倍率
     float fadeStart = 0.0f;    // 薄くなり始める寿命の割合
     float spin = 0.0f;         // 回る速さの最大（ラジアン/秒）
-    Vector3 colorStart = {1.0f, 1.0f, 1.0f}; // 生まれたときの色
-    Vector3 colorEnd = {1.0f, 1.0f, 1.0f};   // 寿命の終わりの色
-    Vector3 gravity = {0.0f, 0.0f, 0.0f};    // 重力の加速度（m/秒²。上向きなら昇る）
-    Vector3 wind = {0.0f, 0.0f, 0.0f};       // 風の速さ（m/秒）
+    Engine::Vector3 colorStart = {1.0f, 1.0f, 1.0f}; // 生まれたときの色
+    Engine::Vector3 colorEnd = {1.0f, 1.0f, 1.0f};   // 寿命の終わりの色
+    Engine::Vector3 gravity = {0.0f, 0.0f, 0.0f};    // 重力の加速度（m/秒²。上向きなら昇る）
+    Engine::Vector3 wind = {0.0f, 0.0f, 0.0f};       // 風の速さ（m/秒）
     float drag = 0.0f;                       // 空気の抵抗の強さ（1/秒）
   };
 
@@ -121,7 +121,7 @@ public:
     float chunkLifetime = 3.0f;      // 塊が消えるまでの秒数
     float chunkDrag = 2.0f;          // 塊の空気の抵抗（1 秒あたりに速さが減る割合）
     float chunkColorRate = 1.0f;     // 塊の外側の色（体の色に対する倍率）
-    Vector3 chunkCapColor = {1.0f, 0.25f, 0.05f}; // 塊の割れ口が光る色
+    Engine::Vector3 chunkCapColor = {1.0f, 0.25f, 0.05f}; // 塊の割れ口が光る色
     float chunkCapIntensity = 3.0f;  // 塊の割れ口の明るさ（1 を超えた分が光の漏れになる）
     float chunkCoolSeconds = 1.0f;   // 大爆発から割れ口が冷めきるまでの秒数
     float chunkCooledRate = 0.08f;   // 冷めきった割れ口の明るさ（割れ口の明るさに対する倍率）
@@ -157,8 +157,8 @@ public:
 
   // 体の箱 1 つ
   struct Box {
-    Matrix4x4 world;  // 箱の中 → ワールド（回転と位置だけ）
-    Vector3 halfSize; // 半分の大きさ（m）
+    Engine::Matrix4x4 world;  // 箱の中 → ワールド（回転と位置だけ）
+    Engine::Vector3 halfSize; // 半分の大きさ（m）
     FractureDebris *chunks; // 箱を割った塊（大爆発までつかんでおく。なければ nullptr）
   };
 
@@ -167,7 +167,7 @@ public:
   /// </summary>
   /// <param name="localHitPoint">撃ち抜いた点（持ち主の中の座標）</param>
   /// <param name="localHitNormal">撃ち抜いた点の面の外向き（持ち主の中の向き）</param>
-  void Start(const Vector3 &localHitPoint, const Vector3 &localHitNormal);
+  void Start(const Engine::Vector3 &localHitPoint, const Engine::Vector3 &localHitNormal);
 
   /// <summary>
   /// 1 フレーム進める（世界の時間が進むフレームだけ呼ぶ）
@@ -176,8 +176,8 @@ public:
   /// <param name="boxes">体の箱</param>
   /// <param name="ownerVelocity">持ち主の動く速さ（m/秒）</param>
   /// <param name="cameraPosition">カメラの位置（大爆発の閃光をカメラの方へずらすのに使う）</param>
-  void Update(const Matrix4x4 &ownerFrame, const std::vector<Box> &boxes,
-              const Vector3 &ownerVelocity, const Vector3 &cameraPosition);
+  void Update(const Engine::Matrix4x4 &ownerFrame, const std::vector<Box> &boxes,
+              const Engine::Vector3 &ownerVelocity, const Engine::Vector3 &cameraPosition);
 
   bool IsStarted() const { return phase_ != Phase::None; }
 
@@ -194,7 +194,7 @@ public:
   /// </summary>
   /// <param name="boxes">体の箱</param>
   /// <param name="ownerVelocity">持ち主の動く速さ（m/秒）</param>
-  void UpdateDamage(const std::vector<Box> &boxes, const Vector3 &ownerVelocity);
+  void UpdateDamage(const std::vector<Box> &boxes, const Engine::Vector3 &ownerVelocity);
 
   /// <summary>
   /// 燃え続ける炎を 1 か所から出す（燃える塊の尾）
@@ -202,7 +202,7 @@ public:
   /// <param name="position">出す所（ワールド座標）</param>
   /// <param name="velocity">燃えている物の速さ（m/秒）。炎はこの速さを持って生まれ、ついていく</param>
   /// <param name="count">炎の数</param>
-  static void EmitFlame(const Vector3 &position, const Vector3 &velocity, int count);
+  static void EmitFlame(const Engine::Vector3 &position, const Engine::Vector3 &velocity, int count);
 
   /// <summary>
   /// 燃える塊の尾の黒煙を 1 か所から出す
@@ -210,7 +210,7 @@ public:
   /// <param name="position">出す所（ワールド座標）</param>
   /// <param name="velocity">黒煙が持って生まれる速さ（m/秒）</param>
   /// <param name="count">黒煙の数</param>
-  static void EmitTrailSmoke(const Vector3 &position, const Vector3 &velocity, int count);
+  static void EmitTrailSmoke(const Engine::Vector3 &position, const Engine::Vector3 &velocity, int count);
 
   /// <summary>
   /// 前の呼び出しから起きた出来事を取り出す
@@ -241,13 +241,13 @@ private:
     Finished   // 終わり
   };
 
-  static constexpr float kFrameTime_ = kFixedDeltaTime; // 1 フレームの秒数
+  static constexpr float kFrameTime_ = Engine::kFixedDeltaTime; // 1 フレームの秒数
 
   /// <summary>
   /// 割れ目を 1 フレーム進める。前線を広げ、前線が過ぎた塊の割れ目を開き、開いた割れ目から火花と煙を噴く
   /// </summary>
   void UpdateCrack(const Config &config, const std::vector<Box> &boxes,
-                   const Vector3 &hitPoint, const Vector3 &hitNormal, const Vector3 &ownerVelocity);
+                   const Engine::Vector3 &hitPoint, const Engine::Vector3 &hitNormal, const Engine::Vector3 &ownerVelocity);
 
   /// <summary>
   /// 面の上の 1 点で、小さな爆発（閃光・火の玉・火花・黒煙）を 1 回起こす
@@ -256,8 +256,8 @@ private:
   /// <param name="normal">その点の面の外向き</param>
   /// <param name="ownerVelocity">持ち主の動く速さ（m/秒）</param>
   /// <param name="scaleRate">閃光・火の玉・黒煙の大きさに掛ける倍率</param>
-  static void EmitSmallExplosion(const Config &config, const Vector3 &point, const Vector3 &normal,
-                                 const Vector3 &ownerVelocity, float scaleRate);
+  static void EmitSmallExplosion(const Config &config, const Engine::Vector3 &point, const Engine::Vector3 &normal,
+                                 const Engine::Vector3 &ownerVelocity, float scaleRate);
 
   /// <summary>
   /// 開いた割れ目の線の上の点から、面の外向きに層の粒を 1 つ噴く
@@ -266,15 +266,15 @@ private:
   /// <param name="spread">速さのばらつき（m/秒）</param>
   /// <param name="scaleRate">層の大きさに対する倍率</param>
   /// <returns>開いた割れ目がなく、噴けなかったら false</returns>
-  bool EmitCrackJet(Layer layer, const std::vector<Box> &boxes, const Vector3 &ownerVelocity,
+  bool EmitCrackJet(Layer layer, const std::vector<Box> &boxes, const Engine::Vector3 &ownerVelocity,
                     float speed, float spread, float scaleRate);
 
   /// <summary>
   /// 大爆発（1 回だけ）。体の中心から閃光・空気のゆがみの輪・火花・火の粉・黒煙、開いた割れ目から外へ炎
   /// 割れ目が開いていなければ、炎も体の中心から出す
   /// </summary>
-  void Blast(const Config &config, const std::vector<Box> &boxes, const Vector3 &ownerVelocity,
-             const Vector3 &cameraPosition);
+  void Blast(const Config &config, const std::vector<Box> &boxes, const Engine::Vector3 &ownerVelocity,
+             const Engine::Vector3 &cameraPosition);
 
   /// <summary>
   /// 点のまわりに、層の粒を四方へ出す
@@ -284,13 +284,13 @@ private:
   /// <param name="scaleRate">層の大きさに対する倍率</param>
   /// <param name="lifeRate">層の寿命に対する倍率</param>
   /// <param name="intensity">層の色（始まりと終わり）に掛ける明るさの倍率</param>
-  static void EmitBurst(Layer layer, const Vector3 &position, const Vector3 &spread,
-                        int count, const Vector3 &baseVelocity, float speed,
+  static void EmitBurst(Layer layer, const Engine::Vector3 &position, const Engine::Vector3 &spread,
+                        int count, const Engine::Vector3 &baseVelocity, float speed,
                         float scaleRate = 1.0f, float lifeRate = 1.0f, float intensity = 1.0f);
 
   Phase phase_ = Phase::None;
-  Vector3 localHitPoint_ = {0.0f, 0.0f, 0.0f};
-  Vector3 localHitNormal_ = {0.0f, 1.0f, 0.0f};
+  Engine::Vector3 localHitPoint_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 localHitNormal_ = {0.0f, 1.0f, 0.0f};
   float timer_ = 0.0f;         // 今の段階に入ってからの時間（秒）
   float frontRadius_ = 0.0f;   // 今の前線の、撃ち抜いた点からの距離（m）
   float sparkCarry_ = 0.0f;    // 出し切れなかった割れ目の火花の数の端数
@@ -299,8 +299,8 @@ private:
   bool hasBlastSmoked_ = false; // 大爆発の黒煙を出したか
   float damageTimer_ = 0.0f;    // 前の小さな爆発からの時間（秒）
   float damageElapsed_ = 0.0f;  // 耐え始めてからの時間（秒）
-  Vector3 blastCenter_ = {0.0f, 0.0f, 0.0f}; // 大爆発の中心（ワールド座標）
-  Vector3 blastSpread_ = {0.0f, 0.0f, 0.0f}; // 大爆発の粒を散らす範囲（半分の大きさ m）
+  Engine::Vector3 blastCenter_ = {0.0f, 0.0f, 0.0f}; // 大爆発の中心（ワールド座標）
+  Engine::Vector3 blastSpread_ = {0.0f, 0.0f, 0.0f}; // 大爆発の粒を散らす範囲（半分の大きさ m）
   std::mt19937 random_{std::random_device{}()};
   std::vector<Event> events_;  // まだ取り出されていない出来事
 };

@@ -10,6 +10,8 @@
 #include <fstream>
 #include <vector>
 
+namespace Engine {
+
 FontManager *FontManager::GetInstance() {
   static FontManager instance;
   return &instance;
@@ -66,7 +68,7 @@ void FontManager::LoadFont(const std::string &fontName,
     std::ofstream out("font_debug.txt");
     out << "Failed to open font file: " << filePath << std::endl;
     out.close();
-    Logger::Log("Failed to open font file: " + filePath + "\n");
+    Engine::Logger::Log("Failed to open font file: " + filePath + "\n");
     return;
   }
   std::streamsize size = file.tellg();
@@ -77,7 +79,7 @@ void FontManager::LoadFont(const std::string &fontName,
     std::ofstream out("font_debug.txt");
     out << "Failed to read font file: " << filePath << std::endl;
     out.close();
-    Logger::Log("Failed to read font file: " + filePath + "\n");
+    Engine::Logger::Log("Failed to read font file: " + filePath + "\n");
     return;
   }
 
@@ -102,11 +104,11 @@ void FontManager::LoadFont(const std::string &fontName,
     out << "Failed to bake font: " << fontName << " (result: " << result << ")"
         << std::endl;
     out.close();
-    Logger::Log("Failed to bake font: " + fontName +
+    Engine::Logger::Log("Failed to bake font: " + fontName +
                 " (result: " + std::to_string(result) + ")\n");
     return;
   }
-  Logger::Log("Bake font success: " + fontName +
+  Engine::Logger::Log("Bake font success: " + fontName +
               " (result: " + std::to_string(result) + ")\n");
 
   // stb_truetypeは1ピクセル1バイト（アルファ値のみ）のビットマップを返すため、
@@ -122,7 +124,7 @@ void FontManager::LoadFont(const std::string &fontName,
   // TextureManagerに「メモリからロードしたテクスチャ」として登録
   TextureManager::GetInstance()->LoadTextureFromMemory(
       fontName, rgba_bitmap.data(), texWidth, texHeight);
-  Logger::Log("LoadTextureFromMemory called for: " + fontName + "\n");
+  Engine::Logger::Log("LoadTextureFromMemory called for: " + fontName + "\n");
 
   fontDatas_[fontName] = fontData;
 }
@@ -141,3 +143,5 @@ std::vector<std::string> FontManager::GetLoadedFontNames() const {
   }
   return names;
 }
+
+} // namespace Engine

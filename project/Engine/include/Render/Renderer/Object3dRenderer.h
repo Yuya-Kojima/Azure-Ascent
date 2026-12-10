@@ -3,6 +3,8 @@
 #include "Math/MathUtil.h"
 #include "Renderer/Fog.h"
 
+namespace Engine {
+
 class ConstantBufferManager;
 class ICamera;
 class LightManager;
@@ -43,7 +45,7 @@ public:
   /// </summary>
   /// <param name="dx12Core"></param>
   /// <param name="constantBufferManager">Object3d が定数バッファの枠を借りる置き場</param>
-  void Initialize(Dx12Core *dx12Core, ConstantBufferManager *constantBufferManager);
+  void Initialize(Engine::Dx12Core *dx12Core, Engine::ConstantBufferManager *constantBufferManager);
 
   /// <summary>
   /// 描画前共通部分処理
@@ -67,13 +69,13 @@ public:
   ID3D12GraphicsCommandList *PreparePrepassCommandList();
 
 private:
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
-  ConstantBufferManager *constantBufferManager_ = nullptr;
+  Engine::ConstantBufferManager *constantBufferManager_ = nullptr;
 
 public:
-  Dx12Core *GetDx12Core() const { return dx12Core_; }
-  ConstantBufferManager *GetConstantBufferManager() const {
+  Engine::Dx12Core *GetDx12Core() const { return dx12Core_; }
+  Engine::ConstantBufferManager *GetConstantBufferManager() const {
     return constantBufferManager_;
   }
 
@@ -113,16 +115,16 @@ public:
 
 public:
   struct DirectionalLight {
-    Vector4 color;     // ライトの色
-    Vector3 direction; // ライトの向き
+    Engine::Vector4 color;     // ライトの色
+    Engine::Vector3 direction; // ライトの向き
     float intensity;   // 輝度
     // 環境光（法線が上を向くほど skyAmbient、下を向くほど groundAmbient）。rgb のみ使う
-    Vector4 skyAmbient;
-    Vector4 groundAmbient;
+    Engine::Vector4 skyAmbient;
+    Engine::Vector4 groundAmbient;
     // 逆光の縁: rgb=色, w=強度(0で無効)。マテリアルの backRimScale を掛けて使う
-    Vector4 backRimColor;
+    Engine::Vector4 backRimColor;
     float backRimPower;       // 大きいほど縁の細い範囲だけ光る
-    Vector3 backRimDirection; // 逆光の縁を作る光が進む向き
+    Engine::Vector3 backRimDirection; // 逆光の縁を作る光が進む向き
     // 調べるための表示（0: 通常, 1: テクスチャの色だけ, 2: 法線, 3: 法線の向き, 4: 光だけ, 5: 壊れた法線, 6: マスごとのライトの数）
     int32_t debugView;
     float padding[3];
@@ -194,3 +196,5 @@ private:
 
   void CreateFogData();
 };
+
+} // namespace Engine

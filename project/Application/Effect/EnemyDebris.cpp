@@ -23,8 +23,8 @@ constexpr float kGravity = -35.0f;
 constexpr float kHorizontalDrag = 0.96f;
 } // namespace
 
-EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
-                         const Vector3 &enemyScale, const Vector4 &color) {
+EnemyDebris::EnemyDebris(Engine::Object3dRenderer *renderer, const Engine::Vector3 &centerPos,
+                         const Engine::Vector3 &enemyScale, const Engine::Vector4 &color) {
   if (!renderer) {
     return;
   }
@@ -32,7 +32,7 @@ EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
   pieces_.reserve(kDebrisPieceCount);
 
   // 破片の基本サイズ
-  Vector3 pieceBaseScale = {
+  Engine::Vector3 pieceBaseScale = {
       enemyScale.x * kPieceScaleRatio,
       enemyScale.y * kPieceScaleRatio,
       enemyScale.z * kPieceScaleRatio
@@ -40,13 +40,13 @@ EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
 
   for (int i = 0; i < kDebrisPieceCount; ++i) {
     Piece piece;
-    piece.model = std::make_unique<Object3d>();
+    piece.model = std::make_unique<Engine::Object3d>();
     piece.model->Initialize(renderer);
     piece.model->SetModel("__builtin_box"); // 汎用ボックスメッシュ
 
     // 敵のカラーをベースに、破片ごとにわずかな明度差をつけて立体感を出す
-    float brightness = RandomFloat(kMinBrightness, kMaxBrightness);
-    Vector4 pieceColor = {
+    float brightness = Engine::RandomFloat(kMinBrightness, kMaxBrightness);
+    Engine::Vector4 pieceColor = {
         (std::min)(color.x * brightness, 1.0f),
         (std::min)(color.y * brightness, 1.0f),
         (std::min)(color.z * brightness, 1.0f),
@@ -55,7 +55,7 @@ EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
     piece.model->SetColor(pieceColor);
 
     // 少しバラつかせた破片サイズ
-    float scaleJitter = RandomFloat(kMinScaleJitter, kMaxScaleJitter);
+    float scaleJitter = Engine::RandomFloat(kMinScaleJitter, kMaxScaleJitter);
     piece.baseScale = {
         pieceBaseScale.x * scaleJitter,
         pieceBaseScale.y * scaleJitter,
@@ -64,22 +64,22 @@ EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
     piece.position = centerPos;
 
     // 放射状のランダム初速（爆発的に四方に弾け飛ぶ）
-    float vx = RandomFloat(-1.0f, 1.0f);
-    float vy = RandomFloat(kMinInitialVelY, kMaxInitialVelY); // やや上向き
-    float vz = RandomFloat(-1.0f, 1.0f);
-    float speed = RandomFloat(kMinInitialSpeed, kMaxInitialSpeed); // 12 〜 28 m/s
+    float vx = Engine::RandomFloat(-1.0f, 1.0f);
+    float vy = Engine::RandomFloat(kMinInitialVelY, kMaxInitialVelY); // やや上向き
+    float vz = Engine::RandomFloat(-1.0f, 1.0f);
+    float speed = Engine::RandomFloat(kMinInitialSpeed, kMaxInitialSpeed); // 12 〜 28 m/s
     piece.velocity = {vx * speed, vy * speed, vz * speed};
 
     // ランダムな回転角と回転速度（激しくタンブリング）
     piece.rotation = {
-        RandomFloat(0.0f, kTwoPi),
-        RandomFloat(0.0f, kTwoPi),
-        RandomFloat(0.0f, kTwoPi)
+        Engine::RandomFloat(0.0f, Engine::kTwoPi),
+        Engine::RandomFloat(0.0f, Engine::kTwoPi),
+        Engine::RandomFloat(0.0f, Engine::kTwoPi)
     };
     piece.angularVelocity = {
-        RandomFloat(-kMaxAngularSpeed, kMaxAngularSpeed),
-        RandomFloat(-kMaxAngularSpeed, kMaxAngularSpeed),
-        RandomFloat(-kMaxAngularSpeed, kMaxAngularSpeed)
+        Engine::RandomFloat(-kMaxAngularSpeed, kMaxAngularSpeed),
+        Engine::RandomFloat(-kMaxAngularSpeed, kMaxAngularSpeed),
+        Engine::RandomFloat(-kMaxAngularSpeed, kMaxAngularSpeed)
     };
 
     // 生成直後の初フレームでワールド原点(0,0,0)に描画されないよう、即座に敵の位置で初期行列を確定
@@ -97,7 +97,7 @@ void EnemyDebris::Initialize() {
 }
 
 void EnemyDebris::Update() {
-  const float dt = kFixedDeltaTime;
+  const float dt = Engine::kFixedDeltaTime;
   lifeTimer_ -= dt;
   if (lifeTimer_ <= 0.0f) {
     Destroy();

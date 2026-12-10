@@ -1,4 +1,7 @@
 #pragma once
+
+namespace Engine {
+
 //#include "Matrix4x4.h"
 //#include "Vector4.h"
 //#include <cstdint>
@@ -9,3 +12,5 @@
 //  float padding[3];
 //  Matrix4x4 uvTransform;
 //};
+
+} // namespace Engine

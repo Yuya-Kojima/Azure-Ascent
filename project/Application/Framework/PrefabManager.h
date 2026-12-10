@@ -5,15 +5,15 @@
 
 // 前方宣言
 class Enemy;
-class Object3dRenderer;
+namespace Engine { class Object3dRenderer; }
 
 class PrefabManager {
 public:
     static PrefabManager* GetInstance();
 
-    void Initialize(Object3dRenderer* renderer);
+    void Initialize(Engine::Object3dRenderer* renderer);
     
-    Object3dRenderer* GetObject3dRenderer() const { return object3dRenderer_; }
+    Engine::Object3dRenderer* GetObject3dRenderer() const { return object3dRenderer_; }
 
     /// <summary>
     /// 現在のエネミーのパラメータをプレハブとしてJSON保存する
@@ -23,12 +23,12 @@ public:
     /// <summary>
     /// プレハブデータ（JSON）から新しいEnemyを生成する
     /// </summary>
-    std::unique_ptr<Enemy> InstantiateEnemy(const std::string& prefabName, const Transform& transform);
+    std::unique_ptr<Enemy> InstantiateEnemy(const std::string& prefabName, const Engine::Transform& transform);
 
     /// <summary>
     /// 作った敵 enemy を初期化し、プレハブデータ（JSON）の値を入れる
     /// </summary>
-    void InitializeEnemy(Enemy& enemy, const std::string& prefabName, const Transform& transform);
+    void InitializeEnemy(Enemy& enemy, const std::string& prefabName, const Engine::Transform& transform);
 
     /// <summary>
     /// プレハブが使うモデルのパスを返す（敵を生成せずに、モデルだけ先に準備したいとき用）
@@ -48,5 +48,5 @@ private:
     PrefabManager(const PrefabManager&) = delete;
     PrefabManager& operator=(const PrefabManager&) = delete;
 
-    Object3dRenderer* object3dRenderer_ = nullptr;
+    Engine::Object3dRenderer* object3dRenderer_ = nullptr;
 };

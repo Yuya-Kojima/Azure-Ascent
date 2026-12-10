@@ -4,9 +4,11 @@
 #include "Renderer/Object3dRenderer.h"
 #include <cassert>
 
-void CloudSeaRenderer::Initialize(Dx12Core *dx12Core,
+namespace Engine {
+
+void CloudSeaRenderer::Initialize(Engine::Dx12Core *dx12Core,
                                   Object3dRenderer *object3dRenderer,
-                                  SrvManager *srvManager) {
+                                  Engine::SrvManager *srvManager) {
   dx12Core_ = dx12Core;
   object3dRenderer_ = object3dRenderer;
   srvManager_ = srvManager;
@@ -19,8 +21,8 @@ void CloudSeaRenderer::Initialize(Dx12Core *dx12Core,
                                  dx12Core_->GetDepthStencilResource());
 
   // 半分の解像度の雲のテクスチャ（何もない所は 雲の光 0・後ろが全部残る）
-  cloudWidth_ = WindowSystem::kClientWidth / 2;
-  cloudHeight_ = WindowSystem::kClientHeight / 2;
+  cloudWidth_ = Engine::WindowSystem::kClientWidth / 2;
+  cloudHeight_ = Engine::WindowSystem::kClientHeight / 2;
   cloudTexture_ = std::make_unique<RenderTexture>();
   cloudTexture_->Initialize(dx12Core_, srvManager_, cloudWidth_, cloudHeight_,
                             {0.0f, 0.0f, 0.0f, 1.0f},
@@ -228,15 +230,17 @@ void CloudSeaRenderer::Composite() {
   cloudTexture_->TransitionToShaderResource(dx12Core_);
   D3D12_CPU_DESCRIPTOR_HANDLE sceneRtv = dx12Core_->GetSceneRenderTarget();
   commandList->OMSetRenderTargets(1, &sceneRtv, false, nullptr);
-  SetViewport(WindowSystem::kClientWidth, WindowSystem::kClientHeight);
+  SetViewport(Engine::WindowSystem::kClientWidth, Engine::WindowSystem::kClientHeight);
 
   commandList->SetPipelineState(compositePipelineState_.Get());
   commandList->SetGraphicsRootDescriptorTable(
       kRootCloud_, srvManager_->GetGPUDescriptorHandle(cloudTexture_->GetSrvIndex()));
-  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
 }
 
 void CloudSeaRenderer::End() {
   gpuTimer_.End();
   dx12Core_->EndSceneDepthRead();
 }
+
+} // namespace Engine

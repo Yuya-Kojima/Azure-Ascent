@@ -8,10 +8,10 @@ namespace UiText {
 /// <summary>
 /// 文字の画像を、縁の余白を除いた文字の左端 inkLeft・縦の中心 centerY に、大きさ scale 倍・不透明度 alpha で置く
 /// </summary>
-inline void Place(Sprite &sprite, float inkLeft, float centerY, float pad,
+inline void Place(Engine::Sprite &sprite, float inkLeft, float centerY, float pad,
                   float alpha, float scale = 1.0f) {
   // UV は画像全体をそのまま使う
-  const Transform uvTransform = {
+  const Engine::Transform uvTransform = {
       {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
   sprite.SetPosition({inkLeft - pad * scale, centerY});
   sprite.SetScale({scale, scale});
@@ -22,7 +22,7 @@ inline void Place(Sprite &sprite, float inkLeft, float centerY, float pad,
 /// <summary>
 /// 縁の余白を除いた文字の幅
 /// </summary>
-inline float InkWidth(const Sprite &sprite, float pad) {
+inline float InkWidth(const Engine::Sprite &sprite, float pad) {
   return sprite.GetSize().x - pad * 2.0f;
 }
 

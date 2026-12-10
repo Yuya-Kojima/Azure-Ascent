@@ -1,6 +1,8 @@
 #pragma once
 #include "Core/Dx12Core.h"
 
+namespace Engine {
+
 class SpriteRenderer {
 
 public:
@@ -20,7 +22,7 @@ public:
   /// <summary>
   /// 初期化
   /// </summary>
-  void Initialize(Dx12Core *dx12Core);
+  void Initialize(Engine::Dx12Core *dx12Core);
 
   // Dx12Core *GetDx12Core() const { return dx12Core_; }
 
@@ -35,10 +37,10 @@ public:
   void BeginUIEffect();
 
 private:
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
 public:
-  Dx12Core *GetDx12Core() const { return dx12Core_; }
+  Engine::Dx12Core *GetDx12Core() const { return dx12Core_; }
 
 private:
   ID3D12Device *device_ = nullptr;
@@ -60,3 +62,5 @@ private:
   /// </summary>
   void CreateSpritePSO();
 };
+
+} // namespace Engine

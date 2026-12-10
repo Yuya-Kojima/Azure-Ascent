@@ -11,12 +11,14 @@
 #include <cassert>
 #include <numbers>
 
+namespace Engine {
+
 ParticleManager *ParticleManager::GetInstance() {
   static ParticleManager instance;
   return &instance;
 }
 
-void ParticleManager::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
+void ParticleManager::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager) {
 
   // ポインタを受け取ってメンバ変数に記録
   dx12Core_ = dx12Core;
@@ -32,7 +34,7 @@ void ParticleManager::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
   // パイプライン生成
   CreatePSO();
 
-  gpuTimer_ = std::make_unique<GpuTimer>();
+  gpuTimer_ = std::make_unique<Engine::GpuTimer>();
   gpuTimer_->Initialize(dx12Core_);
 }
 
@@ -316,8 +318,8 @@ void ParticleManager::InitializeSharedResources() {
   // 3. PerView用のResourceを確保 (CBV用)
   perViewResource_ = dx12Core_->CreateBufferResource(sizeof(PerView));
   perViewResource_->Map(0, nullptr, reinterpret_cast<void **>(&perViewData_));
-  perViewData_->viewProjection = MakeIdentity4x4();
-  perViewData_->billboardMatrix = MakeIdentity4x4();
+  perViewData_->viewProjection = Engine::MakeIdentity4x4();
+  perViewData_->billboardMatrix = Engine::MakeIdentity4x4();
 
 	// 4. EmitterSphere用のResourceは各 GPUParticleEmitter に移動したため削除
 
@@ -361,8 +363,8 @@ void ParticleManager::InitializeEmitter(IParticleEmitter* emitter, bool isFirstI
 
 void ParticleManager::Update() {
   if (perFrameData_) {
-    perFrameData_->deltaTime = kFixedDeltaTime;
-    perFrameData_->time += kFixedDeltaTime;
+    perFrameData_->deltaTime = Engine::kFixedDeltaTime;
+    perFrameData_->time += Engine::kFixedDeltaTime;
   }
 }
 
@@ -573,3 +575,5 @@ void ParticleManager::Emit() {
       dx12Core_->TransitionResource(emitter->GetGPUParticleResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
   }
 }
+
+} // namespace Engine

@@ -8,6 +8,8 @@
 
 #pragma comment(lib, "winmm.lib")
 
+namespace Engine {
+
 class WindowSystem {
 
 private:
@@ -62,3 +64,5 @@ public:
   /// <returns></returns>
   bool ProcessMessage();
 };
+
+} // namespace Engine

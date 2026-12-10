@@ -9,9 +9,9 @@
 #include <algorithm>
 
 namespace {
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = kFixedDeltaTime;
+const float kFrameSec = Engine::kFixedDeltaTime;
 const std::string kDir = "resources/UI/Score/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
@@ -195,50 +195,50 @@ ResultSequence::ResultSequence() = default;
 
 ResultSequence::~ResultSequence() = default;
 
-void ResultSequence::Initialize(SpriteRenderer *spriteRenderer) {
-  const Vector2 kLeftCenter = {0.0f, 0.5f};
-  const Vector2 kCenter = {0.5f, 0.5f};
+void ResultSequence::Initialize(Engine::SpriteRenderer *spriteRenderer) {
+  const Engine::Vector2 kLeftCenter = {0.0f, 0.5f};
+  const Engine::Vector2 kCenter = {0.5f, 0.5f};
 
   plate_.Initialize(spriteRenderer);
-  title_ = Sprite::Create(spriteRenderer, "resources/UI/GameOver/route_title.png", kLeftCenter);
-  reclaim_ = Sprite::Create(spriteRenderer, kDir + "result_reclaim.png", kLeftCenter);
-  titleLine_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  title_ = Engine::Sprite::Create(spriteRenderer, "resources/UI/GameOver/route_title.png", kLeftCenter);
+  reclaim_ = Engine::Sprite::Create(spriteRenderer, kDir + "result_reclaim.png", kLeftCenter);
+  titleLine_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
 
   const char *labels[kRowCount] = {"label_kills", "label_volley",
                                    "label_max_lock", "label_boss"};
   const char *units[kRowCount] = {"unit_kills", nullptr, "unit_times",
                                   nullptr};
   for (int i = 0; i < kRowCount; ++i) {
-    rows_[i].label = Sprite::Create(spriteRenderer, kDir + labels[i] + ".png", kLeftCenter);
+    rows_[i].label = Engine::Sprite::Create(spriteRenderer, kDir + labels[i] + ".png", kLeftCenter);
     if (units[i]) {
-      rows_[i].unit = Sprite::Create(spriteRenderer, kDir + units[i] + ".png", kLeftCenter);
+      rows_[i].unit = Engine::Sprite::Create(spriteRenderer, kDir + units[i] + ".png", kLeftCenter);
     }
     rows_[i].count.Initialize(spriteRenderer, DigitText::Style::Pale, kCountMaxChars);
     rows_[i].points.Initialize(spriteRenderer, DigitText::Style::Gold, kNumberMaxChars);
   }
-  divider_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
-  scoreLabel_ = Sprite::Create(spriteRenderer, kDir + "label_score.png", kLeftCenter);
+  divider_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  scoreLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "label_score.png", kLeftCenter);
   scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kNumberMaxChars);
-  scoreRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
-  killRateLabel_ = Sprite::Create(spriteRenderer, kDir + "label_kill_rate.png", kLeftCenter);
+  scoreRank_ = Engine::Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
+  killRateLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "label_kill_rate.png", kLeftCenter);
   killCountDigits_.Initialize(spriteRenderer, DigitText::Style::Pale, kNumberMaxChars);
   killRateDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kCountMaxChars);
-  killRateRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
-  totalLabel_ = Sprite::Create(spriteRenderer, kDir + "label_total.png", kLeftCenter);
-  totalRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
-  bestUpdate_ = Sprite::Create(spriteRenderer, kDir + "best_update.png", kLeftCenter);
-  bestLabel_ = Sprite::Create(spriteRenderer, kDir + "label_best.png", kLeftCenter);
-  prevLabel_ = Sprite::Create(spriteRenderer, kDir + "label_prev.png", kLeftCenter);
+  killRateRank_ = Engine::Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
+  totalLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "label_total.png", kLeftCenter);
+  totalRank_ = Engine::Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
+  bestUpdate_ = Engine::Sprite::Create(spriteRenderer, kDir + "best_update.png", kLeftCenter);
+  bestLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "label_best.png", kLeftCenter);
+  prevLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "label_prev.png", kLeftCenter);
   bestDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kNumberMaxChars);
-  hintLabel_ = Sprite::Create(spriteRenderer, kDir + "label_hint.png", kLeftCenter);
+  hintLabel_ = Engine::Sprite::Create(spriteRenderer, kDir + "label_hint.png", kLeftCenter);
   for (size_t i = 0; i < hintSections_.size(); ++i) {
-    hintSections_[i] = Sprite::Create(spriteRenderer, 
+    hintSections_[i] = Engine::Sprite::Create(spriteRenderer, 
         kDir + "hint_section" + std::to_string(i) + ".png", kLeftCenter);
   }
-  hintPerfect_ = Sprite::Create(spriteRenderer, kDir + "hint_perfect.png", kLeftCenter);
-  again_ = Sprite::Create(spriteRenderer, kDir + "choice_again.png", kLeftCenter);
-  base_ = Sprite::Create(spriteRenderer, kDir + "choice_base.png", kLeftCenter);
-  underline_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  hintPerfect_ = Engine::Sprite::Create(spriteRenderer, kDir + "hint_perfect.png", kLeftCenter);
+  again_ = Engine::Sprite::Create(spriteRenderer, kDir + "choice_again.png", kLeftCenter);
+  base_ = Engine::Sprite::Create(spriteRenderer, kDir + "choice_base.png", kLeftCenter);
+  underline_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
 }
 
 void ResultSequence::Start(const Result &result) {
@@ -266,7 +266,7 @@ void ResultSequence::Start(const Result &result) {
   UpdateSprites();
 }
 
-void ResultSequence::Update(Input *input) {
+void ResultSequence::Update(Engine::Input *input) {
   if (!isActive_) {
     return;
   }
@@ -285,7 +285,7 @@ float ResultSequence::GetReadySec() const {
   return ChoiceTime() + config.choiceFadeSec;
 }
 
-void ResultSequence::UpdateMenu(Input *input) {
+void ResultSequence::UpdateMenu(Engine::Input *input) {
   // 下線を、選んでいる方へ動かす
   const float focusTarget = (focused_ == Choice::Again) ? 0.0f : 1.0f;
   const float focusStep = kFrameSec / config.focusMoveSec;
@@ -315,7 +315,7 @@ void ResultSequence::UpdateSprites() {
   const float t = timer_;
 
   //---- 1. 板と空域名 ----
-  const float plateIn = EaseOutCubic(Progress(t, 0.0f, config.plateSec));
+  const float plateIn = Engine::EaseOutCubic(Engine::Progress(t, 0.0f, config.plateSec));
   const float slide = config.plateSlide * (1.0f - plateIn);
   plate_.Set(config.plateLeft + slide, config.plateTop, config.plateBottom, plateIn);
   UiText::Place(*title_, config.contentLeft + slide, config.titleY, kTitlePad, plateIn);
@@ -332,8 +332,8 @@ void ResultSequence::UpdateSprites() {
   for (int i = 0; i < kRowCount; ++i) {
     Row &row = rows_[i];
     const float start = config.rowStart + config.rowInterval * static_cast<float>(i);
-    const float alpha = EaseOutCubic(Progress(t, start, config.fadeSec));
-    const float count = EaseOutCubic(Progress(t, start, config.rowCountSec));
+    const float alpha = Engine::EaseOutCubic(Engine::Progress(t, start, config.fadeSec));
+    const float count = Engine::EaseOutCubic(Engine::Progress(t, start, config.rowCountSec));
     const float y = config.rowTop + config.rowStep * static_cast<float>(i);
     UiText::Place(*row.label, config.contentLeft, y, kTextPad, alpha);
     if (row.countValue >= 0) {
@@ -351,7 +351,7 @@ void ResultSequence::UpdateSprites() {
   }
 
   //---- 3. 細い線 ----
-  const float dividerAlpha = Progress(t, RowsEnd(), config.fadeSec);
+  const float dividerAlpha = Engine::Progress(t, RowsEnd(), config.fadeSec);
   divider_->SetPosition({config.contentLeft, config.dividerY});
   divider_->SetSize({config.contentRight - config.contentLeft, config.lineHeight});
   divider_->SetColor({UiColor::kGold[0], UiColor::kGold[1], UiColor::kGold[2],
@@ -359,11 +359,11 @@ void ResultSequence::UpdateSprites() {
   divider_->Update(kUvTransform);
 
   // ランクの文字: 数え上げが終わった瞬間に大きく出て、落ち着く
-  auto placeRank = [](Sprite &sprite, Vector2 center, float size,
+  auto placeRank = [](Engine::Sprite &sprite, Engine::Vector2 center, float size,
                       float time, float stampSec, float stampScale) {
-    const float appear = Progress(time, 0.0f, config.fadeSec);
+    const float appear = Engine::Progress(time, 0.0f, config.fadeSec);
     const float stamp =
-        1.0f + stampScale * (1.0f - EaseOutCubic(Progress(time, 0.0f, stampSec)));
+        1.0f + stampScale * (1.0f - Engine::EaseOutCubic(Engine::Progress(time, 0.0f, stampSec)));
     const float scale = size / kRankImageSize * stamp;
     sprite.SetPosition(center);
     sprite.SetScale({scale, scale});
@@ -373,8 +373,8 @@ void ResultSequence::UpdateSprites() {
 
   //---- 4. スコアと撃墜率 ----
   const int total = result_.breakdown.GetTotal();
-  const float scoreAlpha = Progress(t, ScoreTime(), config.fadeSec);
-  const float scoreCount = EaseOutCubic(Progress(t, ScoreTime(), config.scoreCountSec));
+  const float scoreAlpha = Engine::Progress(t, ScoreTime(), config.fadeSec);
+  const float scoreCount = Engine::EaseOutCubic(Engine::Progress(t, ScoreTime(), config.scoreCountSec));
   UiText::Place(*scoreLabel_, config.contentLeft, config.scoreY, kTextPad, scoreAlpha);
   scoreDigits_.Set(
       DigitText::FormatNumber(static_cast<int>(static_cast<float>(total) * scoreCount)),
@@ -385,8 +385,8 @@ void ResultSequence::UpdateSprites() {
 
   const int killed = result_.breakdown.kills;
   const int spawned = result_.spawned;
-  const float killAlpha = Progress(t, KillRateTime(), config.fadeSec);
-  const float killCount = EaseOutCubic(Progress(t, KillRateTime(), config.killCountSec));
+  const float killAlpha = Engine::Progress(t, KillRateTime(), config.fadeSec);
+  const float killCount = Engine::EaseOutCubic(Engine::Progress(t, KillRateTime(), config.killCountSec));
   UiText::Place(*killRateLabel_, config.contentLeft, config.killRateY, kTextPad, killAlpha);
   killCountDigits_.Set(std::to_string(killed) + " / " + std::to_string(spawned),
                        {config.killCountRight, config.killRateY}, config.rowCountSize, 1.0f,
@@ -400,16 +400,16 @@ void ResultSequence::UpdateSprites() {
             t - (KillRateTime() + config.killCountSec), config.stampSec, config.stampScale);
 
   //---- 5. 総合ランクとベスト ----
-  const float totalAlpha = Progress(t, TotalTime(), config.fadeSec);
+  const float totalAlpha = Engine::Progress(t, TotalTime(), config.fadeSec);
   UiText::Place(*totalLabel_, config.contentLeft, config.totalLabelY, kTextPad, totalAlpha);
   const float totalInk = UiText::InkWidth(*totalRank_, kRankPad);
   placeRank(*totalRank_, {config.contentLeft + totalInk * 0.5f, config.totalRankCenterY},
             kRankImageSize, t - TotalTime(), config.totalStampSec, config.totalStampScale);
 
-  const float bestAlpha = Progress(t, BestTime(), config.fadeSec);
-  const Vector4 bestColor = {1.0f, 1.0f, 1.0f, bestAlpha};
+  const float bestAlpha = Engine::Progress(t, BestTime(), config.fadeSec);
+  const Engine::Vector4 bestColor = {1.0f, 1.0f, 1.0f, bestAlpha};
   // 更新したら「ベスト更新」と前のベスト、しなければ今のベスト
-  Sprite &rowLabel = result_.isNewBest ? *prevLabel_ : *bestLabel_;
+  Engine::Sprite &rowLabel = result_.isNewBest ? *prevLabel_ : *bestLabel_;
   const bool isRowShown = !result_.isNewBest || result_.hasPreviousBest;
   const int rowValue =
       result_.isNewBest ? result_.previousBestScore : result_.bestScore;
@@ -420,10 +420,10 @@ void ResultSequence::UpdateSprites() {
                   {config.bestLeft + UiText::InkWidth(rowLabel, kTextPad) + config.bestDigitGap,
                    config.bestRowY},
                   config.bestDigitSize, 0.0f,
-                  isRowShown ? bestColor : Vector4{0.0f, 0.0f, 0.0f, 0.0f});
+                  isRowShown ? bestColor : Engine::Vector4{0.0f, 0.0f, 0.0f, 0.0f});
 
   //---- 6. ヒント ----
-  const float hintAlpha = Progress(t, HintTime(), config.fadeSec);
+  const float hintAlpha = Engine::Progress(t, HintTime(), config.fadeSec);
   UiText::Place(*hintLabel_, config.contentLeft, config.hintLabelY, kTextPad, hintAlpha);
   for (auto &section : hintSections_) {
     UiText::Place(*section, config.contentLeft, config.hintY, kTextPad, hintAlpha);
@@ -431,20 +431,20 @@ void ResultSequence::UpdateSprites() {
   UiText::Place(*hintPerfect_, config.contentLeft, config.hintY, kTextPad, hintAlpha);
 
   //---- 7. 選択肢 ----
-  const float choiceAlpha = EaseOutCubic(Progress(t, ChoiceTime(), config.choiceFadeSec));
+  const float choiceAlpha = Engine::EaseOutCubic(Engine::Progress(t, ChoiceTime(), config.choiceFadeSec));
   const float againFocus = 1.0f - focusPos_;
   const float baseFocus = focusPos_;
   const float againWidth = UiText::InkWidth(*again_, kChoicePad);
   const float baseWidth = UiText::InkWidth(*base_, kChoicePad);
   const float baseLeft = config.contentLeft + againWidth + config.choiceGap;
   UiText::Place(*again_, config.contentLeft, config.choiceY, kChoicePad,
-            Lerp(config.unfocusedAlpha, 1.0f, againFocus) * choiceAlpha);
+            Engine::Lerp(config.unfocusedAlpha, 1.0f, againFocus) * choiceAlpha);
   UiText::Place(*base_, baseLeft, config.choiceY, kChoicePad,
-            Lerp(config.unfocusedAlpha, 1.0f, baseFocus) * choiceAlpha);
-  const float eased = EaseInOutCubic(focusPos_);
+            Engine::Lerp(config.unfocusedAlpha, 1.0f, baseFocus) * choiceAlpha);
+  const float eased = Engine::EaseInOutCubic(focusPos_);
   underline_->SetPosition(
-      {Lerp(config.contentLeft, baseLeft, eased), config.choiceY + config.underlineOffset});
-  underline_->SetSize({Lerp(againWidth, baseWidth, eased), config.underlineHeight});
+      {Engine::Lerp(config.contentLeft, baseLeft, eased), config.choiceY + config.underlineOffset});
+  underline_->SetSize({Engine::Lerp(againWidth, baseWidth, eased), config.underlineHeight});
   underline_->SetColor({UiColor::kGold[0], UiColor::kGold[1],
                         UiColor::kGold[2], choiceAlpha});
   underline_->Update(kUvTransform);

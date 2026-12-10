@@ -5,6 +5,8 @@
 #include "Math/Geometry.h"
 #include <random>
 
+namespace Engine {
+
 namespace {
 // 乱数の関数がそろって使う乱数エンジン（起動ごとに種を変える）
 std::mt19937 &GetRandomEngine() {
@@ -828,3 +830,5 @@ bool IsCollision(const Ray& ray, const Sphere& sphere, float* outDistance) {
 
   return true;
 }
+
+} // namespace Engine

@@ -8,11 +8,11 @@
 #include <string>
 
 class CaptionCard;
-class GameCamera;
-class ICamera;
+namespace Engine { class GameCamera; }
+namespace Engine { class ICamera; }
 class RailCamera;
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// ゲームオーバーの空中の演出
@@ -30,7 +30,7 @@ public:
   /// <summary>
   /// 初期化（黒い幕と文字カードのスプライトを作る）
   /// </summary>
-  void Initialize(SpriteRenderer *spriteRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer);
 
   /// <summary>
   /// 演出を始める
@@ -39,8 +39,8 @@ public:
   /// <param name="dragonPos">被弾した瞬間のドラゴンの位置</param>
   /// <param name="dragonRot">被弾した瞬間のドラゴンの向き</param>
   /// <param name="seaHeight">雲海の面の高さ（ワールドのY）</param>
-  void Start(const RailCamera &railCamera, const Vector3 &dragonPos,
-             const Vector3 &dragonRot, float seaHeight);
+  void Start(const RailCamera &railCamera, const Engine::Vector3 &dragonPos,
+             const Engine::Vector3 &dragonRot, float seaHeight);
 
   /// <summary>
   /// 止める（演出の途中で Play をやめたとき）
@@ -110,8 +110,8 @@ public:
   /// <param name="delaySec">今の演出の時刻から何秒前の角度か</param>
   float WingRootAngle(bool isRight, float delaySec) const;
 
-  const Vector3 &GetDragonPosition() const { return dragonPos_; }
-  const Vector3 &GetDragonRotation() const { return dragonRot_; }
+  const Engine::Vector3 &GetDragonPosition() const { return dragonPos_; }
+  const Engine::Vector3 &GetDragonRotation() const { return dragonRot_; }
   const DragonWingAnimator::State &GetWingState() const { return wingState_; }
   const DragonWingAnimator::Gesture &GetGesture() const { return gesture_; }
 
@@ -128,7 +128,7 @@ public:
   /// <summary>
   /// 演出のカメラ
   /// </summary>
-  const ICamera *GetCamera() const;
+  const Engine::ICamera *GetCamera() const;
 
   /// <summary>
   /// 竜の力の光（模様の光と傷）の今の値。演出の外では、模様だけがふだんの強さで光り、傷はない
@@ -176,7 +176,7 @@ private:
   static constexpr size_t kMaxBeatCount_ = 4;
 
   // 基準の位置から、レールの水平な右・上・前の向きで offset だけ動かした位置
-  Vector3 ToWorld(const Vector3 &base, const Vector3 &offset) const;
+  Engine::Vector3 ToWorld(const Engine::Vector3 &base, const Engine::Vector3 &offset) const;
 
   void UpdateDragon();
   void UpdateWing();
@@ -210,7 +210,7 @@ private:
   float HeadDropAt(float time) const;
 
   // 動きの時間 motionTime でのドラゴンの位置
-  Vector3 DragonPositionAt(float motionTime) const;
+  Engine::Vector3 DragonPositionAt(float motionTime) const;
   // 時刻 time（動きの時間 motionTime）に、カメラが追う落ちる道筋の動きの時間（抜けたあとは遅れる）
   float CameraMotionTimeAt(float time, float motionTime) const;
   // 時刻 time の、風を受ける強さ（0〜1。抜ける時刻から加速しながら上がる）
@@ -229,8 +229,8 @@ private:
   // 実際の時間 time に対する動きの時間
   float MotionTimeAt(float time) const;
 
-  std::unique_ptr<GameCamera> camera_;
-  std::unique_ptr<Sprite> curtain_;   // 場面を暗くする黒い幕（画面全体）
+  std::unique_ptr<Engine::GameCamera> camera_;
+  std::unique_ptr<Engine::Sprite> curtain_;   // 場面を暗くする黒い幕（画面全体）
   std::unique_ptr<CaptionCard> card_; // 「GAME OVER」と「第一空域　奪還ならず」
   float curtainAlpha_ = 0.0f;         // 黒い幕の不透明度
 
@@ -241,12 +241,12 @@ private:
   float motionTime_ = 0.0f;       // 被弾してからの動きの時間（秒。ゆっくりの間は遅く進む）
 
   // Start の時点の基準
-  Vector3 startPos_{};
-  Vector3 startRot_{};
-  Vector3 railForward_ = {0.0f, 0.0f, 1.0f}; // 水平にした前
-  Vector3 railRight_ = {1.0f, 0.0f, 0.0f};   // 水平にした右
-  Vector3 railCameraPos_{};
-  Vector3 railLookPos_{};
+  Engine::Vector3 startPos_{};
+  Engine::Vector3 startRot_{};
+  Engine::Vector3 railForward_ = {0.0f, 0.0f, 1.0f}; // 水平にした前
+  Engine::Vector3 railRight_ = {1.0f, 0.0f, 0.0f};   // 水平にした右
+  Engine::Vector3 railCameraPos_{};
+  Engine::Vector3 railLookPos_{};
   float railCameraFov_ = 0.45f;
   float fallSpeed_ = 0.0f; // 落ちる速さの上限（単位/秒。雲海へ沈みきる時刻から逆算する）
 
@@ -274,8 +274,8 @@ private:
   std::array<WingAngleRange, kMaxBeatCount_> beatAngles_{};
 
   // 今のドラゴンの位置・向き・翼
-  Vector3 dragonPos_{};
-  Vector3 dragonRot_{};
+  Engine::Vector3 dragonPos_{};
+  Engine::Vector3 dragonRot_{};
   DragonWingAnimator::State wingState_;
   DragonWingAnimator::Gesture gesture_;
 
@@ -375,9 +375,9 @@ private:
   //---- カメラ（オフセットはドラゴンからの右・上・前）----
   float sideMoveStartTime_ = 0.1f; // 横へ回り込み始める時刻（秒）
   float sideMoveSec_ = 0.45f;      // 横へ回り込む時間（秒）
-  Vector3 sideCameraOffset_ = {7.0f, 1.0f, 1.5f};
-  Vector3 sideLookOffset_ = {0.0f, 0.3f, 0.5f};
-  Vector3 pullCameraOffset_ = {6.0f, 20.0f, 0.0f}; // 見送るときのカメラの位置（カメラが止まった所から）
+  Engine::Vector3 sideCameraOffset_ = {7.0f, 1.0f, 1.5f};
+  Engine::Vector3 sideLookOffset_ = {0.0f, 0.3f, 0.5f};
+  Engine::Vector3 pullCameraOffset_ = {6.0f, 20.0f, 0.0f}; // 見送るときのカメラの位置（カメラが止まった所から）
   float pullSec_ = 1.0f;       // 見送るときのカメラの位置へ移りきるまでの時間（秒）
   float pullBrakeSec_ = 0.3f;  // 見送り始めてから、カメラが落ちるのをやめるまでの時間（秒）
   float cameraLagSec_ = 0.08f;     // 抜けたあと、カメラが落ちる道筋を追う遅れ（動きの時間、秒）
@@ -403,5 +403,5 @@ private:
   float cardLineWidth_ = 590.0f; // 横線の長さ
   float cardUpperY_ = 186.0f;   // 線の上の文字の中心の高さ
   float cardLowerY_ = 280.0f;   // 線の下の文字の中心の高さ
-  Vector4 cardLineColor_ = {0.71f, 0.65f, 0.51f, 1.0f}; // 横線の色（下の言葉と同じ、くすんだ金色）
+  Engine::Vector4 cardLineColor_ = {0.71f, 0.65f, 0.51f, 1.0f}; // 横線の色（下の言葉と同じ、くすんだ金色）
 };

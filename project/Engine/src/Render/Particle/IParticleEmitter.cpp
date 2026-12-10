@@ -6,32 +6,34 @@
 #include <algorithm>
 #include <cstring>
 
+namespace Engine {
+
 IParticleEmitter::~IParticleEmitter() {
     ParticleManager::GetInstance()->UnregisterEmitter(this);
 }
 
-void IParticleEmitter::CreateVertexBuffer(const std::vector<VertexData>& vertices) {
+void IParticleEmitter::CreateVertexBuffer(const std::vector<Engine::VertexData>& vertices) {
     auto dx12Core = ParticleManager::GetInstance()->GetDx12Core();
     
     vertexCount_ = static_cast<uint32_t>(vertices.size());
     if (vertexCount_ == 0) return;
 
-    vertexResource_ = dx12Core->CreateBufferResource(sizeof(VertexData) * vertices.size());
+    vertexResource_ = dx12Core->CreateBufferResource(sizeof(Engine::VertexData) * vertices.size());
     vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
-    vertexBufferView_.SizeInBytes = UINT(sizeof(VertexData) * vertices.size());
-    vertexBufferView_.StrideInBytes = sizeof(VertexData);
+    vertexBufferView_.SizeInBytes = UINT(sizeof(Engine::VertexData) * vertices.size());
+    vertexBufferView_.StrideInBytes = sizeof(Engine::VertexData);
 
-    VertexData* dst = nullptr;
+    Engine::VertexData* dst = nullptr;
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&dst));
-    std::memcpy(dst, vertices.data(), sizeof(VertexData) * vertices.size());
+    std::memcpy(dst, vertices.data(), sizeof(Engine::VertexData) * vertices.size());
 }
 
-std::vector<VertexData> IParticleEmitter::MakeQuadVertices() {
-    const Vector3 kNormal = { 0.0f, 0.0f, 1.0f };
-    const Vector4 kLeftTop = { -1.0f, 1.0f, 0.0f, 1.0f };
-    const Vector4 kRightTop = { 1.0f, 1.0f, 0.0f, 1.0f };
-    const Vector4 kLeftBottom = { -1.0f, -1.0f, 0.0f, 1.0f };
-    const Vector4 kRightBottom = { 1.0f, -1.0f, 0.0f, 1.0f };
+std::vector<Engine::VertexData> IParticleEmitter::MakeQuadVertices() {
+    const Engine::Vector3 kNormal = { 0.0f, 0.0f, 1.0f };
+    const Engine::Vector4 kLeftTop = { -1.0f, 1.0f, 0.0f, 1.0f };
+    const Engine::Vector4 kRightTop = { 1.0f, 1.0f, 0.0f, 1.0f };
+    const Engine::Vector4 kLeftBottom = { -1.0f, -1.0f, 0.0f, 1.0f };
+    const Engine::Vector4 kRightBottom = { 1.0f, -1.0f, 0.0f, 1.0f };
     return {
         { kLeftTop, { 0.0f, 0.0f }, kNormal },
         { kRightTop, { 1.0f, 0.0f }, kNormal },
@@ -101,7 +103,7 @@ void IParticleEmitter::CreateMaterialResource() {
     materialData_->isBillboard = kBillboardFlat_; // デフォルトはビルボード
     materialData_->isRingMode = 0;
     materialData_->isFireMode = static_cast<int32_t>(FireMode::Off);
-    materialData_->uvTransform = MakeIdentity4x4();
+    materialData_->uvTransform = Engine::MakeIdentity4x4();
     materialData_->fireNoiseOrigin = { 0.0f, 0.0f, 0.0f };
     materialData_->fireTime = 0.0f;
     materialData_->streakSeconds = 0.0f;
@@ -120,7 +122,7 @@ void IParticleEmitter::Emit(const ParticleEmitDesc& desc) {
     if (desc.count == 0) return;
     // 列がいっぱいのフレームは、それ以上の頼みを捨てる
     if (emitRequests_.size() >= kMaxEmitRequests) {
-        Logger::Log("[IParticleEmitter] 1 フレームの出す頼みが上限を超えたので捨てた\n");
+        Engine::Logger::Log("[IParticleEmitter] 1 フレームの出す頼みが上限を超えたので捨てた\n");
         return;
     }
 
@@ -175,11 +177,11 @@ uint32_t IParticleEmitter::FlushEmitRequests(uint32_t& maxCount, uint32_t& total
     return requestCount;
 }
 
-void IParticleEmitter::Emit(const Vector3& position, uint32_t count,
-    const Vector3& baseVelocity, const Vector3& velocityRandom,
-    const Vector3& spawnRandom, float lifeMin, float lifeMax,
-    const Vector4& color, const Vector3& baseScale, const Vector3& scaleRandom,
-    const Vector3& baseRotate, const Vector3& rotateRandom, const Vector3& scaleVelocity) {
+void IParticleEmitter::Emit(const Engine::Vector3& position, uint32_t count,
+    const Engine::Vector3& baseVelocity, const Engine::Vector3& velocityRandom,
+    const Engine::Vector3& spawnRandom, float lifeMin, float lifeMax,
+    const Engine::Vector4& color, const Engine::Vector3& baseScale, const Engine::Vector3& scaleRandom,
+    const Engine::Vector3& baseRotate, const Engine::Vector3& rotateRandom, const Engine::Vector3& scaleVelocity) {
     
     ParticleEmitDesc desc{};
     desc.position = position;
@@ -236,3 +238,5 @@ void IParticleEmitter::Draw() {
     // 常に最大数(maxParticles_)を描画する（GPUのFreeList方式のため）
     commandList->DrawInstanced(vertexCount_, maxParticles_, 0, 0);
 }
+
+} // namespace Engine

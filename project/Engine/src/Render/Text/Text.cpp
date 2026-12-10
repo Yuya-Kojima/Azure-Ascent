@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 
+namespace Engine {
+
 namespace {
 constexpr size_t kQuadVertexCount = 4;
 constexpr size_t kQuadIndexCount = 6;
@@ -53,7 +55,7 @@ void Text::CreateBuffers() {
   materialResource = dx12Core_->CreateBufferResource(sizeof(Material));
   materialResource->Map(0, nullptr, reinterpret_cast<void **>(&materialData));
   materialData->color = color_;
-  materialData->uvTransform = MakeIdentity4x4();
+  materialData->uvTransform = Engine::MakeIdentity4x4();
 
   transformationMatrixResource =
       dx12Core_->CreateBufferResource(sizeof(TransformationMatrix));
@@ -125,16 +127,16 @@ void Text::Update() {
   UpdateVertices();
 
   materialData->color = color_;
-  materialData->uvTransform = MakeIdentity4x4();
+  materialData->uvTransform = Engine::MakeIdentity4x4();
 
-  Matrix4x4 worldMatrix = MakeAffineMatrix(transform_.scale, transform_.rotate,
+  Engine::Matrix4x4 worldMatrix = Engine::MakeAffineMatrix(transform_.scale, transform_.rotate,
                                            transform_.translate);
-  Matrix4x4 viewMatrix = MakeIdentity4x4();
-  Matrix4x4 projectionMatrix =
-      MakeOrthographicMatrix(0.0f, 0.0f, (float)WindowSystem::kClientWidth,
-                             (float)WindowSystem::kClientHeight, SpriteRenderer::kOrthoNear_, SpriteRenderer::kOrthoFar_);
-  Matrix4x4 wvpMatrix =
-      Multiply(worldMatrix, Multiply(viewMatrix, projectionMatrix));
+  Engine::Matrix4x4 viewMatrix = Engine::MakeIdentity4x4();
+  Engine::Matrix4x4 projectionMatrix =
+      Engine::MakeOrthographicMatrix(0.0f, 0.0f, (float)Engine::WindowSystem::kClientWidth,
+                             (float)Engine::WindowSystem::kClientHeight, SpriteRenderer::kOrthoNear_, SpriteRenderer::kOrthoFar_);
+  Engine::Matrix4x4 wvpMatrix =
+      Engine::Multiply(worldMatrix, Engine::Multiply(viewMatrix, projectionMatrix));
 
   transformationMatrixData->WVP = wvpMatrix;
 }
@@ -159,3 +161,5 @@ void Text::Draw() {
   int charCount = (std::min)((int)text_.size(), kMaxCharacters);
   commandList->DrawIndexedInstanced(charCount * static_cast<int>(kQuadIndexCount), 1, 0, 0, 0);
 }
+
+} // namespace Engine

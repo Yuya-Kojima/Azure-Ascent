@@ -14,7 +14,7 @@ SpawnResult FortressSpawner::Spawn(const SpawnEvent &ev,
   SpawnResult result;
   auto spline = context.splines->find(ev.splineName);
   if (spline == context.splines->end() || spline->second.size() < kMinSplinePoints) {
-    Logger::Log("[FortressSpawner] 浮かぶ砦の道筋が見つからない: " +
+    Engine::Logger::Log("[FortressSpawner] 浮かぶ砦の道筋が見つからない: " +
                 ev.splineName + "\n");
     return result;
   }

@@ -8,6 +8,8 @@
 #include <vector>
 #include <xaudio2.h>
 
+namespace Engine {
+
 class SoundManager {
 
 public:
@@ -104,3 +106,5 @@ private:
   std::vector<IXAudio2SourceVoice *> seVoices_;
   std::unordered_map<IXAudio2SourceVoice *, std::string> seVoiceKeys_;
 };
+
+} // namespace Engine

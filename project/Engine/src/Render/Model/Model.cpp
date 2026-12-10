@@ -9,6 +9,8 @@
 #include <fstream>
 #include <stdexcept>
 
+namespace Engine {
+
 void Model::Initialize(ModelRenderer* modelRenderer,
 	const std::string& directorypath,
 	const std::string& filename) {
@@ -47,7 +49,7 @@ void Model::InitializeFromVertices(ModelRenderer* modelRenderer, const std::vect
 	modelData_.vertices = vertices;
 	modelData_.material.textureFilePath = "resources/white1x1.png";
 	TextureManager::GetInstance()->LoadTexture(modelData_.material.textureFilePath);
-	modelData_.rootNode.localMatrix = MakeIdentity4x4();
+	modelData_.rootNode.localMatrix = Engine::MakeIdentity4x4();
 	modelData_.rootNode.name = "RootNode";
 
 	CreateVertexData();
@@ -71,9 +73,9 @@ void Model::InitializeFromModelData(ModelRenderer* modelRenderer, const ModelDat
 }
 
 void Model::ResetDefaultMaterial() {
-	defaultMaterial_.color = Vector4(1, 1, 1, 1);
+	defaultMaterial_.color = Engine::Vector4(1, 1, 1, 1);
 	defaultMaterial_.enableLighting = true;
-	defaultMaterial_.uvTransform = MakeIdentity4x4();
+	defaultMaterial_.uvTransform = Engine::MakeIdentity4x4();
 	defaultMaterial_.shininess = 30.0f;
 	defaultMaterial_.environmentCoefficient = 0.0f;
 }
@@ -201,9 +203,9 @@ void Model::LoadModelFile(const std::string& directoryPath,
 			aiVector3D scale, translate;
 			aiQuaternion rotate;
 			bindPoseMatrixAssimp.Decompose(scale, rotate, translate);
-			Matrix4x4 bindPoseMatrix = MakeAffineMatrix(
+			Engine::Matrix4x4 bindPoseMatrix = Engine::MakeAffineMatrix(
 				{ scale.x, scale.y, scale.z }, { rotate.x, -rotate.y, -rotate.z, rotate.w }, { -translate.x, translate.y, translate.z });
-			jointWeightData.inverseBindPoseMatrix = Inverse(bindPoseMatrix);
+			jointWeightData.inverseBindPoseMatrix = Engine::Inverse(bindPoseMatrix);
 
 			for (uint32_t weightIndex = 0; weightIndex < bone->mNumWeights; ++weightIndex) {
 				jointWeightData.vertexWeights.push_back({ bone->mWeights[weightIndex].mWeight, bone->mWeights[weightIndex].mVertexId });
@@ -337,7 +339,7 @@ void Model::CreateVertexData() {
 	// 全頂点の座標の最小と最大を、軸ごとに求める
 	localBounds_ = {};
 	if (!modelData_.vertices.empty()) {
-		const Vector4& first = modelData_.vertices.front().position;
+		const Engine::Vector4& first = modelData_.vertices.front().position;
 		localBounds_.min = { first.x, first.y, first.z };
 		localBounds_.max = localBounds_.min;
 		for (const VertexData& vertex : modelData_.vertices) {
@@ -376,7 +378,7 @@ Model::Node Model::ReadNode(aiNode* node) {
 	result.transform.rotate = { rotate.x, -rotate.y, -rotate.z, rotate.w };
 	result.transform.translate = { -translate.x, translate.y, translate.z };
 	
-	result.localMatrix = MakeAffineMatrix(result.transform.scale, result.transform.rotate, result.transform.translate);
+	result.localMatrix = Engine::MakeAffineMatrix(result.transform.scale, result.transform.rotate, result.transform.translate);
 
 	// Node名を格納
 	result.name = node->mName.C_Str();
@@ -463,12 +465,14 @@ T InterpolateKeyframes(const std::vector<Keyframe<T>>& keyframes, float time, In
 }
 } // namespace
 
-Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time) {
+Engine::Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time) {
     return InterpolateKeyframes(keyframes, time,
-        [](const Vector3& a, const Vector3& b, float t) { return Lerp(a, b, t); });
+        [](const Engine::Vector3& a, const Engine::Vector3& b, float t) { return Engine::Lerp(a, b, t); });
 }
 
-Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, float time) {
+Engine::Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, float time) {
     return InterpolateKeyframes(keyframes, time,
-        [](const Quaternion& a, const Quaternion& b, float t) { return Slerp(a, b, t); });
+        [](const Engine::Quaternion& a, const Engine::Quaternion& b, float t) { return Engine::Slerp(a, b, t); });
 }
+
+} // namespace Engine

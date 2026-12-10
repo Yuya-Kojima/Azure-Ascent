@@ -19,13 +19,13 @@ public:
         }
     };
 
-    BehaviorSpline(const std::vector<Vector3>& waypoints, float duration, bool isWorldSpace = false, int fireInterval = -1,
+    BehaviorSpline(const std::vector<Engine::Vector3>& waypoints, float duration, bool isWorldSpace = false, int fireInterval = -1,
                    Config config = Config{});
     void Update(Enemy* enemy) override;
 
 private:
     Config config_;
-    std::vector<Vector3> waypoints_;
+    std::vector<Engine::Vector3> waypoints_;
     float duration_;
     bool isWorldSpace_;
     int fireInterval_ = -1;

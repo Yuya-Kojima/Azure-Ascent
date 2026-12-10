@@ -33,12 +33,12 @@ namespace {
 const char *const kStageSelectConfigPath = "resources/config/StageSelectConfig.json";
 
 // いつもの昼の空
-const Vector3 kDayZenithColor = {0.04f, 0.24f, 0.74f}; // 昼の空の天頂の色
-const Vector3 kDayHorizonColor = {0.36f, 0.62f, 0.96f}; // 昼の空の地平線の色
+const Engine::Vector3 kDayZenithColor = {0.04f, 0.24f, 0.74f}; // 昼の空の天頂の色
+const Engine::Vector3 kDayHorizonColor = {0.36f, 0.62f, 0.96f}; // 昼の空の地平線の色
 constexpr float kDaySunIntensity = 0.70f; // 昼の空の太陽の強さ
 constexpr float kDayCloudAmount = 0.6f; // 昼の空の雲量
 // ライト
-const Vector3 kDayLightDirection = {0.55f, -0.45f, 0.65f}; // ライトの向き（正規化前）
+const Engine::Vector3 kDayLightDirection = {0.55f, -0.45f, 0.65f}; // ライトの向き（正規化前）
 constexpr float kDayLightIntensity = 1.05f; // 昼の空のときのライトの強さ
 // フォグ
 constexpr float kFogNearDist = 40.0f; // フォグがかかり始める距離
@@ -52,10 +52,10 @@ constexpr float kLeapShakePhaseY = 1.3f; // 縦の揺れの位相のずれ（ラ
 StageSelectScene::StageSelectScene() = default;
 StageSelectScene::~StageSelectScene() = default;
 
-void StageSelectScene::Initialize(EngineBase *engine) {
+void StageSelectScene::Initialize(Engine::EngineBase *engine) {
 
   // 基底クラスの初期化（PostProcessの生成など）
-  BaseScene::Initialize(engine);
+  Engine::BaseScene::Initialize(engine);
 
   // 参照をコピー
   engine_ = engine;
@@ -64,28 +64,28 @@ void StageSelectScene::Initialize(EngineBase *engine) {
   LoadConfigFile(kStageSelectConfigPath, config_);
 
   // カメラの生成と初期化
-  camera_ = std::make_unique<GameCamera>();
+  camera_ = std::make_unique<Engine::GameCamera>();
 
   // デバッグカメラ
-  debugCamera_ = std::make_unique<DebugCamera>();
+  debugCamera_ = std::make_unique<Engine::DebugCamera>();
   debugCamera_->Initialize(config_.cameraPos);
 
   //===========================
   // 拠点（地上から空を見上げる）
   //===========================
   // 空：タイトルと同じ手続き生成の空
-  skybox_ = Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
+  skybox_ = Engine::Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
 
-  ModelManager::GetInstance()->LoadModel("terrain.obj");
+  Engine::ModelManager::GetInstance()->LoadModel("terrain.obj");
 
   // 地面
-  groundObject_ = std::make_unique<Object3d>();
+  groundObject_ = std::make_unique<Engine::Object3d>();
   groundObject_->Initialize(engine_->GetObject3dRenderer());
   groundObject_->SetModel("terrain.obj");
   // 地面を大きく引き伸ばすと草のテクスチャがぼやけるので、繰り返し貼って細かさを保つ
   const float kGroundTextureRepeat = 40.0f;
   groundObject_->SetUVTransform(
-      MakeScaleMatrix({kGroundTextureRepeat, kGroundTextureRepeat, 1.0f}));
+      Engine::MakeScaleMatrix({kGroundTextureRepeat, kGroundTextureRepeat, 1.0f}));
 
   // ドラゴン（羽ばたくボーン付きモデル。見た目は DragonModel で設定）
   dragonModel_ = std::make_unique<DragonModel>();
@@ -100,14 +100,14 @@ void StageSelectScene::Initialize(EngineBase *engine) {
   engine_->GetObject3dRenderer()->SetDefaultCamera(camera_.get());
 
   // UIのクリアとこのシーン用のUIの準備
-  UIManager::GetInstance()->Load("resources/UI/StageSelectUI.json");
+  Engine::UIManager::GetInstance()->Load("resources/UI/StageSelectUI.json");
 
   // オーディオ読み込み
-  static constexpr std::array<SoundManager::SoundAsset, 2> kSounds = {{
+  static constexpr std::array<Engine::SoundManager::SoundAsset, 2> kSounds = {{
       {"ui_decide", "resources/Sounds/ui_decide.wav"},
       {"title_bgm", "resources/Sounds/title_bgm.mp3"},
   }};
-  SoundManager::GetInstance()->Load(kSounds);
+  Engine::SoundManager::GetInstance()->Load(kSounds);
 
   // 出撃前の確認画面
   scoreConfig_.Load();
@@ -129,9 +129,9 @@ void StageSelectScene::Initialize(EngineBase *engine) {
     isBgmPending_ = true;
     returnSequence_->Start(config_.dragonPos, config_.dragonRot, config_.cameraPos, config_.cameraRot,
                            gameManager->GetGameOverProgress());
-    UIManager::GetInstance()->SetGlobalAlpha(0.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(0.0f);
   } else {
-    SoundManager::GetInstance()->PlayBGM("title_bgm");
+    Engine::SoundManager::GetInstance()->PlayBGM("title_bgm");
   }
 }
 
@@ -143,15 +143,15 @@ void StageSelectScene::Finalize() {
 void StageSelectScene::Update() {
 
   // Sound更新
-  SoundManager::GetInstance()->Update();
+  Engine::SoundManager::GetInstance()->Update();
 
   // スプライト（UI）の更新。出撃演出中・確認画面・ゲームオーバーから戻ったときの演出中はメニューを操作させない
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode() &&
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode() &&
                          !isLaunching_ && !returnSequence_->IsActive() &&
                          !briefing_->IsActive()
                      ? engine_->GetInputManager()
                      : nullptr;
-  UIManager::GetInstance()->Update(input);
+  Engine::UIManager::GetInstance()->Update(input);
 
   // デバッグカメラ切り替え
   if (engine_->GetInputManager()->IsTriggerKey(DIK_P)) {
@@ -176,26 +176,26 @@ void StageSelectScene::Update() {
   if (GameManager::GetInstance()->IsGlobalPlayMode() && !isLaunching_ &&
       !returnSequence_->IsActive() && !briefing_->IsActive()) {
     if (MenuInput::IsDecideTriggered(engine_->GetInputManager())) {
-      SoundManager::GetInstance()->PlaySE("ui_decide");
-      std::string selectedName = UIManager::GetInstance()->GetFocusedNodeName();
+      Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
+      std::string selectedName = Engine::UIManager::GetInstance()->GetFocusedNodeName();
 
       // 雲を突き抜ける遷移
       // 雲の量の増え方はノイズの分布で緩急が付くので、イージングは Linear にする
       const float kCloudTransitionSec = 1.0f;
-      const Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
+      const Engine::Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
 
       // ステージを選ぶと、確認画面を出す（出撃を選ぶと、ドラゴンが飛び立つ演出のあとで雲のフェードに入る）
       if (selectedName == "Stage1Text") {
         GameManager::GetInstance()->SetCurrentLevel("level_editor.json");
         briefing_->Start(GameManager::GetInstance()->GetCurrentLevel(),
                          scoreConfig_);
-        UIManager::GetInstance()->SetGlobalAlpha(0.0f);
+        Engine::UIManager::GetInstance()->SetGlobalAlpha(0.0f);
       } else if (selectedName == "BackText") {
         // タイトルも雲の上にあるので、出撃と同じく雲を突き抜けて上昇する
-        SceneManager::GetInstance()->SetNextTransitionFade(
-            kCloudTransitionSec, Fade::FadeType::Cloud, kCloudColor,
-            Fade::EasingType::Linear);
-        SceneManager::GetInstance()->ChangeScene("TITLE");
+        Engine::SceneManager::GetInstance()->SetNextTransitionFade(
+            kCloudTransitionSec, Engine::Fade::FadeType::Cloud, kCloudColor,
+            Engine::Fade::EasingType::Linear);
+        Engine::SceneManager::GetInstance()->ChangeScene("TITLE");
       }
     }
   }
@@ -216,7 +216,7 @@ void StageSelectScene::Update() {
   //=======================
   // カメラの更新
   //=======================
-  const ICamera *activeCamera = nullptr;
+  const Engine::ICamera *activeCamera = nullptr;
 
   if (useDebugCamera_) {
     debugCamera_->Update(*engine_->GetInputManager());
@@ -264,46 +264,46 @@ void StageSelectScene::Update() {
 }
 
 void StageSelectScene::UpdateBriefing() {
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
                      ? engine_->GetInputManager()
                      : nullptr;
   briefing_->Update(input);
   switch (briefing_->ConsumeChoice()) {
   case StageBriefing::Choice::Sortie:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     StartLaunch(false);
     break;
   case StageBriefing::Choice::Back:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     break;
   case StageBriefing::Choice::None:
     break;
   }
   // 戻ると決めて板が消えきったら、いつものメニューを出す
   if (!briefing_->IsActive() && !isLaunching_) {
-    UIManager::GetInstance()->SetGlobalAlpha(1.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(1.0f);
   }
 }
 
 void StageSelectScene::UpdateReturn() {
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode() && !isLaunching_
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode() && !isLaunching_
                      ? engine_->GetInputManager()
                      : nullptr;
   returnSequence_->Update(input);
 
   if (isBgmPending_ && returnSequence_->IsMenuShown()) {
-    SoundManager::GetInstance()->PlayBGM("title_bgm");
+    Engine::SoundManager::GetInstance()->PlayBGM("title_bgm");
     isBgmPending_ = false;
   }
 
   switch (returnSequence_->ConsumeChoice()) {
   case StageSelectReturn::Choice::Retry:
     // 同じステージへ、いつもの出撃演出で飛び立つ
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     StartLaunch(true);
     break;
   case StageSelectReturn::Choice::Stay:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     break;
   case StageSelectReturn::Choice::None:
     break;
@@ -311,40 +311,40 @@ void StageSelectScene::UpdateReturn() {
 
   // 拠点に残ると決めてカメラが戻りきったら、いつものメニューを出す
   if (!returnSequence_->IsActive() && !isLaunching_) {
-    UIManager::GetInstance()->SetGlobalAlpha(1.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(1.0f);
   }
 }
 
-void StageSelectScene::UpdateSky(const ICamera *activeCamera) {
+void StageSelectScene::UpdateSky(const Engine::ICamera *activeCamera) {
   // タイトルの「昼」と同じ空。頭上に雲がかかるよう雲量はタイトルより多め
   // gloom_ の分だけ、ゲームオーバーから戻ったときの暗い空へ寄せる
-  const Vector3 kZenith =
-      Lerp(kDayZenithColor, config_.gloomZenithColor, gloom_);
-  const Vector3 kHorizon =
-      Lerp(kDayHorizonColor, config_.gloomHorizonColor, gloom_);
-  const Vector3 kSunDir = {-0.35f, 0.62f, 0.70f};
-  const Vector3 kSunColor = {1.00f, 0.97f, 0.90f};
-  const float kSunIntensity = Lerp(kDaySunIntensity, config_.gloomSunIntensity, gloom_);
-  const float kCloudAmount = Lerp(kDayCloudAmount, config_.gloomCloudAmount, gloom_);
-  const float kSkyTimeStep = kFixedDeltaTime;
+  const Engine::Vector3 kZenith =
+      Engine::Lerp(kDayZenithColor, config_.gloomZenithColor, gloom_);
+  const Engine::Vector3 kHorizon =
+      Engine::Lerp(kDayHorizonColor, config_.gloomHorizonColor, gloom_);
+  const Engine::Vector3 kSunDir = {-0.35f, 0.62f, 0.70f};
+  const Engine::Vector3 kSunColor = {1.00f, 0.97f, 0.90f};
+  const float kSunIntensity = Engine::Lerp(kDaySunIntensity, config_.gloomSunIntensity, gloom_);
+  const float kCloudAmount = Engine::Lerp(kDayCloudAmount, config_.gloomCloudAmount, gloom_);
+  const float kSkyTimeStep = Engine::kFixedDeltaTime;
 
   skyTimer_ += kSkyTimeStep;
   skybox_->SetCamera(activeCamera);
   skybox_->SetSkyColors(kZenith, kHorizon);
-  skybox_->SetSun(Normalize(kSunDir), kSunColor, kSunIntensity, kCloudAmount);
+  skybox_->SetSun(Engine::Normalize(kSunDir), kSunColor, kSunIntensity, kCloudAmount);
   skybox_->SetSkyTime(skyTimer_);
   skybox_->Update();
 
   // ライト：ライトとフォグは全シーン共通の設定なので、このシーンの値で毎フレーム上書きする
   if (auto *dl = engine_->GetObject3dRenderer()->GetDirectionalLightData()) {
-    dl->direction = Normalize(kDayLightDirection);
+    dl->direction = Engine::Normalize(kDayLightDirection);
     dl->color = {1.0f, 1.0f, 1.0f, 1.0f};
-    dl->intensity = Lerp(kDayLightIntensity, config_.gloomLightIntensity, gloom_);
+    dl->intensity = Engine::Lerp(kDayLightIntensity, config_.gloomLightIntensity, gloom_);
   }
 
   // フォグ：地面の端を地平線の色に溶かして、空との境目を消す
-  FogData fog;
-  fog.color = Vector4(kHorizon.x, kHorizon.y, kHorizon.z, 1.0f);
+  Engine::FogData fog;
+  fog.color = Engine::Vector4(kHorizon.x, kHorizon.y, kHorizon.z, 1.0f);
   fog.nearDist = kFogNearDist;
   fog.farDist = kFogFarDist;
   fog.enabled = 1.0f;
@@ -392,10 +392,10 @@ void StageSelectScene::StartLaunch(bool isRetry) {
   retryCameraPos_ = launchCameraPos_;
   retryCameraRot_ = launchCameraRot_;
   if (isRetry) {
-    const Vector3 viewForward = {std::sin(launchCameraRot_.y), 0.0f,
+    const Engine::Vector3 viewForward = {std::sin(launchCameraRot_.y), 0.0f,
                                  std::cos(launchCameraRot_.y)};
     launchCameraPos_ += viewForward * -config_.retryPullBack +
-                        Vector3{0.0f, config_.retryRaise, 0.0f};
+                        Engine::Vector3{0.0f, config_.retryRaise, 0.0f};
   }
   launchGesture_ = {};
   isLaunching_ = true;
@@ -404,22 +404,22 @@ void StageSelectScene::StartLaunch(bool isRetry) {
 }
 
 void StageSelectScene::UpdateLaunch() {
-  const float kFrameSec = kFixedDeltaTime;
+  const float kFrameSec = Engine::kFixedDeltaTime;
   launchTimer_ += kFrameSec;
 
   // メニュー：薄くして消す
   float menuFade = (std::min)(launchTimer_ / config_.menuFadeSec, 1.0f);
   // 消えているメニューは出さない
-  UIManager::GetInstance()->SetGlobalAlpha(
-      (std::min)(UIManager::GetInstance()->GetGlobalAlpha(), 1.0f - menuFade));
+  Engine::UIManager::GetInstance()->SetGlobalAlpha(
+      (std::min)(Engine::UIManager::GetInstance()->GetGlobalAlpha(), 1.0f - menuFade));
 
   //===========================
   // S1 かがむ：沈み込みながら機首を下げ、少し止まってためる
   // カメラはその間にドラゴンへ少し寄る
   //===========================
-  float crouchEase = EaseOutQuad((std::min)(launchTimer_ / config_.crouchSec, 1.0f));
-  Vector3 crouchedPos = config_.dragonPos - Vector3{0.0f, config_.crouchDepth, 0.0f};
-  Vector3 dragonPos = Lerp(config_.dragonPos, crouchedPos, crouchEase);
+  float crouchEase = Engine::EaseOutQuad((std::min)(launchTimer_ / config_.crouchSec, 1.0f));
+  Engine::Vector3 crouchedPos = config_.dragonPos - Engine::Vector3{0.0f, config_.crouchDepth, 0.0f};
+  Engine::Vector3 dragonPos = Engine::Lerp(config_.dragonPos, crouchedPos, crouchEase);
   // 再出撃の直後は、伏せて沈んでいた高さから起き上がる
   if (returnSequence_->IsActive()) {
     dragonPos.y = (std::min)(dragonPos.y,
@@ -428,21 +428,21 @@ void StageSelectScene::UpdateLaunch() {
   // 姿勢：伏せの姿勢を混ぜて脚を曲げ、頭を下げて翼をすぼめる。飛び立つと抜ける
   float crouchTotalSec = config_.crouchSec + config_.crouchHoldSec;
   const float crouchRelease =
-      1.0f - EaseOutQuad(std::clamp(
+      1.0f - Engine::EaseOutQuad(std::clamp(
                  (launchTimer_ - crouchTotalSec) / config_.crouchReleaseSec,
                  0.0f, 1.0f));
   launchGesture_ = {};
   launchGesture_.lie = config_.crouchLie * crouchEase * crouchRelease;
   launchGesture_.crouch = config_.crouchGesture * crouchEase * crouchRelease;
-  Vector3 dragonRot = config_.dragonRot;
+  Engine::Vector3 dragonRot = config_.dragonRot;
   dragonRot.x += config_.crouchPitch * crouchEase;
 
   float dollyEase =
-      EaseInOutQuad((std::min)(launchTimer_ / crouchTotalSec, 1.0f));
-  Vector3 toDragon = Normalize(config_.dragonPos - launchCameraPos_);
-  Vector3 cameraPos =
+      Engine::EaseInOutQuad((std::min)(launchTimer_ / crouchTotalSec, 1.0f));
+  Engine::Vector3 toDragon = Engine::Normalize(config_.dragonPos - launchCameraPos_);
+  Engine::Vector3 cameraPos =
       launchCameraPos_ + toDragon * (config_.dollyDistance * dollyEase);
-  Vector3 cameraRot = launchCameraRot_;
+  Engine::Vector3 cameraRot = launchCameraRot_;
 
   float flightTime = launchTimer_ - crouchTotalSec;
   if (flightTime > 0.0f) {
@@ -455,31 +455,31 @@ void StageSelectScene::UpdateLaunch() {
         config_.cruiseSpeed * flightTime +
         (config_.leapSpeed - config_.cruiseSpeed) * config_.leapDecaySec *
             (1.0f - std::exp(-flightTime / config_.leapDecaySec));
-    Vector3 heading = {std::sin(config_.dragonRot.y), 0.0f, std::cos(config_.dragonRot.y)};
-    dragonPos = crouchedPos + Vector3{0.0f, height, 0.0f} +
+    Engine::Vector3 heading = {std::sin(config_.dragonRot.y), 0.0f, std::cos(config_.dragonRot.y)};
+    dragonPos = crouchedPos + Engine::Vector3{0.0f, height, 0.0f} +
                 heading * (height * config_.forwardRatio);
 
     // 機首：かがんだ角度から上昇の角度へ
     float pitchEase =
-        EaseOutCubic((std::min)(flightTime / config_.pitchUpSec, 1.0f));
+        Engine::EaseOutCubic((std::min)(flightTime / config_.pitchUpSec, 1.0f));
     dragonRot.x =
-        Lerp(config_.dragonRot.x + config_.crouchPitch, config_.flightPitch, pitchEase);
+        Engine::Lerp(config_.dragonRot.x + config_.crouchPitch, config_.flightPitch, pitchEase);
 
     // カメラ：ドラゴンの移動量の一部だけついて行き（クレーン）、ドラゴンより少し下を見る
     cameraPos += (dragonPos - crouchedPos) * config_.craneFollow;
     float turnEase =
-        EaseInOutQuad((std::min)(flightTime / config_.cameraTurnSec, 1.0f));
-    Vector3 lookTarget =
-        dragonPos - Vector3{0.0f, config_.lookBelowDragon * turnEase, 0.0f};
-    Vector3 lookRot = LookRotation(cameraPos, lookTarget);
-    cameraRot.x = LerpAngle(launchCameraRot_.x, lookRot.x, turnEase);
-    cameraRot.y = LerpAngle(launchCameraRot_.y, lookRot.y, turnEase);
+        Engine::EaseInOutQuad((std::min)(flightTime / config_.cameraTurnSec, 1.0f));
+    Engine::Vector3 lookTarget =
+        dragonPos - Engine::Vector3{0.0f, config_.lookBelowDragon * turnEase, 0.0f};
+    Engine::Vector3 lookRot = Engine::LookRotation(cameraPos, lookTarget);
+    cameraRot.x = Engine::LerpAngle(launchCameraRot_.x, lookRot.x, turnEase);
+    cameraRot.y = Engine::LerpAngle(launchCameraRot_.y, lookRot.y, turnEase);
 
     // 跳ねた瞬間の揺れ：2つの周波数のsinでずらし、残り時間の2乗で弱める
     float shakeRemain =
         1.0f - (std::min)(flightTime / config_.leapShakeSec, 1.0f);
     float shakePower = config_.leapShake * shakeRemain * shakeRemain;
-    cameraPos += Vector3{std::sin(flightTime * kLeapShakeFreqX),
+    cameraPos += Engine::Vector3{std::sin(flightTime * kLeapShakeFreqX),
                          std::sin(flightTime * kLeapShakeFreqY + kLeapShakePhaseY), 0.0f} *
                  shakePower;
 
@@ -488,26 +488,26 @@ void StageSelectScene::UpdateLaunch() {
     //===========================
     if (!hasRequestedSceneChange_ && flightTime >= config_.flightSec) {
       if (gloom_ > 0.0f) {
-        DarkCloudTransition::SetNext(config_.cloudFadeSec, Fade::FadeType::Cloud);
+        DarkCloudTransition::SetNext(config_.cloudFadeSec, Engine::Fade::FadeType::Cloud);
       } else {
-        const Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        SceneManager::GetInstance()->SetNextTransitionFade(
-            config_.cloudFadeSec, Fade::FadeType::Cloud, kCloudColor,
-            Fade::EasingType::Linear);
+        const Engine::Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
+        Engine::SceneManager::GetInstance()->SetNextTransitionFade(
+            config_.cloudFadeSec, Engine::Fade::FadeType::Cloud, kCloudColor,
+            Engine::Fade::EasingType::Linear);
       }
-      SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+      Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
       hasRequestedSceneChange_ = true;
     }
   }
 
   // 再出撃のときは、選んだ瞬間のカメラから、かがみ終わるまでに出撃演出のカメラへ寄せる
   if (isRetryLaunch_) {
-    const float retryBlend = EaseInOutCubic(
+    const float retryBlend = Engine::EaseInOutCubic(
         (std::min)(launchTimer_ / crouchTotalSec, 1.0f));
-    cameraPos = Lerp(retryCameraPos_, cameraPos, retryBlend);
-    cameraRot = {LerpAngle(retryCameraRot_.x, cameraRot.x, retryBlend),
-                 LerpAngle(retryCameraRot_.y, cameraRot.y, retryBlend),
-                 LerpAngle(retryCameraRot_.z, cameraRot.z, retryBlend)};
+    cameraPos = Engine::Lerp(retryCameraPos_, cameraPos, retryBlend);
+    cameraRot = {Engine::LerpAngle(retryCameraRot_.x, cameraRot.x, retryBlend),
+                 Engine::LerpAngle(retryCameraRot_.y, cameraRot.y, retryBlend),
+                 Engine::LerpAngle(retryCameraRot_.z, cameraRot.z, retryBlend)};
   }
 
   dragonObject_->SetTranslation(dragonPos);
@@ -539,7 +539,7 @@ void StageSelectScene::Draw3D() {
 
 void StageSelectScene::Draw2D() {
   // ここから下で2DオブジェクトのDrawを呼ぶ
-  UIManager::GetInstance()->Draw();
+  Engine::UIManager::GetInstance()->Draw();
   briefing_->Draw();
   returnSequence_->Draw();
 }
@@ -563,7 +563,7 @@ void StageSelectScene::DrawEditorUI() {
   ImGui::SeparatorText("Launch");
   if (ImGui::Button("Reset Launch")) {
     isLaunching_ = false;
-    UIManager::GetInstance()->SetGlobalAlpha(1.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(1.0f);
   }
   ImGui::Text("Time %.2f", launchTimer_);
   ImGui::DragFloat("Menu Fade Sec", &config_.menuFadeSec, 0.01f, 0.01f, 2.0f);
@@ -597,7 +597,7 @@ void StageSelectScene::DrawEditorUI() {
     gloom_ = 1.0f;
     returnSequence_->Start(config_.dragonPos, config_.dragonRot, config_.cameraPos, config_.cameraRot,
                            kPreviewProgress);
-    UIManager::GetInstance()->SetGlobalAlpha(0.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(0.0f);
   }
   ImGui::SliderFloat("Gloom", &gloom_, 0.0f, 1.0f);
   ImGui::ColorEdit3("Gloom Zenith", &config_.gloomZenithColor.x);

@@ -17,20 +17,20 @@ void BehaviorSineWave::Update(Enemy* enemy) {
         rightDirection_ = enemy->GetBaseRight();
         prevBasePos_ = enemy->GetBasePosition();
         if (!enemy->GetCamera()) {
-            Vector3 moveDir = enemy->GetMoveDirection();
+            Engine::Vector3 moveDir = enemy->GetMoveDirection();
             moveDirection_ = { moveDir.x, moveDir.y, moveDir.z };
             rightDirection_ = { 1.0f, 0.0f, 0.0f };
         }
     }
 
     // 前進量（カメラがあるときはレールがこのフレームに進んだ分だけ進み、カメラからの奥行きを保つ）
-    Vector3 forwardStep = { moveDirection_.x * flySpeed, moveDirection_.y * flySpeed, moveDirection_.z * flySpeed };
+    Engine::Vector3 forwardStep = { moveDirection_.x * flySpeed, moveDirection_.y * flySpeed, moveDirection_.z * flySpeed };
 
     // カメラの最新基準方向を取得（レールのカーブに自然に追従）
     if (enemy->GetCamera()) {
         moveDirection_ = enemy->GetBaseForward();
         rightDirection_ = enemy->GetBaseRight();
-        const Vector3& basePos = enemy->GetBasePosition();
+        const Engine::Vector3& basePos = enemy->GetBasePosition();
         forwardStep = { basePos.x - prevBasePos_.x, basePos.y - prevBasePos_.y, basePos.z - prevBasePos_.z };
         prevBasePos_ = basePos;
     }
@@ -47,7 +47,7 @@ void BehaviorSineWave::Update(Enemy* enemy) {
     float lateralSpeed = crossDir * config_.lateralSpeed;
 
     // コサイン波による上下方向の周期運動。追従遅延の間は上下に動かず、出現した高さを中心にうねる
-    Vector3 upDir = enemy->GetBaseUp();
+    Engine::Vector3 upDir = enemy->GetBaseUp();
     float waveSpeed = (aliveTime < phaseDelay) ? 0.0f : std::cos(t * config_.waveFrequency) * config_.waveSpeed;
 
     // 前進 ＋ 横断 ＋ 上下うねりの合成移動
@@ -56,7 +56,7 @@ void BehaviorSineWave::Update(Enemy* enemy) {
     enemy->GetTransform().translate.z += forwardStep.z + rightDirection_.z * lateralSpeed + upDir.z * waveSpeed;
 
     // 進行方向ベクトルに合わせて機首（Y回転）をスムーズに向ける
-    Vector3 totalMoveDir = {
+    Engine::Vector3 totalMoveDir = {
         forwardStep.x + rightDirection_.x * lateralSpeed,
         forwardStep.y + rightDirection_.y * lateralSpeed + upDir.y * waveSpeed,
         forwardStep.z + rightDirection_.z * lateralSpeed

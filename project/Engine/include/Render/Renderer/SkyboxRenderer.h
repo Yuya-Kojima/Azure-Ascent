@@ -1,6 +1,8 @@
 #pragma once
 #include "Core/Dx12Core.h"
 
+namespace Engine {
+
 class SkyboxRenderer {
 
 public:
@@ -12,11 +14,11 @@ public:
     kRootParameterCount_ = 3,
   };
 
-  void Initialize(Dx12Core *dx12Core);
+  void Initialize(Engine::Dx12Core *dx12Core);
   void Begin();
 
 private:
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
   Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState_ = nullptr;
@@ -25,5 +27,7 @@ private:
   void CreatePSO();
 
 public:
-  Dx12Core *GetDx12Core() const { return dx12Core_; }
+  Engine::Dx12Core *GetDx12Core() const { return dx12Core_; }
 };
+
+} // namespace Engine

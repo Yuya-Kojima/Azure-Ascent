@@ -7,14 +7,16 @@
 #include "Math/MathUtil.h"
 #include <cassert>
 
-void TiledLightCuller::Initialize(Dx12Core *dx12Core, SrvManager *srvManager, LightManager *lightManager) {
+namespace Engine {
+
+void TiledLightCuller::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager, LightManager *lightManager) {
 	dx12Core_ = dx12Core;
 	srvManager_ = srvManager;
 	lightManager_ = lightManager;
 
 	// 3D はいつも画面と同じ大きさの絵に描くので、マスもその大きさで切る（端のはみ出しは切り上げ）
-	screenWidth_ = WindowSystem::kClientWidth;
-	screenHeight_ = WindowSystem::kClientHeight;
+	screenWidth_ = Engine::WindowSystem::kClientWidth;
+	screenHeight_ = Engine::WindowSystem::kClientHeight;
 	tileCountX_ = (screenWidth_ + kTileSize_ - 1) / kTileSize_;
 	tileCountY_ = (screenHeight_ + kTileSize_ - 1) / kTileSize_;
 
@@ -123,7 +125,7 @@ void TiledLightCuller::CreateComputePipeline() {
 	pipelineState_ = dx12Core_->CreateComputePipeline(rootSignature_, L"resources/shaders/LightCulling.CS.hlsl");
 
 	// 定数バッファは 256 バイト単位で作る
-	const size_t paramsSize = AlignConstantBufferSize(sizeof(CullingParams));
+	const size_t paramsSize = Engine::AlignConstantBufferSize(sizeof(CullingParams));
 	paramsResource_ = dx12Core_->CreateBufferResource(paramsSize);
 	paramsResource_->Map(0, nullptr, reinterpret_cast<void **>(&paramsData_));
 	*paramsData_ = {};
@@ -180,10 +182,10 @@ void TiledLightCuller::Dispatch(const ICamera *camera) {
 	}
 
 	// 定数: カメラの行列と、ライトの数・マスの数・画面の大きさ
-	const Matrix4x4 projectionInverse = Inverse(camera->GetProjectionMatrix());
+	const Engine::Matrix4x4 projectionInverse = Engine::Inverse(camera->GetProjectionMatrix());
 	paramsData_->view = camera->GetViewMatrix();
 	paramsData_->projectionInverse = projectionInverse;
-	paramsData_->nearZ = TransformPoint(Vector3{0.0f, 0.0f, 0.0f}, projectionInverse).z;
+	paramsData_->nearZ = Engine::TransformPoint(Engine::Vector3{0.0f, 0.0f, 0.0f}, projectionInverse).z;
 	paramsData_->tileCountX = tileCountX_;
 	paramsData_->tileCountY = tileCountY_;
 	paramsData_->pointLightCount = lightManager_->GetPointLightCount();
@@ -221,3 +223,5 @@ void TiledLightCuller::Dispatch(const ICamera *camera) {
 	toSrv.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	commandList->ResourceBarrier(1, &toSrv);
 }
+
+} // namespace Engine

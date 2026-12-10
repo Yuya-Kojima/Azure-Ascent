@@ -17,11 +17,11 @@ const float kGravity = 9.8f;
 // 横の回転に入る速さとして扱う、最も遅い速さ（0 で割らない）
 const float kMinTurnSpeed = 1.0f;
 // 真上
-const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
+const Engine::Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // 度をラジアンに直す倍率
-constexpr float kRadPerDeg = kPi / kHalfCircleDegrees;
+constexpr float kRadPerDeg = Engine::kPi / Engine::kHalfCircleDegrees;
 // ラジアンを度に直す倍率
-constexpr float kDegPerRad = kHalfCircleDegrees / kPi;
+constexpr float kDegPerRad = Engine::kHalfCircleDegrees / Engine::kPi;
 // 旋回半径を求めるときの傾きの最小値（ラジアン。0 で割らない）
 constexpr float kMinBankForRadius = 0.01f;
 // 通り過ぎたと見なす近さ（届いたと見なす半径の倍率）
@@ -40,7 +40,7 @@ constexpr int kOutAbove = 3;        // 上の外
 constexpr int kOutBelow = 4;        // 下の外
 
 float WrapAngle(float angle) {
-  return std::remainder(angle, kTwoPi);
+  return std::remainder(angle, Engine::kTwoPi);
 }
 
 float Uniform(std::mt19937 &random, float min, float max) {
@@ -48,20 +48,20 @@ float Uniform(std::mt19937 &random, float min, float max) {
 }
 } // namespace
 
-void ClearFlight::Reset(const Vector3 &cameraPos, const Vector3 &right,
-                        const Vector3 &forward, const Vector3 &baseLook,
-                        const Vector3 &sunDir, float fovY) {
+void ClearFlight::Reset(const Engine::Vector3 &cameraPos, const Engine::Vector3 &right,
+                        const Engine::Vector3 &forward, const Engine::Vector3 &baseLook,
+                        const Engine::Vector3 &sunDir, float fovY) {
   cameraPos_ = cameraPos;
   // 止まった画面の上下・左右の半分の角度（画面の横と縦の比から）
   const float toDegrees = kDegPerRad;
-  const float aspect = WindowSystem::kClientAspectRatio;
+  const float aspect = Engine::WindowSystem::kClientAspectRatio;
   const float tanHalfPitch = std::tan(fovY * 0.5f);
   frameHalfPitchDeg_ = std::atan(tanHalfPitch) * toDegrees;
   frameHalfYawDeg_ = std::atan(tanHalfPitch * aspect) * toDegrees;
   right_ = right;
   forward_ = forward;
-  baseLook_ = Normalize(baseLook);
-  sunDir_ = Normalize(sunDir);
+  baseLook_ = Engine::Normalize(baseLook);
+  sunDir_ = Engine::Normalize(sunDir);
 
   time_ = 0.0f;
   random_.seed(kRandomSeed);
@@ -86,7 +86,7 @@ void ClearFlight::Reset(const Vector3 &cameraPos, const Vector3 &right,
   waypoint_ = Waypoint::NearPass;
   target_ = FromCamera(nearPassOffset_);
   targetTimer_ = 0.0f;
-  const Vector3 toTarget = target_ - position_;
+  const Engine::Vector3 toTarget = target_ - position_;
   yaw_ = std::atan2(toTarget.x, toTarget.z);
   pitch_ = std::atan2(toTarget.y,
                       std::sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z));
@@ -95,12 +95,12 @@ void ClearFlight::Reset(const Vector3 &cameraPos, const Vector3 &right,
   StepWing();
 }
 
-Vector3 ClearFlight::FromCamera(const Vector3 &offset) const {
+Engine::Vector3 ClearFlight::FromCamera(const Engine::Vector3 &offset) const {
   return cameraPos_ + right_ * offset.x + kWorldUp * offset.y +
          forward_ * offset.z;
 }
 
-Vector3 ClearFlight::Direction() const {
+Engine::Vector3 ClearFlight::Direction() const {
   return {std::sin(yaw_) * std::cos(pitch_), std::sin(pitch_),
           std::cos(yaw_) * std::cos(pitch_)};
 }
@@ -111,32 +111,32 @@ float ClearFlight::TurnRadius() const {
   return speed_ * speed_ / (kGravity * tanBank);
 }
 
-Vector3 ClearFlight::GetRotation() const {
+Engine::Vector3 ClearFlight::GetRotation() const {
   // 横の回転：rollSec_ かけて一回転（始めと終わりをゆるめる）
   float roll = 0.0f;
   if (rollTimer_ >= 0.0f && rollSec_ > 0.0f) {
     const float t = std::clamp(rollTimer_ / rollSec_, 0.0f, 1.0f);
-    roll = rollSide_ * kTwoPi * EaseInOutCubic(t);
+    roll = rollSide_ * Engine::kTwoPi * Engine::EaseInOutCubic(t);
   }
   // モデルの x 回転は下向きが正
   // 減速の間は、進む向きより体を brakePitch_ だけ起こす
   return {-(pitch_ + brakePitch_ * brake_), yaw_, bankSign_ * (bank_ + roll)};
 }
 
-Matrix4x4 ClearFlight::MakeOrientationMatrix() const {
+Engine::Matrix4x4 ClearFlight::MakeOrientationMatrix() const {
   // 角度の回転は x → y → z の順に掛かり z が世界の奥の軸まわりになるので、z → x → y の順で組む
-  const Vector3 rotate = GetRotation();
-  return Multiply(MakeRotateZMatrix(rotate.z),
-                  Multiply(MakeRotateXMatrix(rotate.x), MakeRotateYMatrix(rotate.y)));
+  const Engine::Vector3 rotate = GetRotation();
+  return Engine::Multiply(Engine::MakeRotateZMatrix(rotate.z),
+                  Engine::Multiply(Engine::MakeRotateXMatrix(rotate.x), Engine::MakeRotateYMatrix(rotate.y)));
 }
 
-Quaternion ClearFlight::GetOrientation() const {
-  return MakeRotationFromMatrix(MakeOrientationMatrix());
+Engine::Quaternion ClearFlight::GetOrientation() const {
+  return Engine::MakeRotationFromMatrix(MakeOrientationMatrix());
 }
 
-Vector3 ClearFlight::GetModelPosition() const {
+Engine::Vector3 ClearFlight::GetModelPosition() const {
   // 回していないときの中心（position_ + bodyPivot_）が、回しても動かないように原点をずらす
-  return position_ + bodyPivot_ - TransformNormal(bodyPivot_, MakeOrientationMatrix());
+  return position_ + bodyPivot_ - Engine::TransformNormal(bodyPivot_, MakeOrientationMatrix());
 }
 
 void ClearFlight::Step(float dt) {
@@ -146,15 +146,15 @@ void ClearFlight::Step(float dt) {
   //===========================
   // 点に着いた（近づいた・通り過ぎた・時間切れ）ら、次の点へ
   //===========================
-  const Vector3 toTarget = target_ - position_;
-  const float distance = Length(toTarget);
+  const Engine::Vector3 toTarget = target_ - position_;
+  const float distance = Engine::Length(toTarget);
   // 通り過ぎた：近くで、点が前から passAngleDeg_ より横・後ろにある（自由に飛ぶ間。決まった経路は真横より後ろ）
   const float toRadians = kRadPerDeg;
   const float passDot = waypoint_ == Waypoint::Wander
                             ? std::cos(passAngleDeg_ * toRadians)
                             : 0.0f;
   const bool passed = distance < reachRadius_ * kPassCheckRadiusScale &&
-                      Dot(toTarget, Direction()) < passDot * distance;
+                      Engine::Dot(toTarget, Direction()) < passDot * distance;
   const bool arrived =
       distance < reachRadius_ || passed || targetTimer_ > targetTimeout_;
   if (arrived) {
@@ -180,25 +180,25 @@ void ClearFlight::Step(float dt) {
   }
 }
 
-void ClearFlight::GetTopView(Vector3 &translate, Vector3 &rotate) const {
+void ClearFlight::GetTopView(Engine::Vector3 &translate, Engine::Vector3 &rotate) const {
   const float kHeight = 90.0f;      // カメラの真上の高さ（m）
   const float kAhead = 15.0f;       // 止まる向きの前へずらす距離（m）
   const float kLookDown = 1.55f;    // 見下ろす角度（ラジアン。真下の少し手前）
-  const Vector3 look = hasResultLook_ ? resultLook_ : baseLook_;
+  const Engine::Vector3 look = hasResultLook_ ? resultLook_ : baseLook_;
   const float yaw = std::atan2(look.x, look.z);
-  const Vector3 horizontal = {std::sin(yaw), 0.0f, std::cos(yaw)};
+  const Engine::Vector3 horizontal = {std::sin(yaw), 0.0f, std::cos(yaw)};
   translate = cameraPos_ + horizontal * kAhead + kWorldUp * kHeight;
   rotate = {kLookDown, yaw, 0.0f};
 }
 
-void ClearFlight::DrawDebugLines(LineRenderer &lines) const {
-  const Vector4 kTrailColor = {1.0f, 0.9f, 0.1f, 1.0f};
-  const Vector4 kTargetColor = {1.0f, 0.1f, 0.1f, 1.0f};
-  const Vector4 kFrameColor = {1.0f, 1.0f, 1.0f, 1.0f};
-  const Vector4 kBoardColor = {1.0f, 0.5f, 0.0f, 1.0f};
+void ClearFlight::DrawDebugLines(Engine::LineRenderer &lines) const {
+  const Engine::Vector4 kTrailColor = {1.0f, 0.9f, 0.1f, 1.0f};
+  const Engine::Vector4 kTargetColor = {1.0f, 0.1f, 0.1f, 1.0f};
+  const Engine::Vector4 kFrameColor = {1.0f, 1.0f, 1.0f, 1.0f};
+  const Engine::Vector4 kBoardColor = {1.0f, 0.5f, 0.0f, 1.0f};
   const float kTargetSize = 1.5f;  // 行き先の印の腕の長さ（m）
   const float kFrameDepth = 35.0f; // 画面の枠を描く奥行き（m）
-  const Vector4 kToTargetColor = {1.0f, 0.4f, 0.4f, 1.0f}; // 今の位置から行き先への線の色
+  const Engine::Vector4 kToTargetColor = {1.0f, 0.4f, 0.4f, 1.0f}; // 今の位置から行き先への線の色
 
   // 通った跡と、今の位置から行き先へ
   for (size_t i = 1; i < trail_.size(); ++i) {
@@ -208,27 +208,27 @@ void ClearFlight::DrawDebugLines(LineRenderer &lines) const {
     lines.DrawLine(trail_.back(), position_, kTrailColor);
   }
   lines.DrawLine(position_, target_, kToTargetColor);
-  lines.DrawLine(target_ - Vector3{kTargetSize, 0.0f, 0.0f},
-                 target_ + Vector3{kTargetSize, 0.0f, 0.0f}, kTargetColor);
-  lines.DrawLine(target_ - Vector3{0.0f, kTargetSize, 0.0f},
-                 target_ + Vector3{0.0f, kTargetSize, 0.0f}, kTargetColor);
-  lines.DrawLine(target_ - Vector3{0.0f, 0.0f, kTargetSize},
-                 target_ + Vector3{0.0f, 0.0f, kTargetSize}, kTargetColor);
+  lines.DrawLine(target_ - Engine::Vector3{kTargetSize, 0.0f, 0.0f},
+                 target_ + Engine::Vector3{kTargetSize, 0.0f, 0.0f}, kTargetColor);
+  lines.DrawLine(target_ - Engine::Vector3{0.0f, kTargetSize, 0.0f},
+                 target_ + Engine::Vector3{0.0f, kTargetSize, 0.0f}, kTargetColor);
+  lines.DrawLine(target_ - Engine::Vector3{0.0f, 0.0f, kTargetSize},
+                 target_ + Engine::Vector3{0.0f, 0.0f, kTargetSize}, kTargetColor);
 
   // リザルトの間に止まる画面の枠（カメラから kFrameDepth 奥）と、板の左端
   if (!hasResultLook_) {
     return;
   }
   const float toRadians = kRadPerDeg;
-  const Vector3 right = Normalize(Cross(kWorldUp, resultLook_));
-  const Vector3 up = Cross(resultLook_, right);
+  const Engine::Vector3 right = Engine::Normalize(Engine::Cross(kWorldUp, resultLook_));
+  const Engine::Vector3 up = Engine::Cross(resultLook_, right);
   const float halfWidth = kFrameDepth * std::tan(frameHalfYawDeg_ * toRadians);
   const float halfHeight = kFrameDepth * std::tan(frameHalfPitchDeg_ * toRadians);
-  const Vector3 center = cameraPos_ + resultLook_ * kFrameDepth;
+  const Engine::Vector3 center = cameraPos_ + resultLook_ * kFrameDepth;
   auto corner = [&](float x, float y) {
     return center + right * (halfWidth * x) + up * (halfHeight * y);
   };
-  const Vector3 corners[kFrameCornerCount] = {corner(-1.0f, -1.0f), corner(1.0f, -1.0f),
+  const Engine::Vector3 corners[kFrameCornerCount] = {corner(-1.0f, -1.0f), corner(1.0f, -1.0f),
                               corner(1.0f, 1.0f), corner(-1.0f, 1.0f)};
   for (int i = 0; i < kFrameCornerCount; ++i) {
     lines.DrawLine(corners[i], corners[(i + 1) % kFrameCornerCount], kFrameColor);
@@ -242,14 +242,14 @@ void ClearFlight::StepResultStats(float dt) {
   ResultStats &stats = resultStats_;
   stats.total += dt;
   const float toRadians = kRadPerDeg;
-  const Vector3 toPosition = position_ - cameraPos_;
-  const float depth = Dot(toPosition, resultLook_);
+  const Engine::Vector3 toPosition = position_ - cameraPos_;
+  const float depth = Engine::Dot(toPosition, resultLook_);
   // 画面の横の位置（-1: 左端 〜 1: 右端）。板の左端より右なら板の裏
   bool isBehindBoard = false;
   const bool isInFrame = IsInResultFrame(position_);
   if (isInFrame) {
-    const Vector3 right = Normalize(Cross(kWorldUp, resultLook_));
-    const float screenX = Dot(toPosition, right) / depth /
+    const Engine::Vector3 right = Engine::Normalize(Engine::Cross(kWorldUp, resultLook_));
+    const float screenX = Engine::Dot(toPosition, right) / depth /
                           std::tan(frameHalfYawDeg_ * toRadians);
     isBehindBoard = screenX > boardLeftNdc_;
   }
@@ -263,11 +263,11 @@ void ClearFlight::StepResultStats(float dt) {
     // どちらの外か：カメラの後ろ、または画面の端からはみ出した割合が大きい方
     int where = kOutBehindCamera;
     if (depth > 0.0f) {
-      const Vector3 right = Normalize(Cross(kWorldUp, resultLook_));
-      const Vector3 up = Cross(resultLook_, right);
-      const float screenX = Dot(toPosition, right) / depth /
+      const Engine::Vector3 right = Engine::Normalize(Engine::Cross(kWorldUp, resultLook_));
+      const Engine::Vector3 up = Engine::Cross(resultLook_, right);
+      const float screenX = Engine::Dot(toPosition, right) / depth /
                             std::tan(frameHalfYawDeg_ * toRadians);
-      const float screenY = Dot(toPosition, up) / depth /
+      const float screenY = Engine::Dot(toPosition, up) / depth /
                             std::tan(frameHalfPitchDeg_ * toRadians);
       if (std::abs(screenX) >= std::abs(screenY)) {
         where = screenX < 0.0f ? kOutLeft : kOutRight;
@@ -330,7 +330,7 @@ void ClearFlight::NextWaypoint() {
   }
 }
 
-Vector3 ClearFlight::PickWanderTarget() {
+Engine::Vector3 ClearFlight::PickWanderTarget() {
   if (hasResultLook_) {
     return PickResultTarget();
   }
@@ -338,12 +338,12 @@ Vector3 ClearFlight::PickWanderTarget() {
   lastBand_ = PickBand();
   wanderSide_ = -wanderSide_;
   const int kMaxTries = 16;
-  Vector3 target = position_;
+  Engine::Vector3 target = position_;
   for (int i = 0; i < kMaxTries; ++i) {
     target = PickPointInBand(lastBand_, wanderSide_);
     // 曲がる半径より近い点は、回り込まないと届かないので選ばない
     const float minHop = (std::max)(minHopDistance_, TurnRadius() * 2.0f);
-    if (Length(target - position_) >= minHop) {
+    if (Engine::Length(target - position_) >= minHop) {
       return target;
     }
   }
@@ -369,7 +369,7 @@ ClearFlight::Band ClearFlight::PickBand() {
   return Band::Mid;
 }
 
-Vector3 ClearFlight::PickPointInBand(Band band, float side) {
+Engine::Vector3 ClearFlight::PickPointInBand(Band band, float side) {
   if (band == Band::Near) {
     // カメラの脇（side の側）を抜ける点
     return FromCamera({side * Uniform(random_, nearSide_.x, nearSide_.y),
@@ -387,47 +387,47 @@ Vector3 ClearFlight::PickPointInBand(Band band, float side) {
   const float distance =
       isFar ? Uniform(random_, farMinDistance_, farMaxDistance_)
             : Uniform(random_, midMinDistance_, midMaxDistance_);
-  const Vector3 direction = {std::sin(yaw) * std::cos(elevation),
+  const Engine::Vector3 direction = {std::sin(yaw) * std::cos(elevation),
                              std::sin(elevation),
                              std::cos(yaw) * std::cos(elevation)};
   return cameraPos_ + direction * distance;
 }
 
-bool ClearFlight::IsInResultFrame(const Vector3 &position) const {
+bool ClearFlight::IsInResultFrame(const Engine::Vector3 &position) const {
   return IsInFrame(position, resultLook_);
 }
 
-bool ClearFlight::IsInFrame(const Vector3 &position, const Vector3 &look) const {
+bool ClearFlight::IsInFrame(const Engine::Vector3 &position, const Engine::Vector3 &look) const {
   // look を奥、水平な右を右とした画面の座標で、端の角度の内側か
-  const Vector3 forward = look;
-  const Vector3 right = Normalize(Cross(kWorldUp, forward));
-  const Vector3 up = Cross(forward, right);
-  const Vector3 toPosition = position - cameraPos_;
-  const float depth = Dot(toPosition, forward);
+  const Engine::Vector3 forward = look;
+  const Engine::Vector3 right = Engine::Normalize(Engine::Cross(kWorldUp, forward));
+  const Engine::Vector3 up = Engine::Cross(forward, right);
+  const Engine::Vector3 toPosition = position - cameraPos_;
+  const float depth = Engine::Dot(toPosition, forward);
   if (depth <= 0.0f) {
     return false;
   }
   const float toRadians = kRadPerDeg;
-  return std::abs(Dot(toPosition, right)) / depth <
+  return std::abs(Engine::Dot(toPosition, right)) / depth <
              std::tan(frameHalfYawDeg_ * toRadians) &&
-         std::abs(Dot(toPosition, up)) / depth <
+         std::abs(Engine::Dot(toPosition, up)) / depth <
              std::tan(frameHalfPitchDeg_ * toRadians);
 }
 
-Vector3 ClearFlight::PickResultTarget() {
+Engine::Vector3 ClearFlight::PickResultTarget() {
   //===========================
   // 候補を resultCandidates_ 個作り、選ばれやすさの重みで 1 つ選ぶ（今の位置に近すぎる候補は選ばない）
   //===========================
   const int count = (std::max)(static_cast<int>(resultCandidates_), 1);
   // 曲がる半径より近い点は、回り込まないと届かないので選ばない
   const float minHop = (std::max)(minHopDistance_, TurnRadius() * 2.0f);
-  std::vector<Vector3> candidates(count);
+  std::vector<Engine::Vector3> candidates(count);
   std::vector<ResultLeg> legs(count);
   std::vector<float> weights(count);
   float total = 0.0f;
   for (int i = 0; i < count; ++i) {
     candidates[i] = MakeResultCandidate(legs[i]);
-    weights[i] = Length(candidates[i] - position_) < minHop
+    weights[i] = Engine::Length(candidates[i] - position_) < minHop
                      ? 0.0f
                      : ResultCandidateWeight(candidates[i]);
     total += weights[i];
@@ -447,7 +447,7 @@ Vector3 ClearFlight::PickResultTarget() {
   return candidates[chosen];
 }
 
-Vector3 ClearFlight::MakeResultCandidate(ResultLeg &leg) {
+Engine::Vector3 ClearFlight::MakeResultCandidate(ResultLeg &leg) {
   // resultPassChance_ の割合で、カメラのすぐ脇を抜ける点
   if (Uniform(random_, 0.0f, 1.0f) < resultPassChance_) {
     leg = ResultLeg::Pass;
@@ -463,7 +463,7 @@ Vector3 ClearFlight::MakeResultCandidate(ResultLeg &leg) {
   const float yawRange = frameHalfYawDeg_ + resultYawMarginDeg_;
   const float maxElevation =
       lookPitchDeg + frameHalfPitchDeg_ + resultPitchMarginDeg_;
-  Vector3 candidate = FromResultView(
+  Engine::Vector3 candidate = FromResultView(
       Uniform(random_, -yawRange, yawRange),
       Uniform(random_, resultMinElevationDeg_, maxElevation),
       Uniform(random_, resultDistance_.x, resultDistance_.y));
@@ -472,7 +472,7 @@ Vector3 ClearFlight::MakeResultCandidate(ResultLeg &leg) {
   return candidate;
 }
 
-float ClearFlight::ResultCandidateWeight(const Vector3 &candidate) const {
+float ClearFlight::ResultCandidateWeight(const Engine::Vector3 &candidate) const {
   //===========================
   // 最近通った場所（通った跡の直近 recentSec_ 秒）に近いほど選ばれにくい
   //===========================
@@ -481,18 +481,18 @@ float ClearFlight::ResultCandidateWeight(const Vector3 &candidate) const {
       trail_.size(), static_cast<size_t>((std::max)(recentSec_, 0.0f) / kTrailInterval));
   float nearest = recentRadius_;
   for (size_t i = trail_.size() - recentCount; i < trail_.size(); i += kStride) {
-    nearest = (std::min)(nearest, Length(trail_[i] - candidate));
+    nearest = (std::min)(nearest, Engine::Length(trail_[i] - candidate));
   }
   const float away = std::clamp(nearest / (std::max)(recentRadius_, kDivEpsilon), 0.0f, 1.0f);
-  float weight = Lerp(recentMinWeight_, 1.0f, away * away);
+  float weight = Engine::Lerp(recentMinWeight_, 1.0f, away * away);
 
   //===========================
   // 画面の左ほど選ばれやすく、板の裏に映る点は選ばれにくい
   //===========================
-  Vector2 screen{};
+  Engine::Vector2 screen{};
   if (ToResultScreen(candidate, screen)) {
     const float right = std::clamp((screen.x + 1.0f) * 0.5f, 0.0f, 1.0f);
-    weight *= Lerp(1.0f, rightWeight_, right);
+    weight *= Engine::Lerp(1.0f, rightWeight_, right);
     if (IsInResultFrame(candidate) && screen.x > boardLeftNdc_) {
       weight *= boardWeight_;
     }
@@ -500,31 +500,31 @@ float ClearFlight::ResultCandidateWeight(const Vector3 &candidate) const {
   return weight;
 }
 
-Vector3 ClearFlight::FromResultView(float yawDeg, float elevationDeg,
+Engine::Vector3 ClearFlight::FromResultView(float yawDeg, float elevationDeg,
                                     float distance) const {
   const float toRadians = kRadPerDeg;
   const float yaw = std::atan2(resultLook_.x, resultLook_.z) + yawDeg * toRadians;
-  const Vector3 horizontal = {std::sin(yaw), 0.0f, std::cos(yaw)};
+  const Engine::Vector3 horizontal = {std::sin(yaw), 0.0f, std::cos(yaw)};
   return cameraPos_ + horizontal * distance +
          kWorldUp * (distance * std::tan(elevationDeg * toRadians));
 }
 
-bool ClearFlight::ToResultScreen(const Vector3 &position, Vector2 &screen) const {
-  const Vector3 right = Normalize(Cross(kWorldUp, resultLook_));
-  const Vector3 up = Cross(resultLook_, right);
-  const Vector3 toPosition = position - cameraPos_;
-  const float depth = Dot(toPosition, resultLook_);
+bool ClearFlight::ToResultScreen(const Engine::Vector3 &position, Engine::Vector2 &screen) const {
+  const Engine::Vector3 right = Engine::Normalize(Engine::Cross(kWorldUp, resultLook_));
+  const Engine::Vector3 up = Engine::Cross(resultLook_, right);
+  const Engine::Vector3 toPosition = position - cameraPos_;
+  const float depth = Engine::Dot(toPosition, resultLook_);
   if (depth <= 0.0f) {
     return false;
   }
   const float toRadians = kRadPerDeg;
-  screen = {Dot(toPosition, right) / depth / std::tan(frameHalfYawDeg_ * toRadians),
-            Dot(toPosition, up) / depth / std::tan(frameHalfPitchDeg_ * toRadians)};
+  screen = {Engine::Dot(toPosition, right) / depth / std::tan(frameHalfYawDeg_ * toRadians),
+            Engine::Dot(toPosition, up) / depth / std::tan(frameHalfPitchDeg_ * toRadians)};
   return true;
 }
 
 void ClearFlight::StepSteering(float dt) {
-  const Vector3 toTarget = target_ - position_;
+  const Engine::Vector3 toTarget = target_ - position_;
   const float horizontal =
       std::sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
   constexpr float kSpreadYawGain = 0.3f;
@@ -570,7 +570,7 @@ float ClearFlight::CruiseSpeed() const {
 }
 
 void ClearFlight::StepSpeed(float dt) {
-  const Vector3 direction = Direction();
+  const Engine::Vector3 direction = Direction();
   const float up = direction.y;
   //===========================
   // 減速：行き先との向きのずれが大きいほど、翼を広げて体を起こし空気で減速する
@@ -578,9 +578,9 @@ void ClearFlight::StepSpeed(float dt) {
   float wantBrake = 0.0f;
   if (waypoint_ == Waypoint::Wander && spreadTimer_ <= 0.0f) {
     const float toDegrees = kDegPerRad;
-    const Vector3 toTarget = Normalize(target_ - position_);
+    const Engine::Vector3 toTarget = Engine::Normalize(target_ - position_);
     const float angleDeg =
-        std::acos(std::clamp(Dot(direction, toTarget), -1.0f, 1.0f)) * toDegrees;
+        std::acos(std::clamp(Engine::Dot(direction, toTarget), -1.0f, 1.0f)) * toDegrees;
     wantBrake = std::clamp((angleDeg - brakeStartDeg_) /
                                (std::max)(brakeFullDeg_ - brakeStartDeg_, kDivEpsilon),
                            0.0f, 1.0f);
@@ -641,8 +641,8 @@ void ClearFlight::StepWing() {
   const float flap = hasResultLook_ ? (std::max)(flap_, resultMinFlap_) : flap_;
   wing_.strength = spreadTimer_ > 0.0f
                        ? 0.0f
-                       : Lerp(glideStrength_, flapStrength_, flap) * (1.0f - brake_);
-  wing_.frequency = Lerp(glideFrequency_, flapFrequency_, flap);
+                       : Engine::Lerp(glideStrength_, flapStrength_, flap) * (1.0f - brake_);
+  wing_.frequency = Engine::Lerp(glideFrequency_, flapFrequency_, flap);
 }
 
 void ClearFlight::StepCamera(float dt) {
@@ -661,19 +661,19 @@ void ClearFlight::StepCamera(float dt) {
       resultStartLook_ = lookDir_;
       hasResultLook_ = true;
     }
-    const float settle = EaseInOutCubic(std::clamp(
+    const float settle = Engine::EaseInOutCubic(std::clamp(
         (time_ - resultTime_) / (std::max)(settleSec_, kDivEpsilon), 0.0f, 1.0f));
-    lookDir_ = Normalize(Lerp(resultStartLook_, resultLook_, settle));
+    lookDir_ = Engine::Normalize(Engine::Lerp(resultStartLook_, resultLook_, settle));
     return;
   }
 
   //===========================
   // 向きたい向き：元の向きとドラゴンの向きの間（ドラゴンが後ろへ行ったら元の向き）
   //===========================
-  const Vector3 toDragon = Normalize(position_ - cameraPos_);
-  Vector3 want = baseLook_;
-  if (Dot(toDragon, baseLook_) > behindDot_) {
-    want = Normalize(Lerp(baseLook_, toDragon, followWeight_));
+  const Engine::Vector3 toDragon = Engine::Normalize(position_ - cameraPos_);
+  Engine::Vector3 want = baseLook_;
+  if (Engine::Dot(toDragon, baseLook_) > behindDot_) {
+    want = Engine::Normalize(Engine::Lerp(baseLook_, toDragon, followWeight_));
   }
   // 下を向きすぎない
   const float minY = std::sin(minLookPitch_);
@@ -687,18 +687,18 @@ void ClearFlight::StepCamera(float dt) {
   // 遅れて向き、向きを変える速さは maxCameraRate_ まで（速いと追いつけずに外れる）
   //===========================
   const float blend = 1.0f - std::exp(-dt / (std::max)(cameraLag_, kDivEpsilon));
-  Vector3 next = Normalize(lookDir_ + (want - lookDir_) * blend);
-  const float angle = std::acos(std::clamp(Dot(lookDir_, next), -1.0f, 1.0f));
+  Engine::Vector3 next = Engine::Normalize(lookDir_ + (want - lookDir_) * blend);
+  const float angle = std::acos(std::clamp(Engine::Dot(lookDir_, next), -1.0f, 1.0f));
   const float maxAngle = maxCameraRate_ * dt;
   if (angle > maxAngle && angle > 0.0f) {
-    next = Normalize(lookDir_ + (next - lookDir_) * (maxAngle / angle));
+    next = Engine::Normalize(lookDir_ + (next - lookDir_) * (maxAngle / angle));
   }
   lookDir_ = next;
 }
 
 void ClearFlight::VisitConfigValues(
     const std::function<void(const std::string &key, float &value)> &visit) {
-  auto visitVector = [&](const std::string &key, Vector3 &value) {
+  auto visitVector = [&](const std::string &key, Engine::Vector3 &value) {
     visit(key + ".x", value.x);
     visit(key + ".y", value.y);
     visit(key + ".z", value.z);
@@ -712,7 +712,7 @@ void ClearFlight::VisitConfigValues(
   visitVector("nearPassAgainOffset", nearPassAgainOffset_);
   visitVector("overHeadOffset", overHeadOffset_);
   // 気ままに飛ぶ点を選ぶ帯
-  auto visitRange = [&](const std::string &key, Vector2 &value) {
+  auto visitRange = [&](const std::string &key, Engine::Vector2 &value) {
     visit(key + ".min", value.x);
     visit(key + ".max", value.y);
   };
@@ -810,7 +810,7 @@ void ClearFlight::DrawImGui() {
   ImGui::Text("Flight %.2f  [%s / %s]  dist %.0f  speed %.1f  flap %.2f  bank %.2f",
               time_, kWaypointNames[static_cast<int>(waypoint_)],
               kBandNames[static_cast<int>(lastBand_)],
-              Length(position_ - cameraPos_), speed_, flap_, bank_);
+              Engine::Length(position_ - cameraPos_), speed_, flap_, bank_);
   if (ImGui::TreeNode("Route")) {
     ImGui::DragFloat3("Start Offset", &startOffset_.x, 0.1f);
     ImGui::DragFloat("Start Speed", &startSpeed_, 0.1f, 0.0f, 80.0f);

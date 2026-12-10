@@ -5,6 +5,8 @@
 
 #pragma comment(lib, "xinput.lib")
 
+namespace Engine {
+
 namespace {
 // KeyCode ごとの DirectInput のキー番号（KeyCode の番号で引く。KeyCode と同じ順）
 constexpr BYTE kDikTable[] = {
@@ -226,3 +228,5 @@ void Input::UpdatePad_() {
     pads_[i].Update(buttons, lx, ly, rx, ry, lt, rt, connected);
   }
 }
+
+} // namespace Engine

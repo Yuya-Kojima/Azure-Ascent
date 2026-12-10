@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <vector>
 
+namespace Engine {
+
 class Cube {
 
 public:
@@ -17,3 +19,5 @@ public:
 private:
   std::vector<VertexData> vertices_;
 };
+
+} // namespace Engine
