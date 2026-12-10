@@ -115,11 +115,11 @@ void SkyboxRenderer::CreatePSO() {
   //========================
   // Shader
   //========================
-  IDxcBlob *vertexShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Skybox.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *pixelShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Skybox.PS.hlsl", L"ps_6_0");
   assert(pixelShaderBlob != nullptr);
 

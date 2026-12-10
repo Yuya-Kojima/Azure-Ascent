@@ -84,31 +84,6 @@ public:
 
   void StopAllSE();
 
-  // ↓ここからは旧サウンド用関数
-
-  ///// <summary>
-  ///// waveファイルを読み込む
-  ///// </summary>
-  ///// <param name="filename">ファイル名</param>
-  ///// <returns></returns>
-  // SoundData SoundLoadFile(const std::string &filename);
-
-  ///// <summary>
-  ///// 音声データの解放
-  ///// </summary>
-  ///// <param name="soundData"></param>
-  // void SoundUnload(SoundData *soundData);
-
-  ///// <summary>
-  ///// サウンド再生
-  ///// </summary>
-  ///// <param name="xAudio2">再生するためのxAudio2</param>
-  ///// <param
-  ///// name="soundData">音声データ(波形データ、サイズ、フォーマット)</param>
-  // void SoundPlayWave(IXAudio2 *xAudio2, const SoundData &soundData);
-
-  // void SoundPlayWave(const SoundData &soundData);
-
 private:
   SoundManager() = default;
   ~SoundManager() = default;
@@ -117,8 +92,6 @@ private:
 
 private:
   IXAudio2 *xAudio2_ = nullptr;
-
-  // std::vector<IXAudio2SourceVoice *> activeVoices_;
 
   std::unordered_map<std::string, SoundData> sounds_;
 

@@ -675,9 +675,8 @@ Dx12Core::CreateRootSignature(const D3D12_ROOT_SIGNATURE_DESC &desc) {
 Microsoft::WRL::ComPtr<ID3D12PipelineState> Dx12Core::CreateComputePipeline(
     const Microsoft::WRL::ComPtr<ID3D12RootSignature> &rootSignature,
     const std::wstring &computeShaderPath) {
-  // CompileShader が返す blob の持ち主はここなので、ComPtr に預けて最後に解放する
-  Microsoft::WRL::ComPtr<IDxcBlob> computeShaderBlob;
-  computeShaderBlob.Attach(CompileShader(computeShaderPath, L"cs_6_0"));
+  Microsoft::WRL::ComPtr<IDxcBlob> computeShaderBlob =
+      CompileShader(computeShaderPath, L"cs_6_0");
   assert(computeShaderBlob != nullptr);
 
   D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc{};
@@ -692,8 +691,8 @@ Microsoft::WRL::ComPtr<ID3D12PipelineState> Dx12Core::CreateComputePipeline(
   return pipelineState;
 }
 
-IDxcBlob *Dx12Core::CompileShader(const std::wstring &filePath,
-                                  const wchar_t *profile) {
+Microsoft::WRL::ComPtr<IDxcBlob>
+Dx12Core::CompileShader(const std::wstring &filePath, const wchar_t *profile) {
 
   //======================================
   // 1.hlslファイルを読む
@@ -780,7 +779,7 @@ IDxcBlob *Dx12Core::CompileShader(const std::wstring &filePath,
       L"Compile Succeeded, path:{}, profile:{}\n", filePath, profile)));
 
   // 実行用のバイナリを返却
-  return shaderBlob.Detach();
+  return shaderBlob;
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource>

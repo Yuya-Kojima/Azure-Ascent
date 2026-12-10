@@ -80,9 +80,9 @@ void Bloom::CreateFullscreenPipeline(
 
   rootSignature = dx12Core->CreateRootSignature(rootSignatureDesc);
 
-  IDxcBlob *vsBlob = dx12Core->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> vsBlob = dx12Core->CompileShader(
       L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0");
-  IDxcBlob *psBlob = dx12Core->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> psBlob = dx12Core->CompileShader(
       pixelShaderPath, L"ps_6_0");
 
   D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};

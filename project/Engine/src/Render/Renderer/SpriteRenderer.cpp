@@ -125,15 +125,15 @@ void SpriteRenderer::CreateSpritePSO() {
   rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
   // shaderをcompileする
-  IDxcBlob *vertexShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Sprite.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *pixelShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Sprite.PS.hlsl", L"ps_6_0");
   assert(pixelShaderBlob != nullptr);
 
-  IDxcBlob *uiEffectPixelShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> uiEffectPixelShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/UIEffect.PS.hlsl", L"ps_6_0");
   assert(uiEffectPixelShaderBlob != nullptr);
 

@@ -200,10 +200,10 @@ void ParticleManager::CreatePSO() {
   rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
   // shaderをcompileする
-  IDxcBlob *particleVertexShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> particleVertexShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Particle.VS.hlsl", L"vs_6_0");
 
-  IDxcBlob *particlePixelShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> particlePixelShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Particle.PS.hlsl", L"ps_6_0");
 
   // DepthStencilStateの設定

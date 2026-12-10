@@ -207,15 +207,15 @@ void Object3dRenderer::CreatePSO() {
   rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
   // shaderをcompileする
-  IDxcBlob *vertexShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *geometryShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> geometryShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.GS.hlsl", L"gs_6_0");
   assert(geometryShaderBlob != nullptr);
 
-  IDxcBlob *pixelShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.PS.hlsl", L"ps_6_0");
   assert(pixelShaderBlob != nullptr);
 
@@ -278,7 +278,7 @@ void Object3dRenderer::CreatePSO() {
   assert(SUCCEEDED(hr));
 
   // 深度だけの描画の PSO。ルートシグネチャ・VS・GS・ラスタライザは上と同じ物を使い、同じ位置に深度を書く
-  IDxcBlob *depthPrepassPixelShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> depthPrepassPixelShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.DepthPrepass.PS.hlsl", L"ps_6_0");
   assert(depthPrepassPixelShaderBlob != nullptr);
 

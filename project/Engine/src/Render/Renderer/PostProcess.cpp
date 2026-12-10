@@ -212,15 +212,15 @@ void PostProcess::CreatePSO() {
 
   // shaderをcompileする（コンパイル済みならそれを使う）
   if (!gVertexShaderBlob) {
-    gVertexShaderBlob.Attach(dx12Core_->CompileShader(
-        L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0"));
+    gVertexShaderBlob = dx12Core_->CompileShader(
+        L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0");
   }
   assert(gVertexShaderBlob != nullptr);
   IDxcBlob *vertexShaderBlob = gVertexShaderBlob.Get();
 
   if (!gPixelShaderBlob) {
-    gPixelShaderBlob.Attach(dx12Core_->CompileShader(
-        L"resources/shaders/PostProcess.PS.hlsl", L"ps_6_0"));
+    gPixelShaderBlob = dx12Core_->CompileShader(
+        L"resources/shaders/PostProcess.PS.hlsl", L"ps_6_0");
   }
   assert(gPixelShaderBlob != nullptr);
   IDxcBlob *pixelShaderBlob = gPixelShaderBlob.Get();

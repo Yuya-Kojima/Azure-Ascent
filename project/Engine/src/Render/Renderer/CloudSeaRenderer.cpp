@@ -126,15 +126,15 @@ void CloudSeaRenderer::CreatePSO() {
   //========================
   // Shader（画面全体の三角形）
   //========================
-  IDxcBlob *vertexShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *marchShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> marchShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/CloudSea.March.PS.hlsl", L"ps_6_0");
   assert(marchShaderBlob != nullptr);
 
-  IDxcBlob *compositeShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> compositeShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/CloudSea.Composite.PS.hlsl", L"ps_6_0");
   assert(compositeShaderBlob != nullptr);
 

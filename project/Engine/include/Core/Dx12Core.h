@@ -326,7 +326,7 @@ public:
   /// <param name="filePath">compileするshaderファイルへのパス</param>
   /// <param name="profile">compileに使用するprofile</param>
   /// <returns></returns>
-  IDxcBlob *CompileShader(const std::wstring &filePath, const wchar_t *profile);
+  Microsoft::WRL::ComPtr<IDxcBlob> CompileShader(const std::wstring &filePath, const wchar_t *profile);
 
   /// <summary>
   /// desc をシリアライズしてルートシグネチャを作る。失敗したらエラーの文をログに出して止める
