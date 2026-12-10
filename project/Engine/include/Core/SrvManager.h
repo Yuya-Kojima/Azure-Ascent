@@ -3,6 +3,8 @@
 #include "Core/SrvHandle.h"
 #include <vector>
 
+namespace Engine {
+
 /// <summary>
 /// CBV/SRV/UAV ヒープの番号を貸し出す。返された番号は空きリストに入り、次の Allocate で使い回す。
 /// 返した番号はすぐ次の持ち主に渡りうるので、返すのは GPU がその番号を使い終えた後に限る。
@@ -73,10 +75,10 @@ private:
   static const uint32_t kMaxSRVCount;
 
   // SRV用のディスクリプタサイズ
-  uint32_t descriptorSize;
+  uint32_t descriptorSize_;
 
   // SRV用ディスクリプタヒープ
-  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> descriptorHeap;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> descriptorHeap_;
 
   // まだ一度も貸していない番号の先頭
   uint32_t useIndex_ = 0;
@@ -92,6 +94,8 @@ private:
 
 public:
   ID3D12DescriptorHeap *GetDescriptorHeap() const {
-    return descriptorHeap.Get();
+    return descriptorHeap_.Get();
   }
 };
+
+} // namespace Engine

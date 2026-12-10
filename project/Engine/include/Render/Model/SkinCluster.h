@@ -8,6 +8,8 @@
 #include "Math/MathUtil.h"
 #include "Render/Model/Model.h"
 
+namespace Engine {
+
 class Dx12Core;
 class SrvManager;
 struct Skeleton;
@@ -21,8 +23,8 @@ struct VertexInfluence {
 };
 
 struct WellForGPU {
-    Matrix4x4 skeletonSpaceMatrix; // 位置用
-    Matrix4x4 skeletonSpaceInverseTransposeMatrix; // 法線用
+    Engine::Matrix4x4 skeletonSpaceMatrix; // 位置用
+    Engine::Matrix4x4 skeletonSpaceInverseTransposeMatrix; // 法線用
 };
 
 struct SkinningInformation {
@@ -31,28 +33,30 @@ struct SkinningInformation {
 
 
 struct SkinCluster {
-    std::vector<Matrix4x4> inverseBindPoseMatrices;
+    std::vector<Engine::Matrix4x4> inverseBindPoseMatrices;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> influenceResource;
     std::span<VertexInfluence> mappedInfluence;
     std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> influenceSrvHandle;
-    SrvHandle influenceSrv;
+    Engine::SrvHandle influenceSrv;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
     std::span<WellForGPU> mappedPalette;
     std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> paletteSrvHandle;
-    SrvHandle paletteSrv;
+    Engine::SrvHandle paletteSrv;
 
     std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> inputVertexSrvHandle;
-    SrvHandle inputVertexSrv;
+    Engine::SrvHandle inputVertexSrv;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> skinnedVertexResource;
     std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> skinnedVertexUavHandle;
-    SrvHandle skinnedVertexUav;
+    Engine::SrvHandle skinnedVertexUav;
     D3D12_VERTEX_BUFFER_VIEW skinnedVertexBufferView;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> skinningInformationResource;
 };
 
-SkinCluster CreateSkinCluster(Dx12Core* dx12Core, SrvManager* srvManager, const Skeleton& skeleton, Model* model);
+SkinCluster CreateSkinCluster(Engine::Dx12Core* dx12Core, Engine::SrvManager* srvManager, const Skeleton& skeleton, Model* model);
 void Update(SkinCluster& skinCluster, const Skeleton& skeleton);
+
+} // namespace Engine

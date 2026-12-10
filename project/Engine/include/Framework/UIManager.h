@@ -7,6 +7,8 @@
 
 struct ImVec2;
 
+namespace Engine {
+
 class Text;
 class Sprite;
 class SpriteRenderer;
@@ -22,29 +24,29 @@ public:
   std::string name = "Node";
   UINodeType type = UINodeType::Node;
 
-  Vector2 position = {0, 0};
-  Vector2 scale = {1, 1};
-  Vector2 anchorPoint = {0.0f, 0.0f};
+  Engine::Vector2 position = {0, 0};
+  Engine::Vector2 scale = {1, 1};
+  Engine::Vector2 anchorPoint = {0.0f, 0.0f};
 
   // Text specific
   std::string textString = "Text";
   std::string fontName = "Roboto";
-  Vector4 color = {1, 1, 1, 1};
-  std::unique_ptr<Text> textObject;
+  Engine::Vector4 color = {1, 1, 1, 1};
+  std::unique_ptr<Engine::Text> textObject;
 
   // Image specific
   std::string textureName = "";
-  std::unique_ptr<Sprite> spriteObject;
+  std::unique_ptr<Engine::Sprite> spriteObject;
 
   // Selectable properties
   bool isSelectable = false;
   bool isFocused = false;
-  Vector4 focusedColor = {1.0f, 1.0f, 0.0f, 1.0f};
+  Engine::Vector4 focusedColor = {1.0f, 1.0f, 0.0f, 1.0f};
 
   // Hierarchy
   std::vector<std::unique_ptr<UINode>> children;
 
-  virtual void Initialize(SpriteRenderer *renderer);
+  virtual void Initialize(Engine::SpriteRenderer *renderer);
   virtual void Update();
   virtual void Draw();
 };
@@ -53,13 +55,15 @@ class UIManager {
 public:
   static UIManager *GetInstance();
 
-  void Initialize(SpriteRenderer *renderer);
+  void Initialize(Engine::SpriteRenderer *renderer);
   void Finalize();
 
-  void Update(Input *input = nullptr);
+  void Update(Engine::Input *input = nullptr);
   void Draw();
   void DrawEditor();
-  void DrawEditorGizmo(const ImVec2 &screenPos, const ImVec2 &imageSize);
+#ifdef USE_IMGUI
+  void DrawEditorGizmo(ImVec2 screenPos, ImVec2 imageSize);
+#endif
 
   void Load(const std::string &filePath);
   void Save(const std::string &filePath);
@@ -81,8 +85,8 @@ public:
 private:
   UIManager() = default;
   ~UIManager() = default;
-  UIManager(UIManager &) = delete;
-  UIManager &operator=(UIManager &) = delete;
+  UIManager(const UIManager &) = delete;
+  UIManager &operator=(const UIManager &) = delete;
 
   void DrawNodeHierarchy(UINode *node);
   void DrawNodeProperties(UINode *node);
@@ -91,9 +95,11 @@ private:
   bool isEditorOpen_ = false;
   float globalAlpha_ = 1.0f;
 
-  SpriteRenderer *renderer_ = nullptr;
+  Engine::SpriteRenderer *renderer_ = nullptr;
   std::unique_ptr<UINode> rootNode_;
   std::string currentFilePath_ = "";
 
   UINode *selectedNode_ = nullptr;
 };
+
+} // namespace Engine

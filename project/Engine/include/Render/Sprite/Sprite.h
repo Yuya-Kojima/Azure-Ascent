@@ -7,8 +7,11 @@
 #include "Math/Vector4.h"
 #include <cassert>
 #include <d3d12.h>
+#include <memory>
 #include <string>
 #include <wrl.h>
+
+namespace Engine {
 
 class Dx12Core;
 
@@ -17,17 +20,17 @@ class SpriteRenderer;
 class Sprite {
 
   struct VertexData {
-    Vector4 position;
-    Vector2 texcoord;
+    Engine::Vector4 position;
+    Engine::Vector2 texcoord;
   };
 
   struct Material {
-    Vector4 color;
-    Matrix4x4 uvTransform;
+    Engine::Vector4 color;
+    Engine::Matrix4x4 uvTransform;
   };
 
   struct TransformationMatrix {
-    Matrix4x4 WVP;
+    Engine::Matrix4x4 WVP;
   };
 
   struct UIEffectParams {
@@ -45,11 +48,18 @@ class Sprite {
     float glowStrength; // ディゾルブの縁の光の強さ 0〜1
     float dissolveDescend; // ディゾルブの縦の動きを上下逆にするか（0 = 上から, 1 = 下から）
     float padding[3];      // 次の Vector4 を 16 バイトの区切りから始めるための詰め物
-    Vector4 cloudShadowColor; // 雲ディゾルブの影の色（rgb、画面で見える値 sRGB）
-    Vector4 cloudGlowColor;   // 雲ディゾルブの縁の光の色（rgb、画面で見える値 sRGB）
+    Engine::Vector4 cloudShadowColor; // 雲ディゾルブの影の色（rgb、画面で見える値 sRGB）
+    Engine::Vector4 cloudGlowColor;   // 雲ディゾルブの縁の光の色（rgb、画面で見える値 sRGB）
   };
 
 public:
+  /// <summary>
+  /// 画像 textureFilePath のスプライトを作って初期化し、基準点を anchor にして返す
+  /// </summary>
+  static std::unique_ptr<Sprite> Create(SpriteRenderer *spriteRenderer,
+                                        const std::string &textureFilePath,
+                                        Engine::Vector2 anchor);
+
   /// <summary>
   /// 初期化
   /// </summary>
@@ -59,7 +69,7 @@ public:
   /// <summary>
   /// 更新処理
   /// </summary>
-  void Update(Transform uvTransform);
+  void Update(const Engine::Transform &uvTransform);
 
   /// <summary>
   /// 描画処理
@@ -85,12 +95,12 @@ public:
   /// <summary>
   /// 雲ディゾルブの影の色と縁の光の色を設定する（rgb、画面で見える値 sRGB）
   /// </summary>
-  void SetCloudShadeColors(const Vector4 &shadowColor, const Vector4 &glowColor);
+  void SetCloudShadeColors(const Engine::Vector4 &shadowColor, const Engine::Vector4 &glowColor);
 
 private:
   SpriteRenderer *spriteRenderer_ = nullptr;
 
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
   // テクスチャ番号
   // uint32_t textureIndex_ = 0;
@@ -105,12 +115,12 @@ private:
   -----------------------*/
 
   // バッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource = nullptr;
-  Microsoft::WRL::ComPtr<ID3D12Resource> indexResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_ = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  VertexData *vertexData = nullptr;
-  uint32_t *indexData = nullptr;
+  VertexData *vertexData_ = nullptr;
+  uint32_t *indexData_ = nullptr;
 
   // バッファリソースの使い道を補足するバッファビュー
   D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
@@ -120,19 +130,19 @@ private:
   ----------------------------*/
 
   // マテリアルバッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> materialResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  Material *materialData = nullptr;
+  Material *materialData_ = nullptr;
 
   /* 座標変換行列データ
   -----------------------------*/
 
   // バッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> transformationMatrixResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  TransformationMatrix *transformationMatrixData = nullptr;
+  TransformationMatrix *transformationMatrixData_ = nullptr;
 
   /// <summary>
   /// 頂点データを作成
@@ -159,23 +169,23 @@ private:
   UIEffectParams *uiEffectParamsData_ = nullptr;
 
 private:
-  Transform transform_{
+  Engine::Transform transform_{
       {1.0f, 1.0f, 1.0f},
       {0.0f, 0.0f, 0.0f},
       {0.0f, 0.0f, 0.0f},
   };
 
   // アンカーポイント
-  Vector2 anchorPoint = {0.0f, 0.0f};
+  Engine::Vector2 anchorPoint_ = {0.0f, 0.0f};
 
-  Vector2 size_{100.0f, 100.0f};
+  Engine::Vector2 size_{100.0f, 100.0f};
 
 public:
   /// <summary>
   /// positionのゲッター
   /// </summary>
   /// <returns></returns>
-  Vector2 GetPosition() const {
+  Engine::Vector2 GetPosition() const {
     return {transform_.translate.x, transform_.translate.y};
   }
 
@@ -183,7 +193,7 @@ public:
   /// positionのセッター
   /// </summary>
   /// <param name="position"></param>
-  void SetPosition(const Vector2 &position) {
+  void SetPosition(Engine::Vector2 position) {
     transform_.translate.x = position.x;
     transform_.translate.y = position.y;
   }
@@ -203,12 +213,12 @@ public:
   /// <summary>
   /// scale のゲッター（倍率）
   /// </summary>
-  Vector2 GetScale() const { return {transform_.scale.x, transform_.scale.y}; }
+  Engine::Vector2 GetScale() const { return {transform_.scale.x, transform_.scale.y}; }
 
   /// <summary>
   /// scale のセッター（倍率）
   /// </summary>
-  void SetScale(const Vector2 &scale) {
+  void SetScale(Engine::Vector2 scale) {
     transform_.scale = {scale.x, scale.y, 1.0f};
   }
 
@@ -216,17 +226,17 @@ public:
   /// colorのゲッター
   /// </summary>
   /// <param name="rotation"></param>
-  Vector4 GetColor() const {
-    return materialData ? materialData->color : Vector4(1, 1, 1, 1);
+  Engine::Vector4 GetColor() const {
+    return materialData_ ? materialData_->color : Engine::Vector4(1, 1, 1, 1);
   }
 
   /// <summary>
   /// colorのセッター
   /// </summary>
   /// <param name="rotation"></param>
-  void SetColor(const Vector4 &color) {
-    assert(materialData);
-    materialData->color = color;
+  void SetColor(const Engine::Vector4 &color) {
+    assert(materialData_);
+    materialData_->color = color;
   }
 
   ///// <summary>
@@ -244,21 +254,21 @@ public:
   //   transform_.scale = {size.x, size.y, 1.0f};
   // }
 
-  Vector2 GetSize() const { return size_; }
+  Engine::Vector2 GetSize() const { return size_; }
 
-  void SetSize(const Vector2 &size) { size_ = size; }
+  void SetSize(Engine::Vector2 size) { size_ = size; }
 
   /// <summary>
   /// アンカーポイントのゲッター
   /// </summary>
   /// <returns></returns>
-  Vector2 GetAnchorPoint() const { return anchorPoint; }
+  Engine::Vector2 GetAnchorPoint() const { return anchorPoint_; }
 
   /// <summary>
   /// アンカーポイントのセッター
   /// </summary>
   /// <param name="anchorPoint"></param>
-  void SetAnchorPoint(Vector2 anchorPoint) { this->anchorPoint = anchorPoint; }
+  void SetAnchorPoint(Engine::Vector2 anchorPoint) { anchorPoint_ = anchorPoint; }
 
   /// <summary>
   /// 任意のタイミングでテクスチャを変更する
@@ -267,24 +277,24 @@ public:
   void ChangeTexture(const std::string &textureFilePath);
 
   // フリップのゲッター
-  bool GetIsFlipX() const { return isFlipX; }
-  bool GetIsFlipY() const { return isFlipY; }
+  bool GetIsFlipX() const { return isFlipX_; }
+  bool GetIsFlipY() const { return isFlipY_; }
 
   // フリップのセッター
-  void SetIsFlipX(const bool isFlipX) { this->isFlipX = isFlipX; }
-  void SetIsFlipY(const bool isFlipY) { this->isFlipY = isFlipY; }
+  void SetIsFlipX(const bool isFlipX) { isFlipX_ = isFlipX; }
+  void SetIsFlipY(const bool isFlipY) { isFlipY_ = isFlipY; }
 
   /// <summary>
   /// テクスチャ左上座標ゲッター
   /// </summary>
   /// <returns></returns>
-  Vector2 GetTextureLeftTop() const { return textureLeftTop; }
+  Engine::Vector2 GetTextureLeftTop() const { return textureLeftTop; }
 
   /// <summary>
   /// テクスチャ左上座標セッター
   /// </summary>
   /// <param name="textureLeftTop"></param>
-  void SetTextureLeftTop(Vector2 textureLeftTop) {
+  void SetTextureLeftTop(Engine::Vector2 textureLeftTop) {
     this->textureLeftTop = textureLeftTop;
   }
 
@@ -292,28 +302,30 @@ public:
   /// テクスチャ切り出しサイズゲッター
   /// </summary>
   /// <returns></returns>
-  Vector2 GetTextureSize() const { return textureSize; }
+  Engine::Vector2 GetTextureSize() const { return textureSize; }
 
   /// <summary>
   /// テクスチャ切り出しサイズセッター
   /// </summary>
   /// <param name="textureSize"></param>
-  void SetTextureSize(Vector2 textureSize) { this->textureSize = textureSize; }
+  void SetTextureSize(Engine::Vector2 textureSize) { this->textureSize = textureSize; }
 
 private:
   // 左右フリップ
-  bool isFlipX = false;
+  bool isFlipX_ = false;
 
   // 上下フリップ
-  bool isFlipY = false;
+  bool isFlipY_ = false;
 
 private:
   // テクスチャ左上座標
-  Vector2 textureLeftTop{0.0f, 0.0f};
+  Engine::Vector2 textureLeftTop{0.0f, 0.0f};
 
   // テクスチャ切り出しサイズ
-  Vector2 textureSize{100.0f, 100.0f};
+  Engine::Vector2 textureSize{100.0f, 100.0f};
 
   // テクスチャサイズをイメージに合わせる
   void AdjustTextureSize();
 };
+
+} // namespace Engine

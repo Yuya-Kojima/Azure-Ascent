@@ -1,0 +1,90 @@
+{
+    "aimAssistScreenRadius": 40.0,
+    "aimConvergenceDistance": 150.0,
+    "bodyScale": 5.0,
+    "colliderRadius": 0.4,
+    "contactDamage": 1,
+    "damageFlashColor": [
+        1.0,
+        0.0,
+        0.0
+    ],
+    "damageFlashIntensity": 0.6,
+    "downMoveRatio": 0.5,
+    "flashFadeRate": 0.9,
+    "flightTurnRate": 0.12,
+    "framingDistance": 10.0,
+    "homingFanAngle": 1.05,
+    "homingFanRadiusScale": 2.2,
+    "homingFireIntervalFrames": 3,
+    "homingMuzzleForward": 2.0,
+    "homingRiseEven": 0.4,
+    "homingRiseOdd": -0.2,
+    "homingShot.colliderRadius": 1.0,
+    "homingShot.color": [
+        0.3,
+        3.5,
+        5.0,
+        1.0
+    ],
+    "homingShot.damage": 5,
+    "homingShot.enemyBulletDamage": 1,
+    "homingShot.hitColor": [
+        0.6,
+        2.5,
+        4.0,
+        1.0
+    ],
+    "homingShot.scale": [
+        0.5,
+        4.0,
+        0.5
+    ],
+    "homingShot.trailColor": [
+        0.2,
+        3.5,
+        4.5
+    ],
+    "homingShot.trailHeadWidth": 0.8,
+    "homingShot.trailTailWidth": 0.05,
+    "homingStartPush": 8.0,
+    "invincibleBlinkFrames": 4,
+    "invincibleFrames": 60,
+    "lockOnHoldSeconds": 0.15,
+    "maxHp": 10,
+    "normalShot.colliderRadius": 2.0,
+    "normalShot.color": [
+        3.0,
+        1.5,
+        0.2,
+        1.0
+    ],
+    "normalShot.damage": 1,
+    "normalShot.enemyBulletDamage": 1,
+    "normalShot.hitSparkColor": [
+        2.0,
+        1.4,
+        0.4,
+        1.0
+    ],
+    "normalShot.lifeFrames": 180,
+    "normalShot.scale": [
+        1.5,
+        10.0,
+        1.5
+    ],
+    "threatBodyColor": [
+        2.0,
+        0.35,
+        0.3,
+        1.0
+    ],
+    "threatBodyMix": 0.7,
+    "threatRimColor": [
+        1.0,
+        0.1,
+        0.05
+    ],
+    "threatRimIntensity": 2.0,
+    "threatRimPower": 2.5
+}

@@ -2,6 +2,8 @@
 #include "Core/ConstantBufferManager.h"
 #include <cassert>
 
+namespace Engine {
+
 ConstantBufferHandle::ConstantBufferHandle(ConstantBufferManager *manager,
                                            uint32_t firstBlock,
                                            uint32_t blockCount,
@@ -58,3 +60,5 @@ void ConstantBufferHandle::Clear() {
   cpuAddress_ = nullptr;
   gpuAddress_ = 0;
 }
+
+} // namespace Engine

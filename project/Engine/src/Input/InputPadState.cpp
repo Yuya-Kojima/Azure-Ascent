@@ -2,6 +2,8 @@
 
 #include <cassert>
 
+namespace Engine {
+
 namespace {
 constexpr size_t ToIndex(InputPadState::PadButton b) {
   return static_cast<size_t>(b);
@@ -43,3 +45,5 @@ bool InputPadState::IsRelease(PadButton button) const {
   assert(i < buttons_.size());
   return !buttons_[i] && prevButtons_[i];
 }
+
+} // namespace Engine

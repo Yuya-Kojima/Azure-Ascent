@@ -2,18 +2,28 @@
 #include <array>
 #include <memory>
 
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// UI の後ろに敷く、画面の右端までの暗い板（上・左・下の縁に金の細い線）
 /// </summary>
 class UiPlate {
 public:
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   UiPlate();
   ~UiPlate();
 
-  void Initialize(SpriteRenderer *spriteRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer);
 
   /// <summary>
   /// 板を置く（右端は画面の右端）
@@ -27,8 +37,9 @@ public:
   void Draw();
 
 private:
-  std::unique_ptr<Sprite> plate_;
-  std::array<std::unique_ptr<Sprite>, 3> edges_; // 上・左・下の縁の線
+  std::unique_ptr<Engine::Sprite> plate_;
+  static constexpr size_t kEdgeCount = 3; // 縁の線の数（上・左・下）
+  std::array<std::unique_ptr<Engine::Sprite>, kEdgeCount> edges_; // 上・左・下の縁の線
 };
 
 /// <summary>

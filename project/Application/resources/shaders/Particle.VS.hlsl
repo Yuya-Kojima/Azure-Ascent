@@ -62,8 +62,9 @@ VertexShaderOutput main(VertexShaderInput input, uint32_t instanceId : SV_Instan
         float3 toCamera = normalize(gPerView.cameraPosition - particle.translate);
         float3 screenVelocity = particle.velocity - dot(particle.velocity, toCamera) * toCamera;
         float screenSpeed = length(screenVelocity);
+        const float kMinScreenSpeed = 1e-4f; // 画面上の速さが0に近いとみなすしきい値
         // 伸びる向き（板の縦）。ほとんど動いていなければ画面の上へ向ける
-        float3 along = screenSpeed > 1e-4f ? screenVelocity / screenSpeed : gPerView.billboardMatrix[1].xyz;
+        float3 along = screenSpeed > kMinScreenSpeed ? screenVelocity / screenSpeed : gPerView.billboardMatrix[1].xyz;
         float3 side = normalize(cross(toCamera, along));
         // 線の半分の太さと半分の長さ。長さは、太さの丸い端 2 つに「速さ × 秒数」を足したもの
         float halfWidth = particle.scale.x * gMaterial.streakWidthRate;
@@ -113,8 +114,9 @@ VertexShaderOutput main(VertexShaderInput input, uint32_t instanceId : SV_Instan
     float4 transformedUV = mul(float4(input.texcoord, 0.0f, 1.0f), gMaterial.uvTransform);
     output.texcoord = transformedUV.xy;
     output.color = particle.color;
+    const float kMinLifeTime = 1e-4f; // 寿命の0除算を防ぐ最小値
     // 寿命の進み具合と、炎の模様の原点から見た位置（カメラの右と下の向きに測る）
-    output.fireAge = saturate(particle.currentTime / max(particle.lifeTime, 1e-4f));
+    output.fireAge = saturate(particle.currentTime / max(particle.lifeTime, kMinLifeTime));
     float3 fromOrigin = worldPosition.xyz - gMaterial.fireNoiseOrigin;
     output.fireNoisePos = float2(dot(fromOrigin, gPerView.billboardMatrix[0].xyz),
                                  -dot(fromOrigin, gPerView.billboardMatrix[1].xyz));

@@ -5,8 +5,20 @@
 #include "Vector3.h"
 #include "Vector4.h"
 #include "Quaternion.h"
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+
+namespace Engine {
+
+//=========================
+// Constants
+//=========================
+
+inline constexpr float kPi = std::numbers::pi_v<float>;
+inline constexpr float kTwoPi = 2.0f * kPi;
+inline constexpr float kHalfPi = 0.5f * kPi;
+inline constexpr float kHalfCircleDegrees = 180.0f;
 
 //=========================
 // Vector3
@@ -46,22 +58,43 @@ inline float Lerp(float a, float b, float t) {
   return a + (b - a) * t;
 }
 
+inline Vector2 Lerp(Vector2 a, Vector2 b, float t) {
+  return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+}
+
 inline Vector3 Lerp(const Vector3 &a, const Vector3 &b, float t) {
   return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
 }
 
+inline Vector4 Lerp(const Vector4 &a, const Vector4 &b, float t) {
+  return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t,
+          a.w + (b.w - a.w) * t};
+}
+
+// 時刻 time が start から duration かけて進む割合（0〜1）。duration が 0 以下なら start を過ぎた時点で 1
+inline float Progress(float time, float start, float duration) {
+  if (duration <= 0.0f) {
+    return time >= start ? 1.0f : 0.0f;
+  }
+  return std::clamp((time - start) / duration, 0.0f, 1.0f);
+}
+
 // 角度の補間（差を -π〜π に丸めて、近い向きに回る）
 inline float LerpAngle(float a, float b, float t) {
-  float diff = std::remainder(b - a, 2.0f * std::numbers::pi_v<float>);
+  float diff = std::remainder(b - a, kTwoPi);
   return a + diff * t;
 }
 
-// from から to を向く回転角（x: ピッチ, y: ヨー, z: 0）
+// 向き d を向く回転角（x: ピッチ, y: ヨー, z: 0）
 // この回転で正面 (0,0,1) は (cos x * sin y, -sin x, cos x * cos y) を向く
-inline Vector3 LookRotation(const Vector3 &from, const Vector3 &to) {
-  Vector3 d = {to.x - from.x, to.y - from.y, to.z - from.z};
+inline Vector3 DirectionToRotation(const Vector3 &d) {
   float horizontal = std::sqrt(d.x * d.x + d.z * d.z);
   return {std::atan2(-d.y, horizontal), std::atan2(d.x, d.z), 0.0f};
+}
+
+// from から to を向く回転角（x: ピッチ, y: ヨー, z: 0）
+inline Vector3 LookRotation(const Vector3 &from, const Vector3 &to) {
+  return DirectionToRotation(to - from);
 }
 
 // 4つの制御点と進行度t(0~1)からCatmull-Rom曲線上の座標を計算する
@@ -108,7 +141,7 @@ Quaternion MakeRotationFromTo(const Vector3& from, const Vector3& to);
 /// <summary>
 /// 回転の角度を maxAngle（ラジアン）までに抑える。軸はそのまま
 /// </summary>
-Quaternion ClampRotationAngle(Quaternion q, float maxAngle);
+Quaternion ClampRotationAngle(const Quaternion &q, float maxAngle);
 
 //=========================
 // Collision (Intersection)
@@ -134,7 +167,7 @@ Matrix4x4 MakeIdentity4x4();
 /// <param name="matrix1">行列</param>
 /// <param name="matrix2">行列</param>
 /// <returns>積</returns>
-Matrix4x4 Multiply(Matrix4x4 matrix1, Matrix4x4 matrix2);
+Matrix4x4 Multiply(const Matrix4x4 &matrix1, const Matrix4x4 &matrix2);
 
 // 平行移動行列
 Matrix4x4 MakeTranslateMatrix(const Vector3 &translate);
@@ -147,21 +180,21 @@ Matrix4x4 MakeScaleMatrix(const Vector3 &scale);
 /// </summary>
 /// <param name="rotateX"></param>
 /// <returns></returns>
-Matrix4x4 MakeRotateXMatrix(const float &rotateX);
+Matrix4x4 MakeRotateXMatrix(float rotateX);
 
 /// <summary>
 /// Y軸回転行列作成
 /// </summary>
 /// <param name="rotateY"></param>
 /// <returns></returns>
-Matrix4x4 MakeRotateYMatrix(const float &rotateY);
+Matrix4x4 MakeRotateYMatrix(float rotateY);
 
 /// <summary>
 /// Z軸回転行列作成
 /// </summary>
 /// <param name="rotateZ"></param>
 /// <returns></returns>
-Matrix4x4 MakeRotateZMatrix(const float &rotateZ);
+Matrix4x4 MakeRotateZMatrix(float rotateZ);
 
 /// <summary>
 /// 回転行列生成
@@ -177,7 +210,7 @@ Matrix4x4 MakeRotateMatrix(const Vector3 &rotate);
 /// <param name="rotate">回転</param>
 /// <param name="translate">平行移動</param>
 /// <returns>アフィン行列</returns>
-Matrix4x4 MakeAffineMatrix(Vector3 scale, Vector3 rotate, Vector3 translate);
+Matrix4x4 MakeAffineMatrix(const Vector3 &scale, const Vector3 &rotate, const Vector3 &translate);
 
 /// <summary>
 /// アフィン行列作成(Quaternion版)
@@ -222,7 +255,7 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right,
 /// </summary>
 /// <param name="matrix">4x4正則行列</param>
 /// <returns>逆行列</returns>
-Matrix4x4 Inverse(Matrix4x4 matrix);
+Matrix4x4 Inverse(const Matrix4x4 &matrix);
 
 /// <summary>
 /// 行列の回転の部分を回転（クォータニオン）に直す。行ごとに長さ 1 にして拡大を取り除く
@@ -262,7 +295,7 @@ struct Line2DTransform {
 /// <summary>
 /// 2点 P1, P2 から直線のトランスフォーム（位置・サイズ・回転）を算出する
 /// </summary>
-inline Line2DTransform CalculateLine2DTransform(const Vector2& p1, const Vector2& p2, float thickness) {
+inline Line2DTransform CalculateLine2DTransform(Vector2 p1, Vector2 p2, float thickness) {
   Vector2 diff = { p2.x - p1.x, p2.y - p1.y };
   float length = std::sqrt(diff.x * diff.x + diff.y * diff.y);
   float angle = std::atan2(diff.y, diff.x);
@@ -271,9 +304,9 @@ inline Line2DTransform CalculateLine2DTransform(const Vector2& p1, const Vector2
   return Line2DTransform{ center, { length, thickness }, angle };
 }
 
-Matrix4x4 Transpose(Matrix4x4 matrix);
+Matrix4x4 Transpose(const Matrix4x4 &matrix);
 
-static float DegToRad(float deg) { return deg * 3.14159265f / 180.0f; }
+static float DegToRad(float deg) { return deg * kPi / kHalfCircleDegrees; }
 
 //=========================
 // Easing
@@ -318,6 +351,32 @@ inline float EaseOutQuint(float t) {
   return 1.0f - u * u * u * u * u;
 }
 
+// -------- smoothstep --------
+// t を 0〜1 に収めてから、両端の傾きが 0 になる S 字で 0 → 1 をつなぐ
+inline float EaseSmoothStep(float t) {
+  t = (std::clamp)(t, 0.0f, 1.0f);
+  return t * t * (3.0f - 2.0f * t);
+}
+
+//=========================
+// Random
+//=========================
+
+// min〜max の一様な乱数
+float RandomFloat(float min, float max);
+
+// min〜max（max も含む）の一様な整数の乱数
+int RandomInt(int min, int max);
+
+// seed と番号から -1〜1 の数を作る（同じ seed と番号なら毎回同じ数）
+inline float HashSigned(unsigned int seed, int index) {
+  unsigned int h = seed * 747796405u + static_cast<unsigned int>(index) * 2891336453u;
+  h ^= h >> 16;
+  h *= 2246822519u;
+  h ^= h >> 13;
+  return static_cast<float>(h & 0xffffu) / 32767.5f - 1.0f;
+}
+
 /// <summary>
 /// 不規則な揺れ（-1〜1）。時刻 time の、1秒あたり frequency 回の波に、その 1.73 倍の速さの波を重ねる
 /// offset で波の位置をずらす（同じ offset なら同じ揺れ）
@@ -326,10 +385,24 @@ inline float IrregularWave(float time, float frequency, float offset) {
   const float kSecondRatio = 1.73f;  // 重ねる波の速さの倍率
   const float kSecondWeight = 0.4f;  // 重ねる波の割合
   const float kSecondOffset = 2.3f;  // 重ねる波の位置のずらし方の倍率
-  const float phase = 2.0f * 3.14159265f * frequency * time;
+  const float phase = kTwoPi * frequency * time;
   return (1.0f - kSecondWeight) * std::sin(phase + offset) +
          kSecondWeight *
              std::sin(kSecondRatio * phase + kSecondOffset * offset);
+}
+
+/// <summary>
+/// 3軸それぞれ異なる周波数・位相の sin で作るカメラ揺れベクトル（各成分 -1〜1）
+/// </summary>
+inline Vector3 IrregularShake3D(float time) {
+  constexpr float kFreqX = 53.0f;
+  constexpr float kFreqY = 71.0f;
+  constexpr float kFreqZ = 37.0f;
+  constexpr float kPhaseY = 1.3f;
+  constexpr float kPhaseZ = 0.7f;
+  return {std::sin(time * kFreqX),
+          std::sin(time * kFreqY + kPhaseY),
+          std::sin(time * kFreqZ + kPhaseZ)};
 }
 
 /// <summary>
@@ -345,3 +418,5 @@ Vector3 RGBToHSV(const Vector3& rgb);
 /// <param name="hsv">HSV (H: 0.0f～360.0f, S: 0.0f～1.0f, V: 0.0f～1.0f)</param>
 /// <returns>RGB (各0.0f～1.0f)</returns>
 Vector3 HSVToRGB(const Vector3& hsv);
+
+} // namespace Engine

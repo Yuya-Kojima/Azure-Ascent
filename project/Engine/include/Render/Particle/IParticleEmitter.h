@@ -4,6 +4,7 @@
 #include "Math/MathUtil.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Vector4.h"
+#include "Math/VertexData.h"
 #include "Particle/Particle.h"
 #include <string>
 #include <list>
@@ -12,12 +13,14 @@
 #include <vector>
 #include <wrl.h>
 
+namespace Engine {
+
 // 出す頼み 1 つ（EmitParticle.CS の gRequests の 1 要素。16 バイトずつの行）
 struct EmitterData {
-    Vector3 translate;       // 12 bytes
+    Engine::Vector3 translate;       // 12 bytes
     float weightMin;         // 4 bytes  (16 bytes) 重さの最小
 
-    Vector3 spawnArea;       // 12 bytes
+    Engine::Vector3 spawnArea;       // 12 bytes
     float weightMax;         // 4 bytes  (16 bytes) 重さの最大
 
     uint32_t count;          // 4 bytes  出す数
@@ -25,39 +28,39 @@ struct EmitterData {
     float padding1;          // 4 bytes
     float padding2;          // 4 bytes  (16 bytes)
 
-    Vector3 baseColor;       // 12 bytes
+    Engine::Vector3 baseColor;       // 12 bytes
     float lifeMin;           // 4 bytes  (16 bytes)
 
-    Vector3 baseVelocity;    // 12 bytes
+    Engine::Vector3 baseVelocity;    // 12 bytes
     float lifeMax;           // 4 bytes  (16 bytes)
 
-    Vector3 velocityRandom;  // 12 bytes
+    Engine::Vector3 velocityRandom;  // 12 bytes
     float fadeStart;         // 4 bytes  (16 bytes) 薄くなり始める寿命の割合
 
-    Vector3 baseScale;       // 12 bytes
+    Engine::Vector3 baseScale;       // 12 bytes
     float padding3;          // 4 bytes  (16 bytes)
 
-    Vector3 scaleRandom;     // 12 bytes
+    Engine::Vector3 scaleRandom;     // 12 bytes
     float padding4;          // 4 bytes  (16 bytes)
 
-    Vector3 baseRotate;      // 12 bytes
+    Engine::Vector3 baseRotate;      // 12 bytes
     float padding5;          // 4 bytes  (16 bytes)
 
-    Vector3 rotateRandom;    // 12 bytes
+    Engine::Vector3 rotateRandom;    // 12 bytes
     float padding6;          // 4 bytes  (16 bytes)
 
-    Vector3 scaleVelocity;   // 12 bytes
+    Engine::Vector3 scaleVelocity;   // 12 bytes
     float isConverge;        // 4 bytes  (16 bytes)
 
-    Vector3 colorEnd;        // 12 bytes 寿命の終わりの色
+    Engine::Vector3 colorEnd;        // 12 bytes 寿命の終わりの色
     float scaleEndRate;      // 4 bytes  (16 bytes) 寿命の終わりの大きさの倍率
 
-    Matrix4x4 boxWorld;      // 64 bytes 箱の中 → ワールド（回転と位置だけ）
+    Engine::Matrix4x4 boxWorld;      // 64 bytes 箱の中 → ワールド（回転と位置だけ）
 
-    Vector3 boxHalfSize;     // 12 bytes 箱の半分の大きさ（m）
+    Engine::Vector3 boxHalfSize;     // 12 bytes 箱の半分の大きさ（m）
     uint32_t emitShape;      // 4 bytes  (16 bytes) 出す場所の形（ParticleEmitShape）
 
-    Vector3 bandCenter;      // 12 bytes 距離を測る点
+    Engine::Vector3 bandCenter;      // 12 bytes 距離を測る点
     float bandInner;         // 4 bytes  (16 bytes) 出す距離の範囲の内側（m）
 
     float bandOuter;         // 4 bytes  出す距離の範囲の外側（m）
@@ -65,7 +68,7 @@ struct EmitterData {
     float padding7;          // 4 bytes
     float padding8;          // 4 bytes  (16 bytes)
 
-    Vector3 rotateVelocityRandom; // 12 bytes 回る速さのばらつき（ラジアン/秒）
+    Engine::Vector3 rotateVelocityRandom; // 12 bytes 回る速さのばらつき（ラジアン/秒）
     float padding9;          // 4 bytes  (16 bytes)
 };
 
@@ -77,53 +80,53 @@ enum class ParticleEmitShape : uint32_t {
 
 // 入れ物ごとの、粒にかかる力の設定（UpdateParticle.CS の b1）
 struct ParticleMotion {
-    Vector3 gravity;         // 12 bytes 重力の加速度（m/秒²）
+    Engine::Vector3 gravity;         // 12 bytes 重力の加速度（m/秒²）
     float drag;              // 4 bytes  (16 bytes) 空気の抵抗の強さ（1/秒。重さ 1 の粒が風の速さへ近づく割合）
 
-    Vector3 wind;            // 12 bytes 風の速さ（m/秒）
+    Engine::Vector3 wind;            // 12 bytes 風の速さ（m/秒）
     float padding0;          // 4 bytes  (16 bytes)
 };
 
 struct ParticleForGPU {
-    Matrix4x4 WVP;
-    Matrix4x4 World;
-    Vector4 color;
+    Engine::Matrix4x4 WVP;
+    Engine::Matrix4x4 World;
+    Engine::Vector4 color;
 };
 
 struct ParticleEmitDesc {
-    Vector3 position;
+    Engine::Vector3 position;
     uint32_t count;
-    Vector3 baseVelocity;
-    Vector3 velocityRandom;
-    Vector3 spawnRandom;
+    Engine::Vector3 baseVelocity;
+    Engine::Vector3 velocityRandom;
+    Engine::Vector3 spawnRandom;
     float lifeMin;
     float lifeMax;
-    Vector4 color;
-    Vector3 baseScale = {1.0f, 1.0f, 1.0f};
-    Vector3 scaleRandom = {0.0f, 0.0f, 0.0f};
+    Engine::Vector4 color;
+    Engine::Vector3 baseScale = {1.0f, 1.0f, 1.0f};
+    Engine::Vector3 scaleRandom = {0.0f, 0.0f, 0.0f};
 
-    Vector3 baseRotate = {0.0f, 0.0f, 0.0f};
-    Vector3 rotateRandom = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 baseRotate = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 rotateRandom = {0.0f, 0.0f, 0.0f};
 
-    Vector3 scaleVelocity = {0.0f, 0.0f, 0.0f};
+    Engine::Vector3 scaleVelocity = {0.0f, 0.0f, 0.0f};
     bool isConverge = false;
 
     float weightMin = 1.0f;  // 重さの最小
     float weightMax = 1.0f;  // 重さの最大
-    std::optional<Vector3> colorEnd; // 寿命の終わりの色。なければ color のまま変わらない
+    std::optional<Engine::Vector3> colorEnd; // 寿命の終わりの色。なければ color のまま変わらない
     float scaleEndRate = 1.0f; // 寿命の終わりの大きさの倍率
     float fadeStart = 0.0f;  // 薄くなり始める寿命の割合（0 で生まれた瞬間から薄くなる）
 
     // 箱の表面から出すときの設定（shape が BoxSurface のときだけ使う。速さは baseVelocity に足される）
     ParticleEmitShape shape = ParticleEmitShape::Volume;
-    Matrix4x4 boxWorld = MakeIdentity4x4(); // 箱の中 → ワールド（回転と位置だけ）
-    Vector3 boxHalfSize = {1.0f, 1.0f, 1.0f}; // 箱の半分の大きさ（m）
-    Vector3 bandCenter = {0.0f, 0.0f, 0.0f}; // 距離を測る点
+    Engine::Matrix4x4 boxWorld = Engine::MakeIdentity4x4(); // 箱の中 → ワールド（回転と位置だけ）
+    Engine::Vector3 boxHalfSize = {1.0f, 1.0f, 1.0f}; // 箱の半分の大きさ（m）
+    Engine::Vector3 bandCenter = {0.0f, 0.0f, 0.0f}; // 距離を測る点
     float bandInner = 0.0f;  // 出す距離の範囲の内側（m）
     float bandOuter = 1.0e6f; // 出す距離の範囲の外側（m）
     float surfaceSpeed = 0.0f; // 面の外向きにはがれる速さ（m/秒）
 
-    Vector3 rotateVelocityRandom = {0.0f, 0.0f, 0.0f}; // 回る速さのばらつき（ラジアン/秒。-1〜1 倍）
+    Engine::Vector3 rotateVelocityRandom = {0.0f, 0.0f, 0.0f}; // 回る速さのばらつき（ラジアン/秒。-1〜1 倍）
 };
 
 class IParticleEmitter {
@@ -142,8 +145,8 @@ public:
     // 粒の上限の初期値
     static constexpr uint32_t kDefaultMaxParticles = 1024;
 
-    void SetUVTransform(const Matrix4x4& uvTransform) { materialData_->uvTransform = uvTransform; }
-    void SetMaterialColor(const Vector4& color) { materialData_->color = color; }
+    void SetUVTransform(const Engine::Matrix4x4& uvTransform) { materialData_->uvTransform = uvTransform; }
+    void SetMaterialColor(const Engine::Vector4& color) { materialData_->color = color; }
     void SetIsRingMode(bool isRing) { materialData_->isRingMode = isRing ? 1 : 0; }
 
     // 炎の描き方（Particle.hlsli の kFireOff・kFireFlame・kFireBall と同じ値）
@@ -160,7 +163,7 @@ public:
     /// </summary>
     /// <param name="origin">模様の原点（ワールド座標）。燃えている物と一緒に動かすと、模様もついていく</param>
     /// <param name="time">模様を流す時間（秒）</param>
-    void SetFireNoise(const Vector3& origin, float time) {
+    void SetFireNoise(const Engine::Vector3& origin, float time) {
         materialData_->fireNoiseOrigin = origin;
         materialData_->fireTime = time;
     }
@@ -168,7 +171,7 @@ public:
     /// <summary>
     /// カメラへ向けた板の中で、粒の回転（rotate）もかけるか。かけないときは回転を無視して真正面を向く
     /// </summary>
-    void SetBillboardSpin(bool enable) { materialData_->isBillboard = enable ? kBillboardSpin_ : kBillboardFlat_; }
+    void SetBillboardSpin(bool enable) { materialData_->isBillboard = enable ? kBillboardSpin : kBillboardFlat; }
 
     /// <summary>
     /// 粒を、画面の上で飛ぶ向きへ速さに合わせて伸ばした線にする。頭は粒の位置で、尾は飛んできた側へ伸びる
@@ -177,14 +180,14 @@ public:
     /// <param name="seconds">線の長さを「画面に沿った速さ × この秒数」にする</param>
     /// <param name="widthRate">線の半分の太さを「粒の大きさ × この倍率」にする</param>
     void SetVelocityStreak(float seconds, float widthRate) {
-        materialData_->isBillboard = kBillboardStreak_;
+        materialData_->isBillboard = kBillboardStreak;
         materialData_->streakSeconds = seconds;
         materialData_->streakWidthRate = widthRate;
     }
 
     // 粒にかかる力（入れ物の全部の粒に共通）
-    void SetGravity(const Vector3& gravity) { motionData_->gravity = gravity; }
-    void SetWind(const Vector3& wind) { motionData_->wind = wind; }
+    void SetGravity(const Engine::Vector3& gravity) { motionData_->gravity = gravity; }
+    void SetWind(const Engine::Vector3& wind) { motionData_->wind = wind; }
     void SetDrag(float drag) { motionData_->drag = drag; }
     const ParticleMotion& GetMotion() const { return *motionData_; }
 
@@ -204,7 +207,7 @@ public:
     ID3D12Resource* GetFreeListResource() const { return freeListResource_.Get(); }
     uint32_t GetGPUParticleUavIndex() const { return gpuParticleUav_.Index(); }
 
-    virtual void Update(const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix) = 0;
+    virtual void Update(const Engine::Matrix4x4& viewMatrix, const Engine::Matrix4x4& projectionMatrix) = 0;
     virtual void Draw();
 
     bool needsClear_ = false;
@@ -218,17 +221,17 @@ public:
     /// 出す頼みを列に積む（GPU で出すのは次の ParticleManager::Emit）
     /// </summary>
     void Emit(const ParticleEmitDesc& desc);
-    void Emit(const Vector3& position, uint32_t count,
-              const Vector3& baseVelocity = {0.0f, 0.0f, 0.0f},
-              const Vector3& velocityRandom = {0.0f, 0.0f, 0.0f},
-              const Vector3& spawnRandom = {0.0f, 0.0f, 0.0f},
+    void Emit(const Engine::Vector3& position, uint32_t count,
+              const Engine::Vector3& baseVelocity = {0.0f, 0.0f, 0.0f},
+              const Engine::Vector3& velocityRandom = {0.0f, 0.0f, 0.0f},
+              const Engine::Vector3& spawnRandom = {0.0f, 0.0f, 0.0f},
               float lifeMin = 1.0f, float lifeMax = 1.0f,
-              const Vector4& color = {1.0f, 1.0f, 1.0f, 1.0f},
-              const Vector3& baseScale = {1.0f, 1.0f, 1.0f},
-              const Vector3& scaleRandom = {0.0f, 0.0f, 0.0f},
-              const Vector3& baseRotate = {0.0f, 0.0f, 0.0f},
-              const Vector3& rotateRandom = {0.0f, 0.0f, 0.0f},
-              const Vector3& scaleVelocity = {0.0f, 0.0f, 0.0f});
+              const Engine::Vector4& color = {1.0f, 1.0f, 1.0f, 1.0f},
+              const Engine::Vector3& baseScale = {1.0f, 1.0f, 1.0f},
+              const Engine::Vector3& scaleRandom = {0.0f, 0.0f, 0.0f},
+              const Engine::Vector3& baseRotate = {0.0f, 0.0f, 0.0f},
+              const Engine::Vector3& rotateRandom = {0.0f, 0.0f, 0.0f},
+              const Engine::Vector3& scaleVelocity = {0.0f, 0.0f, 0.0f});
 
 protected:
     /// <summary>
@@ -240,10 +243,20 @@ protected:
     void CreateInstancingResource();
     void CreateMaterialResource();
 
+    /// <summary>
+    /// vertices を頂点バッファに入れて、描く頂点の数を合わせる（空なら何も作らない）
+    /// </summary>
+    void CreateVertexBuffer(const std::vector<Engine::VertexData>& vertices);
+
+    /// <summary>
+    /// -1〜1 の正方形の板（+Z 向き、三角形 2 枚で頂点 6 つ）
+    /// </summary>
+    static std::vector<Engine::VertexData> MakeQuadVertices();
+
     // isBillboard の値（Particle.hlsli の同じ名前の値と同じ）
-    static constexpr int32_t kBillboardFlat_ = 1; // カメラへ向け、粒の回転は無視する
-    static constexpr int32_t kBillboardSpin_ = 2; // カメラへ向けた板の中で、粒の回転をかける
-    static constexpr int32_t kBillboardStreak_ = 3; // 画面の上で、飛ぶ向きへ速さに合わせて伸ばした線にする（Particle.hlsli の kBillboardStreak と同じ）
+    static constexpr int32_t kBillboardFlat = 1; // カメラへ向け、粒の回転は無視する
+    static constexpr int32_t kBillboardSpin = 2; // カメラへ向けた板の中で、粒の回転をかける
+    static constexpr int32_t kBillboardStreak = 3; // 画面の上で、飛ぶ向きへ速さに合わせて伸ばした線にする（Particle.hlsli の kBillboardStreak と同じ）
 
     std::string textureFilePath_;
     uint32_t textureSrvIndex_ = 0;
@@ -259,8 +272,8 @@ protected:
     ParticleMotion* motionData_ = nullptr;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> gpuParticleResource_;
-    SrvHandle gpuParticleSrv_;
-    SrvHandle gpuParticleUav_;
+    Engine::SrvHandle gpuParticleSrv_;
+    Engine::SrvHandle gpuParticleUav_;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> freeListIndexResource_;
     Microsoft::WRL::ComPtr<ID3D12Resource> freeListResource_;
@@ -270,13 +283,13 @@ protected:
     uint32_t vertexCount_ = 0;
 
     struct Material {
-        Vector4 color;
+        Engine::Vector4 color;
         int32_t enableLighting;
         int32_t isBillboard;
         int32_t isRingMode;
         int32_t isFireMode;
-        Matrix4x4 uvTransform;
-        Vector3 fireNoiseOrigin;
+        Engine::Matrix4x4 uvTransform;
+        Engine::Vector3 fireNoiseOrigin;
         float fireTime;
         float streakSeconds;
         float streakWidthRate;
@@ -290,3 +303,5 @@ protected:
     std::random_device seedGenerator_;
     std::mt19937 randomEngine_;
 };
+
+} // namespace Engine

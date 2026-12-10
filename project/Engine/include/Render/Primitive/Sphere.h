@@ -4,9 +4,11 @@
 #include <cstdint>
 #include <vector>
 
+namespace Engine {
+
 struct Sphere {
 public:
-    const std::vector<VertexData>& GetVertices() const { return vertices_; }
+    const std::vector<Engine::VertexData>& GetVertices() const { return vertices_; }
     uint32_t GetVertexCount() const { return static_cast<uint32_t>(vertices_.size()); }
 
     uint32_t GetDivide() const { return divide_; }
@@ -18,5 +20,7 @@ private:
     uint32_t divide_ = 0;
     float radius_ = 1.0f;
 
-    std::vector<VertexData> vertices_;
+    std::vector<Engine::VertexData> vertices_;
 };
+
+} // namespace Engine

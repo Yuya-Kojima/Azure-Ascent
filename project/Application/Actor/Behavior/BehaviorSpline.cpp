@@ -7,12 +7,22 @@
 #include <cmath>
 #include <algorithm>
 
-BehaviorSpline::BehaviorSpline(const std::vector<Vector3>& waypoints, float duration, bool isWorldSpace, int fireInterval)
-    : waypoints_(waypoints), duration_(duration), isWorldSpace_(isWorldSpace), fireInterval_(fireInterval), fireTimer_(0) {
+namespace {
+// Catmull-Rom スプラインに必要な最小制御点数
+constexpr size_t kMinSplineWaypoints = 4;
+// 進行方向を計算するための先読み補間量
+constexpr float kLookAheadStep = 0.05f;
+// 向き・距離のゼロ判定しきい値
+constexpr float kDirectionEpsilon = 0.001f;
+} // namespace
+
+BehaviorSpline::BehaviorSpline(const std::vector<Engine::Vector3>& waypoints, float duration, bool isWorldSpace, int fireInterval,
+                               Config config)
+    : config_(config), waypoints_(waypoints), duration_(duration), isWorldSpace_(isWorldSpace), fireInterval_(fireInterval), fireTimer_(0) {
 }
 
 void BehaviorSpline::Update(Enemy* enemy) {
-    if (!enemy || waypoints_.size() < 4) return;
+    if (!enemy || waypoints_.size() < kMinSplineWaypoints) return;
 
     float aliveTime = enemy->GetAliveTime();
 
@@ -36,78 +46,53 @@ void BehaviorSpline::Update(Enemy* enemy) {
 
     float t = totalT - segmentIndex;
 
-    auto getWaypoint = [&](int index) -> const Vector3& {
+    auto getWaypoint = [&](int index) -> const Engine::Vector3& {
         return waypoints_[(std::max)(0, (std::min)(index, static_cast<int>(waypoints_.size() - 1)))];
     };
 
-    const Vector3& p0 = getWaypoint(segmentIndex - 1);
-    const Vector3& p1 = getWaypoint(segmentIndex);
-    const Vector3& p2 = getWaypoint(segmentIndex + 1);
-    const Vector3& p3 = getWaypoint(segmentIndex + 2);
+    const Engine::Vector3& p0 = getWaypoint(segmentIndex - 1);
+    const Engine::Vector3& p1 = getWaypoint(segmentIndex);
+    const Engine::Vector3& p2 = getWaypoint(segmentIndex + 1);
+    const Engine::Vector3& p3 = getWaypoint(segmentIndex + 2);
 
     // Spline座標の計算 (MathUtil.hのCatmullRomを使用)
-    Vector3 localPos = CatmullRom(p0, p1, p2, p3, t);
+    Engine::Vector3 localPos = CatmullRom(p0, p1, p2, p3, t);
 
     // 向きの計算 (少し先の未来の座標を見てそこを向く)
-    float tNext = t + 0.05f;
-    Vector3 nextLocalPos;
+    float tNext = t + kLookAheadStep;
+    Engine::Vector3 nextLocalPos;
     if (tNext >= 1.0f && segmentIndex + 1 < maxSegments) {
-        const Vector3& np0 = getWaypoint(segmentIndex);
-        const Vector3& np1 = getWaypoint(segmentIndex + 1);
-        const Vector3& np2 = getWaypoint(segmentIndex + 2);
-        const Vector3& np3 = getWaypoint(segmentIndex + 3);
+        const Engine::Vector3& np0 = getWaypoint(segmentIndex);
+        const Engine::Vector3& np1 = getWaypoint(segmentIndex + 1);
+        const Engine::Vector3& np2 = getWaypoint(segmentIndex + 2);
+        const Engine::Vector3& np3 = getWaypoint(segmentIndex + 3);
         nextLocalPos = CatmullRom(np0, np1, np2, np3, tNext - 1.0f);
     } else {
         tNext = std::min(1.0f, tNext);
         nextLocalPos = CatmullRom(p0, p1, p2, p3, tNext);
     }
     
-    Vector3 nextWorldPos;
+    Engine::Vector3 nextWorldPos;
 
     if (isWorldSpace_) {
         enemy->GetTransform().translate = localPos;
         nextWorldPos = nextLocalPos;
     } else {
         // カメラ相対座標系へ変換
-        const Vector3& cameraPos = enemy->GetBasePosition();
-        const Vector3& cameraRight = enemy->GetBaseRight();
-        const Vector3& cameraUp = enemy->GetBaseUp();
-        const Vector3& cameraForward = enemy->GetBaseForward();
-        const Vector3& spawnOffset = enemy->GetSpawnOffset();
-
         // スポーンオフセットも加味する（軌道全体をオフセットぶんずらす）
-        Vector3 finalLocal = {
-            localPos.x + spawnOffset.x,
-            localPos.y + spawnOffset.y,
-            localPos.z + spawnOffset.z
-        };
-
-        enemy->GetTransform().translate = 
-            cameraPos +
-            Vector3{cameraRight.x * finalLocal.x, cameraRight.y * finalLocal.x, cameraRight.z * finalLocal.x} +
-            Vector3{cameraUp.x * finalLocal.y, cameraUp.y * finalLocal.y, cameraUp.z * finalLocal.y} +
-            Vector3{cameraForward.x * finalLocal.z, cameraForward.y * finalLocal.z, cameraForward.z * finalLocal.z};
+        const Engine::Vector3 finalLocal = localPos + enemy->GetSpawnOffset();
+        enemy->GetTransform().translate = enemy->BaseToWorld(finalLocal);
         
-        Vector3 nextFinalLocal = {
-            nextLocalPos.x + spawnOffset.x,
-            nextLocalPos.y + spawnOffset.y,
-            nextLocalPos.z + spawnOffset.z
-        };
-
-        nextWorldPos = 
-            cameraPos +
-            Vector3{cameraRight.x * nextFinalLocal.x, cameraRight.y * nextFinalLocal.x, cameraRight.z * nextFinalLocal.x} +
-            Vector3{cameraUp.x * nextFinalLocal.y, cameraUp.y * nextFinalLocal.y, cameraUp.z * nextFinalLocal.y} +
-            Vector3{cameraForward.x * nextFinalLocal.z, cameraForward.y * nextFinalLocal.z, cameraForward.z * nextFinalLocal.z};
+        nextWorldPos = enemy->BaseToWorld(nextLocalPos + enemy->GetSpawnOffset());
     }
 
-    Vector3 dir = {
+    Engine::Vector3 dir = {
         nextWorldPos.x - enemy->GetTransform().translate.x,
         nextWorldPos.y - enemy->GetTransform().translate.y,
         nextWorldPos.z - enemy->GetTransform().translate.z
     };
     
-    if (std::abs(dir.x) > 0.001f || std::abs(dir.z) > 0.001f) {
+    if (std::abs(dir.x) > kDirectionEpsilon || std::abs(dir.z) > kDirectionEpsilon) {
         enemy->GetTransform().rotate.y = std::atan2(dir.x, dir.z);
     }
     
@@ -118,14 +103,14 @@ void BehaviorSpline::Update(Enemy* enemy) {
             fireTimer_ = 0;
             const Player* player = enemy->GetPlayer();
             if (player) {
-                Vector3 pPos = player->GetTransform().translate;
-                Vector3 mPos = enemy->GetTransform().translate;
-                Vector3 bulletDir = {pPos.x - mPos.x, pPos.y - mPos.y, pPos.z - mPos.z};
+                Engine::Vector3 pPos = player->GetTransform().translate;
+                Engine::Vector3 mPos = enemy->GetTransform().translate;
+                Engine::Vector3 bulletDir = {pPos.x - mPos.x, pPos.y - mPos.y, pPos.z - mPos.z};
                 float dist = std::sqrt(bulletDir.x*bulletDir.x + bulletDir.y*bulletDir.y + bulletDir.z*bulletDir.z);
-                if (dist > 0.001f) {
+                if (dist > kDirectionEpsilon) {
                     bulletDir.x /= dist; bulletDir.y /= dist; bulletDir.z /= dist;
-                    float bulletSpeed = 2.0f; // 弾速
-                    Vector3 bulletVel = {bulletDir.x * bulletSpeed, bulletDir.y * bulletSpeed, bulletDir.z * bulletSpeed};
+                    float bulletSpeed = config_.bulletSpeed;
+                    Engine::Vector3 bulletVel = {bulletDir.x * bulletSpeed, bulletDir.y * bulletSpeed, bulletDir.z * bulletSpeed};
                     EnemyBullet::Spawn(mPos, bulletVel, player, EnemyBulletType::NormalDestructible);
                 }
             }

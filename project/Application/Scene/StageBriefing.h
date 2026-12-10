@@ -7,9 +7,9 @@
 #include <memory>
 #include <string>
 
-class Input;
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Input; }
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// 出撃前の確認画面（拠点の右の暗い板）
@@ -27,10 +27,20 @@ public:
     Back,   // 戻る
   };
 
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   StageBriefing();
   ~StageBriefing();
 
-  void Initialize(SpriteRenderer *spriteRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer);
 
   /// <summary>
   /// 確認画面を出し始める
@@ -43,7 +53,7 @@ public:
   /// 更新
   /// </summary>
   /// <param name="input">操作を受けるときの入力。nullptr なら操作を受けない</param>
-  void Update(Input *input);
+  void Update(Engine::Input *input);
 
   /// <summary>
   /// 出ているか（選んだあと、消えきると false）
@@ -64,8 +74,8 @@ private:
     bool isScore = false; // スコアの条件か（false なら撃墜率）
     std::string text;     // あとどれだけか（「5%」「12,300」）
     DigitText digits;
-    std::unique_ptr<Sprite> rank;
-    std::unique_ptr<Sprite> until;
+    std::unique_ptr<Engine::Sprite> rank;
+    std::unique_ptr<Engine::Sprite> until;
   };
 
   void UpdateSprites();
@@ -81,20 +91,20 @@ private:
   StageRecord record_;
 
   UiPlate plate_;
-  std::unique_ptr<Sprite> title_;
-  std::unique_ptr<Sprite> titleLine_;
-  std::array<std::unique_ptr<Sprite>, 2> descLines_;
-  std::unique_ptr<Sprite> bestLabel_;
-  std::unique_ptr<Sprite> noRecord_;
-  std::unique_ptr<Sprite> bestRank_;
+  std::unique_ptr<Engine::Sprite> title_;
+  std::unique_ptr<Engine::Sprite> titleLine_;
+  std::array<std::unique_ptr<Engine::Sprite>, 2> descLines_;
+  std::unique_ptr<Engine::Sprite> bestLabel_;
+  std::unique_ptr<Engine::Sprite> noRecord_;
+  std::unique_ptr<Engine::Sprite> bestRank_;
   DigitText bestScore_;
-  std::unique_ptr<Sprite> bestKillRateLabel_;
+  std::unique_ptr<Engine::Sprite> bestKillRateLabel_;
   DigitText bestKillRate_;
-  std::unique_ptr<Sprite> nextLabel_;
-  std::unique_ptr<Sprite> needScoreLabel_;
-  std::unique_ptr<Sprite> needRateLabel_;
+  std::unique_ptr<Engine::Sprite> nextLabel_;
+  std::unique_ptr<Engine::Sprite> needScoreLabel_;
+  std::unique_ptr<Engine::Sprite> needRateLabel_;
   std::array<NeedRow, 2> needRows_;
-  std::unique_ptr<Sprite> sortie_;
-  std::unique_ptr<Sprite> back_;
-  std::unique_ptr<Sprite> underline_;
+  std::unique_ptr<Engine::Sprite> sortie_;
+  std::unique_ptr<Engine::Sprite> back_;
+  std::unique_ptr<Engine::Sprite> underline_;
 };

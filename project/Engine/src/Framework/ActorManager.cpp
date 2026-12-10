@@ -1,5 +1,7 @@
 #include "Framework/ActorManager.h"
 
+namespace Engine {
+
 ActorManager* ActorManager::GetInstance() {
     static ActorManager instance;
     return &instance;
@@ -56,7 +58,7 @@ void ActorManager::Clear() {
     pools_.clear();
 }
 
-void ActorManager::ClearActorsIf(std::function<bool(BaseActor*)> condition) {
+void ActorManager::ClearActorsIf(const std::function<bool(BaseActor*)> &condition) {
     for (auto& actor : actors_) {
         if (condition(actor.get())) {
             actor->Destroy();
@@ -96,3 +98,5 @@ std::vector<BaseActor*> ActorManager::FindActorsIf(const std::function<bool(Base
     }
     return result;
 }
+
+} // namespace Engine

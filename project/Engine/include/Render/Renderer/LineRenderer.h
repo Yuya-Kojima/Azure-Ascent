@@ -5,15 +5,17 @@
 #include "Math/Vector4.h"
 #include <vector>
 
+namespace Engine {
+
 class LineRenderer {
 public:
     struct VertexDataLine {
-        Vector4 position;
-        Vector4 color;
+        Engine::Vector4 position;
+        Engine::Vector4 color;
     };
 
     struct ConstBufferData {
-        Matrix4x4 WVP;
+        Engine::Matrix4x4 WVP;
     };
 
     static LineRenderer* GetInstance() {
@@ -21,20 +23,26 @@ public:
         return &instance;
     }
 
-    void Initialize(Dx12Core* dx12Core);
+    void Initialize(Engine::Dx12Core* dx12Core);
     void Finalize();
     
     /// <summary>
     /// 線を引く（リストに登録する）
     /// </summary>
-    void DrawLine(const Vector3& start, const Vector3& end, const Vector4& color = {1.0f, 1.0f, 1.0f, 1.0f});
+    void DrawLine(const Engine::Vector3& start, const Engine::Vector3& end, const Engine::Vector4& color = {1.0f, 1.0f, 1.0f, 1.0f});
     
     /// <summary>
     /// 登録された線を描画し、リストをクリアする
     /// </summary>
-    void Render(const Matrix4x4& viewProjectionMatrix);
+    void Render(const Engine::Matrix4x4& viewProjectionMatrix);
 
 private:
+  // ルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootTransform = 0, // ビュー射影行列（b0）
+    kRootParameterCount = 1,
+  };
+
     LineRenderer() = default;
     ~LineRenderer() = default;
     LineRenderer(const LineRenderer&) = delete;
@@ -44,7 +52,7 @@ private:
     void CreatePSO();
     void CreateBuffer();
 
-    Dx12Core* dx12Core_ = nullptr;
+    Engine::Dx12Core* dx12Core_ = nullptr;
 
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipeLineState_ = nullptr;
@@ -62,3 +70,5 @@ private:
     static const uint32_t kMaxVertexCount = kMaxLineCount * 2;
     std::vector<VertexDataLine> vertices_;
 };
+
+} // namespace Engine

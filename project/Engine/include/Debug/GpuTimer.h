@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <wrl.h>
 
+namespace Engine {
+
 /// <summary>
 /// GPU のタイムスタンプで、Begin から End までの命令にかかった時間を測る。
 /// 結果は GPU が終わったあと（次のフレーム）に読む
@@ -48,7 +50,7 @@ public:
   /// <summary>
   /// 1 つの区切りにまとめる回数
   /// </summary>
-  static constexpr uint32_t GetWindowSampleCount() { return kWindowSampleCount_; }
+  static constexpr uint32_t GetWindowSampleCount() { return kWindowSampleCount; }
 
 private:
   /// <summary>
@@ -57,12 +59,12 @@ private:
   void ReadPendingResult();
 
   // 1 つの区切りにまとめる回数（60 fps で約 2 秒）
-  static constexpr uint32_t kWindowSampleCount_ = 120;
+  static constexpr uint32_t kWindowSampleCount = 120;
 
   // 測った時刻の数（始まりと終わり）
-  static constexpr uint32_t kQueryCount_ = 2;
+  static constexpr uint32_t kQueryCount = 2;
   // 前の値に新しい値を混ぜる割合
-  static constexpr float kSmoothing_ = 0.1f;
+  static constexpr float kSmoothing = 0.1f;
 
   Dx12Core *dx12Core_ = nullptr;
   Microsoft::WRL::ComPtr<ID3D12QueryHeap> queryHeap_;
@@ -81,3 +83,5 @@ private:
   // 直近にまとめ終わった区切りの結果
   WindowStats lastWindowStats_;
 };
+
+} // namespace Engine

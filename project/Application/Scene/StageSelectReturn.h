@@ -6,10 +6,10 @@
 #include <memory>
 #include <string>
 
-class Input;
+namespace Engine { class Input; }
 class SkipHold;
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// ゲームオーバーで拠点へ戻ったときの演出と UI
@@ -36,7 +36,7 @@ public:
   /// <summary>
   /// 初期化（UI の画像を読む）
   /// </summary>
-  void Initialize(SpriteRenderer *spriteRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer);
 
   /// <summary>
   /// 演出を始める
@@ -46,15 +46,15 @@ public:
   /// <param name="baseCameraPos">いつもの拠点のカメラの位置（拠点に残るとき、ここへ戻る）</param>
   /// <param name="baseCameraRot">いつもの拠点のカメラの向き</param>
   /// <param name="progress">ボスまでの道のりのどこまで進んだか（0〜1。ボス戦まで来たら 1）</param>
-  void Start(const Vector3 &dragonPos, const Vector3 &dragonRot,
-             const Vector3 &baseCameraPos, const Vector3 &baseCameraRot,
+  void Start(const Engine::Vector3 &dragonPos, const Engine::Vector3 &dragonRot,
+             const Engine::Vector3 &baseCameraPos, const Engine::Vector3 &baseCameraRot,
              float progress);
 
   /// <summary>
   /// 更新
   /// </summary>
   /// <param name="input">操作を受けるときの入力。nullptr なら操作を受けない</param>
-  void Update(Input *input);
+  void Update(Engine::Input *input);
 
   /// <summary>
   /// 演出中か（拠点に残ると決めて、カメラがいつもの位置へ戻りきると false）
@@ -71,13 +71,13 @@ public:
   /// </summary>
   bool IsDrivingDragon() const;
 
-  const Vector3 &GetDragonPosition() const { return dragonPos_; }
-  const Vector3 &GetDragonRotation() const { return dragonRot_; }
+  const Engine::Vector3 &GetDragonPosition() const { return dragonPos_; }
+  const Engine::Vector3 &GetDragonRotation() const { return dragonRot_; }
   const DragonWingAnimator::State &GetWingState() const { return wingState_; }
   const DragonWingAnimator::Gesture &GetGesture() const { return gesture_; }
   const DragonModel::Glow &GetGlow() const { return glow_; }
-  const Vector3 &GetCameraPosition() const { return cameraPos_; }
-  const Vector3 &GetCameraRotation() const { return cameraRot_; }
+  const Engine::Vector3 &GetCameraPosition() const { return cameraPos_; }
+  const Engine::Vector3 &GetCameraRotation() const { return cameraRot_; }
 
   /// <summary>
   /// 始めてからの時間（秒）
@@ -103,8 +103,8 @@ private:
   // カメラの節目（ドラゴンからの右・上・前のオフセット）
   struct CameraKey {
     float time = 0.0f; // この節目に着く時刻（秒）
-    Vector3 cameraOffset{};
-    Vector3 lookOffset{};
+    Engine::Vector3 cameraOffset{};
+    Engine::Vector3 lookOffset{};
   };
 
   // 演出の段階（StageSelectReturn.cpp で定義する。入れ子のクラスなので、この演出の private な関数を呼べる）
@@ -119,15 +119,25 @@ private:
   void ChangeState(std::unique_ptr<State> next);
 
   // ドラゴンの位置から、ドラゴンの水平な右・上・前の向きで offset だけ動かした位置
-  Vector3 ToWorld(const Vector3 &offset) const;
+  Engine::Vector3 ToWorld(const Engine::Vector3 &offset) const;
 
   // 今の時刻での、節目を通る曲線の上のオフセット（offset は節目のどのオフセットを使うか）
-  Vector3 SampleCameraKeys(Vector3 CameraKey::*offset) const;
+  Engine::Vector3 SampleCameraKeys(Engine::Vector3 CameraKey::*offset) const;
 
   // 調整値をキーと一緒に1つずつ visitor へ渡す（読み書きで同じ並びを使う）
   template <class Visitor> void VisitConfigValues(Visitor &&visit);
   void LoadConfig();
   void SaveConfig();
+
+  /// <summary>
+  /// 画面の見た目（線・印の大きさ、色、不透明度）の調整値をファイルから読む
+  /// </summary>
+  static void LoadUiConfig();
+
+  /// <summary>
+  /// 画面の見た目の調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawUiConfigImGui();
 
   void UpdateWake();
   void UpdateGlow();
@@ -135,7 +145,7 @@ private:
   /// <summary>
   /// UI で選ぶ。決定したら true
   /// </summary>
-  bool UpdateMenu(Input *input);
+  bool UpdateMenu(Engine::Input *input);
 
   /// <summary>
   /// 去り始める（今の姿勢とカメラを覚える）
@@ -164,26 +174,26 @@ private:
   float progress_ = 0.0f; // ボスまでの道のりのどこまで進んだか（1 ならボス戦まで来た）
 
   // 基準
-  Vector3 basePos_{};
-  Vector3 baseRot_{};
-  Vector3 forward_ = {0.0f, 0.0f, 1.0f};
-  Vector3 right_ = {1.0f, 0.0f, 0.0f};
-  Vector3 baseCameraPos_{};
-  Vector3 baseCameraRot_{};
+  Engine::Vector3 basePos_{};
+  Engine::Vector3 baseRot_{};
+  Engine::Vector3 forward_ = {0.0f, 0.0f, 1.0f};
+  Engine::Vector3 right_ = {1.0f, 0.0f, 0.0f};
+  Engine::Vector3 baseCameraPos_{};
+  Engine::Vector3 baseCameraRot_{};
 
   // 今のドラゴン・カメラ
-  Vector3 dragonPos_{};
-  Vector3 dragonRot_{};
+  Engine::Vector3 dragonPos_{};
+  Engine::Vector3 dragonRot_{};
   DragonWingAnimator::State wingState_;
   DragonWingAnimator::Gesture gesture_;
   DragonModel::Glow glow_;
-  Vector3 cameraPos_{};
-  Vector3 cameraRot_{};
+  Engine::Vector3 cameraPos_{};
+  Engine::Vector3 cameraRot_{};
   // 選んだ瞬間の姿勢の重みと翼とカメラ（ここから消す・戻す）
   DragonWingAnimator::Gesture leaveGesture_;
   DragonWingAnimator::State leaveWing_;
-  Vector3 leaveCameraPos_{};
-  Vector3 leaveCameraRot_{};
+  Engine::Vector3 leaveCameraPos_{};
+  Engine::Vector3 leaveCameraRot_{};
 
   //---- 時間 ----
   float lookUpTime_ = 2.5f;   // 首を持ち上げ始める時刻（秒）
@@ -242,20 +252,20 @@ private:
   float unfocusedBrightness_ = 1.0f;  // 選んでいない方の明るさ
   float unfocusedAlpha_ = 0.6f;       // 選んでいない方の不透明度
 
-  std::unique_ptr<Sprite> plate_;      // UI の後ろの暗い板
-  std::array<std::unique_ptr<Sprite>, 3> plateEdges_; // 板の上・左・下の縁の線
-  std::unique_ptr<Sprite> title_;      // 空域名
-  std::unique_ptr<Sprite> routeTrack_; // 出撃 〜 ボスの暗い線
-  std::unique_ptr<Sprite> routeGlow_;  // 水色の線のまわりの光
-  std::unique_ptr<Sprite> routeCore_;  // 水色の線の芯
-  std::unique_ptr<Sprite> startMark_;  // 出撃の点
-  std::unique_ptr<Sprite> reachMark_;  // 落ちた所のひし形
-  std::unique_ptr<Sprite> bossMark_;   // ボスのひし形
-  std::unique_ptr<Sprite> startLabel_;
-  std::unique_ptr<Sprite> bossLabel_;
-  std::unique_ptr<Sprite> retry_;
-  std::unique_ptr<Sprite> stay_;
-  std::unique_ptr<Sprite> underline_;  // 選んでいる方の下線
+  std::unique_ptr<Engine::Sprite> plate_;      // UI の後ろの暗い板
+  std::array<std::unique_ptr<Engine::Sprite>, 3> plateEdges_; // 板の上・左・下の縁の線
+  std::unique_ptr<Engine::Sprite> title_;      // 空域名
+  std::unique_ptr<Engine::Sprite> routeTrack_; // 出撃 〜 ボスの暗い線
+  std::unique_ptr<Engine::Sprite> routeGlow_;  // 水色の線のまわりの光
+  std::unique_ptr<Engine::Sprite> routeCore_;  // 水色の線の芯
+  std::unique_ptr<Engine::Sprite> startMark_;  // 出撃の点
+  std::unique_ptr<Engine::Sprite> reachMark_;  // 落ちた所のひし形
+  std::unique_ptr<Engine::Sprite> bossMark_;   // ボスのひし形
+  std::unique_ptr<Engine::Sprite> startLabel_;
+  std::unique_ptr<Engine::Sprite> bossLabel_;
+  std::unique_ptr<Engine::Sprite> retry_;
+  std::unique_ptr<Engine::Sprite> stay_;
+  std::unique_ptr<Engine::Sprite> underline_;  // 選んでいる方の下線
   std::unique_ptr<SkipHold> skipHold_; // 起き上がりを飛ばす長押し
   float leaveAlpha_ = 1.0f; // 選んだあと UI を消していく不透明度
   float focusPos_ = 0.0f;   // 下線の位置（0: 再出撃 〜 1: 拠点に残る）

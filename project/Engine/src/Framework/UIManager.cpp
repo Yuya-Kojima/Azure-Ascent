@@ -1,4 +1,5 @@
 #include "Framework/UIManager.h"
+#include "Core/WindowSystem.h"
 #include "Input/Input.h"
 #include "Render/Renderer/SpriteRenderer.h"
 #include "Render/Sprite/Sprite.h"
@@ -10,17 +11,19 @@
 #include "imgui.h"
 #endif
 
+namespace Engine {
+
 using json = nlohmann::json;
 
-void UINode::Initialize(SpriteRenderer *renderer) {
+void UINode::Initialize(Engine::SpriteRenderer *renderer) {
   if (type == UINodeType::Text) {
     if (!textObject) {
-      textObject = std::make_unique<Text>();
+      textObject = std::make_unique<Engine::Text>();
       textObject->Initialize(renderer, fontName);
     }
   } else if (type == UINodeType::Image) {
     if (!spriteObject) {
-      spriteObject = std::make_unique<Sprite>();
+      spriteObject = std::make_unique<Engine::Sprite>();
       if (!textureName.empty()) {
         spriteObject->Initialize(renderer, textureName);
       }
@@ -33,7 +36,7 @@ void UINode::Initialize(SpriteRenderer *renderer) {
 }
 
 void UINode::Update() {
-  Vector4 drawColor = color;
+  Engine::Vector4 drawColor = color;
   if (isSelectable && isFocused) {
     drawColor = focusedColor;
   }
@@ -51,7 +54,7 @@ void UINode::Update() {
     spriteObject->SetScale(scale);
     spriteObject->SetColor(drawColor);
     spriteObject->SetAnchorPoint(anchorPoint);
-    spriteObject->Update(Transform{{1, 1, 1}, {0, 0, 0}, {0, 0, 0}});
+    spriteObject->Update(Engine::Transform{{1, 1, 1}, {0, 0, 0}, {0, 0, 0}});
   }
 
   for (auto &child : children) {
@@ -76,7 +79,7 @@ UIManager *UIManager::GetInstance() {
   return &instance;
 }
 
-void UIManager::Initialize(SpriteRenderer *renderer) {
+void UIManager::Initialize(Engine::SpriteRenderer *renderer) {
   renderer_ = renderer;
   rootNode_ = std::make_unique<UINode>();
   rootNode_->name = "Canvas";
@@ -85,7 +88,7 @@ void UIManager::Initialize(SpriteRenderer *renderer) {
 
 void UIManager::Finalize() { rootNode_.reset(); }
 
-void UIManager::Update(Input *input) {
+void UIManager::Update(Engine::Input *input) {
   isDrawnThisFrame_ = false;
 
   if (input && rootNode_) {
@@ -110,13 +113,13 @@ void UIManager::Update(Input *input) {
         focusedIdx = 0;
 
       if (input->IsTriggerKey(DIK_W) || input->IsTriggerKey(DIK_UP) ||
-          input->IsPadTrigger(PadButton::DPadUp)) {
+          input->IsPadTrigger(Engine::PadButton::DPadUp)) {
         focusedIdx--;
         if (focusedIdx < 0)
           focusedIdx = (int)selectables.size() - 1;
       }
       if (input->IsTriggerKey(DIK_S) || input->IsTriggerKey(DIK_DOWN) ||
-          input->IsPadTrigger(PadButton::DPadDown)) {
+          input->IsPadTrigger(Engine::PadButton::DPadDown)) {
         focusedIdx++;
         if (focusedIdx >= (int)selectables.size())
           focusedIdx = 0;
@@ -286,16 +289,16 @@ void UIManager::DrawNodeProperties(UINode *node) {
     }
 
     std::vector<std::string> loadedFonts =
-        FontManager::GetInstance()->GetLoadedFontNames();
+        Engine::FontManager::GetInstance()->GetLoadedFontNames();
     if (ImGui::BeginCombo("Font", node->fontName.c_str())) {
       for (const auto &f : loadedFonts) {
-        bool is_selected = (node->fontName == f);
-        if (ImGui::Selectable(f.c_str(), is_selected)) {
+        bool isSelected = (node->fontName == f);
+        if (ImGui::Selectable(f.c_str(), isSelected)) {
           node->fontName = f;
           if (node->textObject)
             node->textObject->Initialize(renderer_, node->fontName);
         }
-        if (is_selected)
+        if (isSelected)
           ImGui::SetItemDefaultFocus();
       }
       ImGui::EndCombo();
@@ -371,7 +374,7 @@ json SerializeNode(const UINode *node) {
 
 // Deserialize a node from json
 std::unique_ptr<UINode> DeserializeNode(const json &j,
-                                        SpriteRenderer *renderer) {
+                                        Engine::SpriteRenderer *renderer) {
   auto node = std::make_unique<UINode>();
   node->name = j.value("name", "Node");
   node->type = (UINodeType)j.value("type", 0);
@@ -452,9 +455,9 @@ void UIManager::OpenEditor(const std::string &filePath) {
   isEditorOpen_ = true;
 }
 
-void UIManager::DrawEditorGizmo(const ImVec2 &screenPos,
-                                const ImVec2 &imageSize) {
 #ifdef USE_IMGUI
+void UIManager::DrawEditorGizmo(ImVec2 screenPos,
+                                ImVec2 imageSize) {
   if (!isEditorOpen_ || !selectedNode_)
     return;
 
@@ -465,8 +468,8 @@ void UIManager::DrawEditorGizmo(const ImVec2 &screenPos,
   if (mousePos.x >= screenPos.x && mousePos.x <= screenPos.x + imageSize.x &&
       mousePos.y >= screenPos.y && mousePos.y <= screenPos.y + imageSize.y) {
 
-    float scaleX = imageSize.x / 1280.0f;
-    float scaleY = imageSize.y / 720.0f;
+    float scaleX = imageSize.x / Engine::WindowSystem::kClientWidthF;
+    float scaleY = imageSize.y / Engine::WindowSystem::kClientHeightF;
 
     float nodeX = screenPos.x + selectedNode_->position.x * scaleX;
     float nodeY = screenPos.y + selectedNode_->position.y * scaleY;
@@ -476,12 +479,12 @@ void UIManager::DrawEditorGizmo(const ImVec2 &screenPos,
     float baseHeight = 100.0f;
 
     if (selectedNode_->type == UINodeType::Text && selectedNode_->textObject) {
-      Vector2 s = selectedNode_->textObject->GetSize();
+      Engine::Vector2 s = selectedNode_->textObject->GetSize();
       baseWidth = s.x;
       baseHeight = s.y;
     } else if (selectedNode_->type == UINodeType::Image &&
                selectedNode_->spriteObject) {
-      Vector2 s = selectedNode_->spriteObject->GetSize();
+      Engine::Vector2 s = selectedNode_->spriteObject->GetSize();
       baseWidth = s.x;
       baseHeight = s.y;
     }
@@ -494,16 +497,18 @@ void UIManager::DrawEditorGizmo(const ImVec2 &screenPos,
     nodeY -= height * selectedNode_->anchorPoint.y;
 
     // Ensure minimum clickable area
-    if (width < 20.0f)
-      width = 20.0f;
-    if (height < 20.0f)
-      height = 20.0f;
+    constexpr float kMinSelectableSize = 20.0f; // 選択枠の最小の大きさ（px）
+    if (width < kMinSelectableSize)
+      width = kMinSelectableSize;
+    if (height < kMinSelectableSize)
+      height = kMinSelectableSize;
 
     // Draw yellow bounding box
+    const ImU32 kSelectionBoxColor = IM_COL32(255, 255, 0, 255); // 選択枠の色（黄）
     ImDrawList *drawList = ImGui::GetWindowDrawList();
     drawList->AddRect(ImVec2(nodeX, nodeY),
                       ImVec2(nodeX + width, nodeY + height),
-                      IM_COL32(255, 255, 0, 255));
+                      kSelectionBoxColor);
 
     bool isHovering = (mousePos.x >= nodeX && mousePos.x <= nodeX + width &&
                        mousePos.y >= nodeY && mousePos.y <= nodeY + height);
@@ -533,5 +538,7 @@ void UIManager::DrawEditorGizmo(const ImVec2 &screenPos,
       isDragging = false;
     }
   }
-#endif
 }
+#endif
+
+} // namespace Engine

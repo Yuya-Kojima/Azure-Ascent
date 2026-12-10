@@ -61,7 +61,7 @@ int ScoreKeeper::OnEnemySpawned(float spawnTime) {
 }
 
 void ScoreKeeper::OnEnemyKilled(int enemyId, int volleyId,
-                                const Vector3 &position) {
+                                const Engine::Vector3 &position) {
   if (enemyId < 0 || enemyId >= static_cast<int>(enemies_.size()) ||
       enemies_[enemyId].isKilled || !config_) {
     return;
@@ -138,7 +138,7 @@ int ScoreKeeper::GetWorstSection() const {
   return worst;
 }
 
-void ScoreKeeper::AddVolleyResult(int kills, const Vector3 &position) {
+void ScoreKeeper::AddVolleyResult(int kills, const Engine::Vector3 &position) {
   const int base = kills * config_->pointPerKill;
   int points = kills * kills * config_->pointPerKill;
   if (kills >= kMaxLockKills) {

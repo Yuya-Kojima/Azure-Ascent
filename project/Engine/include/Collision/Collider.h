@@ -2,6 +2,8 @@
 #include "CollisionConfig.h"
 #include <stdint.h>
 
+namespace Engine {
+
 class BaseActor;
 
 // 全てのコライダーの親クラス
@@ -42,3 +44,5 @@ private:
   uint32_t collisionMask_ = kCollisionAttributeAll;      // 当たる相手の属性
   bool isEnable_ = true;                                 // 有効フラグ
 };
+
+} // namespace Engine

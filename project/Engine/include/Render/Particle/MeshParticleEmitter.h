@@ -3,6 +3,8 @@
 #include "Math/VertexData.h"
 #include <vector>
 
+namespace Engine {
+
 class MeshParticleEmitter : public IParticleEmitter {
 public:
     MeshParticleEmitter() = default;
@@ -43,9 +45,9 @@ public:
     void InitializeAsCylinder(const std::string& textureFilePath, 
         uint32_t divide, float topRadius, float bottomRadius, float height);
 
-    void Update(const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix) override;
+    void Update(const Engine::Matrix4x4& viewMatrix, const Engine::Matrix4x4& projectionMatrix) override;
 
 private:
-    void CreateVertexDataFromPlane();
-    void CreateVertexDataFromVertices(const std::vector<VertexData>& vertices);
 };
+
+} // namespace Engine

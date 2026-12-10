@@ -1,7 +1,12 @@
 #include "GamePlayScene.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
+#include "Framework/ConfigValue.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "../Effect/EffectManager.h"
 #include "Actor/DragonModel.h"
+#include "Actor/EnemyBullet.h"
 #include "Actor/EnemyPart.h"
 #include "Actor/FloatingFortress.h"
 #include "Actor/ILockOnHittable.h"
@@ -42,6 +47,7 @@
 #include "GameHud.h"
 #include "PauseMenu.h"
 #include "ResultSequence.h"
+#include "UiPlate.h"
 #include "Score/ScoreKeeper.h"
 #include "Score/StageRecord.h"
 #include "Scene/State/IntroState.h"
@@ -52,6 +58,7 @@
 #include "Spawn/ZakoSpawner.h"
 #include "SkipHold.h"
 #include "Texture/TextureManager.h"
+#include <array>
 #include <filesystem>
 #include <fstream>
 
@@ -139,6 +146,48 @@ public:
 #include <numbers>
 #include <string>
 
+namespace {
+// 雑魚の動きの調整値のファイル
+const char *const kZakoBehaviorConfigPath = "resources/config/ZakoBehaviorConfig.json";
+
+// レールカメラ・カメラ・スポーンの既定値
+const std::array<Engine::Vector3, 7> kDefaultWaypoints = {{
+    {0.0f, 4.0f, -10.0f}, {0.0f, 4.0f, 40.0f},  {0.0f, 4.0f, 90.0f},
+    {0.0f, 4.0f, 140.0f}, {0.0f, 4.0f, 190.0f}, {0.0f, 4.0f, 215.0f},
+    {0.0f, 4.0f, 230.0f},
+}};
+constexpr float kDefaultRailSpeed = 0.2f; // 通常時のレールカメラの進行速度
+constexpr float kBossRailSpeed = 0.05f;   // ボス戦開始時のレールカメラの進行速度
+const Engine::Transform kDefaultCameraTransform = {
+    {1.0f, 1.0f, 1.0f},
+    {0.3f, 0.0f, 0.0f},
+    {0.0f, 4.0f, -10.0f},
+};
+const Engine::Vector3 kDefaultDebugCameraPos = {0.0f, 10.0f, -30.0f}; // デバッグカメラの初期位置
+const Engine::Vector3 kDefaultSpawnOffset = {0.0f, 0.0f, 50.0f};    // スポーンイベントの既定オフセット
+constexpr float kDropDefaultDepth = 50.0f;                  // モデルをドロップ配置するカメラ前方の距離
+
+#ifdef USE_IMGUI
+const Engine::Vector3 kNewWaypointOffset = {0.0f, 0.0f, 10.0f}; // 新規ウェイポイント追加時の前方オフセット
+const ImVec4 kSavePrefabButtonColor = ImVec4(0.8f, 0.4f, 0.0f, 1.0f); // プレハブ保存ボタンの色
+constexpr float kSavePrefabButtonHeight = 30.0f;                      // プレハブ保存ボタンの高さ
+constexpr float kToolbarButtonWidth = 80.0f;                          // ツールバーの再生・停止ボタンの幅
+const ImVec4 kResumeButtonColor = ImVec4(0.2f, 0.7f, 0.2f, 1.0f);     // RESUME ボタンの色
+const ImVec4 kPauseStepButtonColor = ImVec4(0.7f, 0.7f, 0.2f, 1.0f);  // PAUSE / STEP ボタンの色
+const ImVec4 kKillBossButtonColor = ImVec4(0.8f, 0.2f, 0.2f, 1.0f);   // KILL BOSS ボタンの色
+constexpr float kTimelineTrackHeight = 40.0f;                         // タイムラインのトラックの高さ
+const ImU32 kTimelineBgColor = IM_COL32(50, 50, 50, 255);             // タイムライン背景色
+const ImU32 kTimelinePinSelectedColor = IM_COL32(255, 200, 0, 255);   // 選択中イベントピンの色
+const ImU32 kTimelinePinColor = IM_COL32(100, 150, 250, 255);         // イベントピンの色
+constexpr float kTimelinePinHalfSize = 8.0f;                          // イベントピンひし形の半径
+constexpr float kTimelinePinHitScale = 1.5f;                          // イベントピンのクリック判定倍率
+const ImU32 kTimelinePlayheadColor = IM_COL32(255, 0, 0, 255);        // タイムライン再生位置の線の色
+constexpr float kTimelinePlayheadThickness = 2.0f;                    // タイムライン再生位置の線の太さ
+constexpr float kRailLineSampleStep = 0.05f;                          // レール曲線デバッグ描画の刻み幅
+constexpr float kRailMarkerHalfSize = 2.0f;                           // 現在カメラ位置の十字マーカーの半径
+#endif
+} // namespace
+
 GamePlayScene::GamePlayScene() = default;
 
 GamePlayScene::~GamePlayScene() = default;
@@ -155,7 +204,7 @@ void GamePlayScene::RequestHitStop(int frames) {
   hitStopCooldownTimer_ = frames + hitStopCooldown_;
 }
 
-void GamePlayScene::PreloadResources(EngineBase *engine) {
+void GamePlayScene::PreloadResources(Engine::EngineBase *engine) {
   PrefabManager::GetInstance()->Initialize(engine->GetObject3dRenderer());
 
   // ロード時に事前にモデルを割る
@@ -168,55 +217,43 @@ void GamePlayScene::PreloadResources(EngineBase *engine) {
     std::string modelPath =
         PrefabManager::GetInstance()->GetModelPath(prefabName);
     // そのモデルを読み込む（読み込み済みなら何もしない）
-    ModelManager::GetInstance()->LoadModel(modelPath);
+    Engine::ModelManager::GetInstance()->LoadModel(modelPath);
     // 読み込んだモデルを探して、割っておく（割ってあれば何もしない）
     FractureCache::GetInstance()->Prebuild(
-        ModelManager::GetInstance()->FindModel(modelPath));
+        Engine::ModelManager::GetInstance()->FindModel(modelPath));
   }
 
-  // 効果音・BGM（読み込み済みなら何もしない）
-  SoundManager::GetInstance()->Load("boss_explosion",
-                                    "resources/Sounds/explosion.mp3");
-  SoundManager::GetInstance()->Load("laser_shot",
-                                    "resources/Sounds/laser_shot.wav");
-  SoundManager::GetInstance()->Load("lockon", "resources/Sounds/lockon.wav");
-  SoundManager::GetInstance()->Load("lockon_fire",
-                                    "resources/Sounds/lockon_fire.wav");
-  SoundManager::GetInstance()->Load("enemy_hit",
-                                    "resources/Sounds/enemy_hit.wav");
-  SoundManager::GetInstance()->Load("enemy_destroy",
-                                    "resources/Sounds/enemy_destroy.wav");
-  SoundManager::GetInstance()->Load("player_damage",
-                                    "resources/Sounds/player_damage.wav");
-  SoundManager::GetInstance()->Load("boss_charge",
-                                    "resources/Sounds/boss_charge.wav");
-  SoundManager::GetInstance()->Load("intercept_warn",
-                                    "resources/Sounds/intercept_warn.wav");
-  SoundManager::GetInstance()->Load("intercept_lock",
-                                    "resources/Sounds/intercept_lock.wav");
-  SoundManager::GetInstance()->Load("boss_counter",
-                                    "resources/Sounds/boss_counter.mp3");
-  SoundManager::GetInstance()->Load("ui_decide",
-                                    "resources/Sounds/ui_decide.wav");
-  SoundManager::GetInstance()->Load("stage_bgm",
-                                    "resources/Sounds/stage_bgm.mp3");
-  SoundManager::GetInstance()->Load("boss_bgm",
-                                    "resources/Sounds/boss_bgm.mp3");
-  SoundManager::GetInstance()->Load("victory_jingle",
-                                    "resources/Sounds/victory_jingle.mp3");
-  SoundManager::GetInstance()->Load("dragon_roar",
-                                    "resources/Sounds/dragon-cry2.mp3");
+  // 効果音・BGM の表（読み込み済みなら何もしない）
+  static constexpr std::array<Engine::SoundManager::SoundAsset, 16> kSounds = {{
+      {"boss_explosion", "resources/Sounds/explosion.mp3"},
+      {"laser_shot", "resources/Sounds/laser_shot.wav"},
+      {"lockon", "resources/Sounds/lockon.wav"},
+      {"lockon_fire", "resources/Sounds/lockon_fire.wav"},
+      {"enemy_hit", "resources/Sounds/enemy_hit.wav"},
+      {"enemy_destroy", "resources/Sounds/enemy_destroy.wav"},
+      {"player_damage", "resources/Sounds/player_damage.wav"},
+      {"boss_charge", "resources/Sounds/boss_charge.wav"},
+      {"intercept_warn", "resources/Sounds/intercept_warn.wav"},
+      {"intercept_lock", "resources/Sounds/intercept_lock.wav"},
+      {"boss_counter", "resources/Sounds/boss_counter.mp3"},
+      {"ui_decide", "resources/Sounds/ui_decide.wav"},
+      {"stage_bgm", "resources/Sounds/stage_bgm.mp3"},
+      {"boss_bgm", "resources/Sounds/boss_bgm.mp3"},
+      {"victory_jingle", "resources/Sounds/victory_jingle.mp3"},
+      {"dragon_roar", "resources/Sounds/dragon-cry2.mp3"},
+  }};
+  Engine::SoundManager::GetInstance()->Load(kSounds);
 }
 
-void GamePlayScene::Initialize(EngineBase *engine) {
+void GamePlayScene::Initialize(Engine::EngineBase *engine) {
   // 基底クラスの初期化 (PostProcessの初期化など)
-  BaseScene::Initialize(engine);
+  Engine::BaseScene::Initialize(engine);
 
   state_ = std::make_unique<PlayState>(*this);
 
   // シーン初期化時に前シーンの残留アクター（弾や古いプレイヤー）を全消去
-  ActorManager::GetInstance()->Clear();
-  CollisionManager::GetInstance()
+  Engine::ActorManager::GetInstance()->Clear();
+  Engine::CollisionManager::GetInstance()
       ->Clear(); // コライダーの残留（ダングリングポインタ）を防ぐ
   // ステージで使う重い準備（起動時に済んでいれば、すぐ戻る）
   PreloadResources(engine);
@@ -231,7 +268,7 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   //===========================
   // BGM の再生（読み込みは PreloadResources）
   //===========================
-  SoundManager::GetInstance()->PlayBGM("stage_bgm");
+  Engine::SoundManager::GetInstance()->PlayBGM("stage_bgm");
 
   EffectManager::GetInstance()->Initialize();
 
@@ -244,13 +281,10 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   //===========================
 
   // デバッグカメラの初期化（開発用の自由カメラ）真っ直ぐ奥へ進むだけの自然なレールに変更）
-  waypoints_ = {{0.0f, 4.0f, -10.0f}, {0.0f, 4.0f, 40.0f},
-                {0.0f, 4.0f, 90.0f},  {0.0f, 4.0f, 140.0f},
-                {0.0f, 4.0f, 190.0f}, {0.0f, 4.0f, 215.0f},
-                {0.0f, 4.0f, 230.0f}};
+  waypoints_.assign(kDefaultWaypoints.begin(), kDefaultWaypoints.end());
   railCamera_ = std::make_unique<RailCamera>();
   railCamera_->Initialize(waypoints_);
-  railCamera_->SetSpeed(0.2f); // スピードも少し落として照準を合わせやすくする
+  railCamera_->SetSpeed(kDefaultRailSpeed); // スピードも少し落として照準を合わせやすくする
 
 #ifdef USE_IMGUI
   // エディタモードの初期状態：デバッグカメラON、自動進行OFF
@@ -268,19 +302,14 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   //===========================
   // SkyBoxの初期化
   //===========================
-  TextureManager::GetInstance()->LoadTexture("resources/Skybox/Skybox.dds");
-  skybox_ = std::make_unique<Skybox>();
-  skybox_->Initialize(engine_->GetSkyboxRenderer());
-  skybox_->SetTexture("resources/Skybox/Skybox.dds");
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
-  skybox_->SetProceduralSky(true);
+  skybox_ = Engine::Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
   stageLighting_ = std::make_unique<StageLighting>();
   stageLighting_->Initialize();
   roarDistortion_ = std::make_unique<RoarDistortion>();
   roarDistortion_->Initialize();
 
   // 雲海と、雲海を動かす出来事
-  cloudSea_ = std::make_unique<CloudSea>();
+  cloudSea_ = std::make_unique<Engine::CloudSea>();
   cloudSea_->Initialize(engine_->GetCloudSeaRenderer());
   cloudSeaEvents_ = std::make_unique<CloudSeaEvents>();
   cloudSeaEvents_->Initialize();
@@ -308,10 +337,23 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   serpentCamera_ = std::make_unique<SerpentCameraDirector>();
   serpentCamera_->Initialize();
   bossCamera_ = std::make_unique<BossCameraDirector>();
+  bossConfig_.Load();
+  LoadConfigFile(kZakoBehaviorConfigPath, zakoBehaviorConfig_);
+  EnemyBullet::LoadConfig();
+  EnemyPart::LoadConfig();
+  FloatingFortress::LoadConfig();
+  MechSerpent::LoadConfig();
+  InterceptCue::LoadConfig();
+  RailCamera::LoadConfig();
+  BossCameraDirector::LoadConfig();
 
   // 評価
   scoreConfig_.Load();
   scoreKeeper_ = std::make_unique<ScoreKeeper>();
+  GameHud::LoadConfig();
+  ResultSequence::LoadConfig();
+  PauseMenu::LoadConfig();
+  UiPlate::LoadConfig();
   hud_ = std::make_unique<GameHud>();
   hud_->Initialize(engine_->GetSpriteRenderer());
   resultSequence_ = std::make_unique<ResultSequence>();
@@ -324,7 +366,7 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   //===========================
   // プレイヤーの初期化
   //===========================
-  ModelManager::GetInstance()->LoadModel("suzanne.obj");
+  Engine::ModelManager::GetInstance()->LoadModel("suzanne.obj");
 
   player_ = std::make_unique<Player>(railCamera_.get());
   player_->SetSpriteRenderer(engine_->GetSpriteRenderer());
@@ -332,8 +374,8 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   player_->SetInput(engine_->GetInputManager());
   // 自機の被弾: ヒットストップをかけてカメラを揺らす
   player_->SetOnDamagedCallback([this]() {
-    RequestHitStop(kPlayerDamagedHitStopFrames_);
-    railCamera_->Shake(kPlayerDamagedShakeIntensity_, kPlayerDamagedShakeSeconds_);
+    RequestHitStop(kPlayerDamagedHitStopFrames);
+    railCamera_->Shake(kPlayerDamagedShakeIntensity, kPlayerDamagedShakeSeconds);
   });
   player_->SetScoreKeeper(scoreKeeper_.get());
 
@@ -344,15 +386,11 @@ void GamePlayScene::Initialize(EngineBase *engine) {
                           engine_->GetSrvManager());
   player_->SetDragonModel(std::move(dragonModel));
 
-  cameraTransform_ = {
-      {1.0f, 1.0f, 1.0f},
-      {0.3f, 0.0f, 0.0f},
-      {0.0f, 4.0f, -10.0f},
-  };
+  cameraTransform_ = kDefaultCameraTransform;
 
   // デバッグカメラ
-  debugCamera_ = std::make_unique<DebugCamera>();
-  debugCamera_->Initialize({0.0f, 10.0f, -30.0f});
+  debugCamera_ = std::make_unique<Engine::DebugCamera>();
+  debugCamera_->Initialize(kDefaultDebugCameraPos);
 
   // レベルデータのロード
   LoadLevel();
@@ -361,15 +399,15 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   LoadSplines();
 
   // UIの読み込み
-  UIManager::GetInstance()->Load("resources/UI/GamePlayUI.json");
+  Engine::UIManager::GetInstance()->Load("resources/UI/GamePlayUI.json");
 
   // リボントレイル用テクスチャのロード
-  TextureManager::GetInstance()->LoadTexture("resources/gradationLine.png");
+  Engine::TextureManager::GetInstance()->LoadTexture("resources/gradationLine.png");
 }
 
 void GamePlayScene::Finalize() {
-  SoundManager::GetInstance()->StopBGM();
-  SoundManager::GetInstance()->SetBGMVolume(1.0f);
+  Engine::SoundManager::GetInstance()->StopBGM();
+  Engine::SoundManager::GetInstance()->SetBGMVolume(1.0f);
   // 平行光源は全シーン共通なので、このシーンで足した環境光と逆光の縁を外しておく
   StageLighting::ResetSharedLight(engine_->GetObject3dRenderer());
 }
@@ -386,7 +424,7 @@ void GamePlayScene::Update() {
 
     if (railCamera_) {
       railCamera_->SetAutoMove(true);
-      railCamera_->SetSpeed(0.2f); // 速度リセット
+      railCamera_->SetSpeed(kDefaultRailSpeed); // 速度リセット
       playStartT_ = railCamera_->GetT();
     }
     for (auto &ev : spawnEvents_) {
@@ -412,7 +450,7 @@ void GamePlayScene::Update() {
     // ゲーム状態のリセット
     ChangeState(std::make_unique<PlayState>(*this));
     pauseMenu_->Close();
-    SoundManager::GetInstance()->SetBGMVolume(1.0f);
+    Engine::SoundManager::GetInstance()->SetBGMVolume(1.0f);
     stageIntro_->Stop();
     gameOverSequence_->Stop();
     clearSequence_->Stop();
@@ -421,12 +459,12 @@ void GamePlayScene::Update() {
     player_->SetExternalWingState(std::nullopt);
     player_->SetWingGesture({});
     player_->SetDirectWingRoot(nullptr);
-    UIManager::GetInstance()->Load("resources/UI/GamePlayUI.json");
+    Engine::UIManager::GetInstance()->Load("resources/UI/GamePlayUI.json");
 
     // 残っている敵や弾をクリア
     ClearRuntimeEnemies();
-    ActorManager::GetInstance()->Clear();
-    CollisionManager::GetInstance()->Clear(); // コライダー残留バグ対策
+    Engine::ActorManager::GetInstance()->Clear();
+    Engine::CollisionManager::GetInstance()->Clear(); // コライダー残留バグ対策
 
     // プレイヤーのステータスを初期化
     if (player_) {
@@ -468,13 +506,13 @@ void GamePlayScene::Update() {
 #endif
 
   // Sound更新
-  SoundManager::GetInstance()->Update();
+  Engine::SoundManager::GetInstance()->Update();
 
   // UI更新
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
                      ? engine_->GetInputManager()
                      : nullptr;
-  UIManager::GetInstance()->Update(input);
+  Engine::UIManager::GetInstance()->Update(input);
 
   // デバッグカメラ切り替え
   if (engine_->GetInputManager()->IsTriggerKey(DIK_P)) {
@@ -529,7 +567,7 @@ void GamePlayScene::Update() {
   //=======================
   // カメラの更新
   //=======================
-  const ICamera *activeCamera = nullptr;
+  const Engine::ICamera *activeCamera = nullptr;
 
   // RailCameraにプレイヤーの現在位置（前フレーム座標）を渡す
   // 開始演出中は操作開始時の位置を渡し、レールカメラの向きを固定しておく
@@ -571,7 +609,7 @@ void GamePlayScene::Update() {
   }
 
   // 今の状態の演出を進め、演出があれば演出カメラで映す
-  if (const ICamera *sequenceCamera =
+  if (const Engine::ICamera *sequenceCamera =
           state_->UpdateSequence(isPlayMode_ && !isWorldPaused)) {
     if (!useDebugCamera_) {
       activeCamera = sequenceCamera;
@@ -615,7 +653,7 @@ void GamePlayScene::Update() {
   }
 
   // 基底クラスにも現在のアクティブカメラを教える（Gizmo描画などで使うため）
-  SetActiveCamera(const_cast<ICamera *>(activeCamera));
+  SetActiveCamera(const_cast<Engine::ICamera *>(activeCamera));
 
   // 砦と大蛇を動かしてから、それらに付いた部品を含む敵を動かす
   for (auto &fortress : fortresses_) {
@@ -629,7 +667,7 @@ void GamePlayScene::Update() {
       if (event == FloatingFortress::Event::Killed) {
         RequestHitStop(hitStopBossPartFrames_);
       } else if (event == FloatingFortress::Event::Exploded) {
-        railCamera_->Shake(kFortressDestroyedShakeIntensity_, kFortressDestroyedShakeSeconds_);
+        railCamera_->Shake(kFortressDestroyedShakeIntensity, kFortressDestroyedShakeSeconds);
       }
     }
   }
@@ -669,7 +707,7 @@ void GamePlayScene::Update() {
 
   // LockOn用にPlayerに対象リストを渡す（毎回最新の状態を渡す）
   // 死亡済みの敵は除外してダングリングポインタを渡さないようにする
-  std::vector<BaseActor *> lockOnTargets;
+  std::vector<Engine::BaseActor *> lockOnTargets;
   for (auto &e : runtimeEnemies_) {
     if (!e->IsDead() && e->CanBeLockedOn()) {
       lockOnTargets.push_back(e.get());
@@ -677,8 +715,8 @@ void GamePlayScene::Update() {
   }
 
   // ActorManager が持つ物（ボスの部品・敵の弾など）からも、今ロックオンできる物を加える
-  std::vector<BaseActor *> managedTargets =
-      ActorManager::GetInstance()->FindActorsIf([](BaseActor *actor) {
+  std::vector<Engine::BaseActor *> managedTargets =
+      Engine::ActorManager::GetInstance()->FindActorsIf([](Engine::BaseActor *actor) {
         auto *hittable = dynamic_cast<ILockOnHittable *>(actor);
         return hittable && hittable->CanBeLockedOn();
       });
@@ -688,29 +726,29 @@ void GamePlayScene::Update() {
   // 敵を隠す箱。配置物ごとに、モデルの頂点を囲む箱をワールドへ置き、
   // その逆行列で箱の中の座標へ移して、2 倍で LockOn が使う -1〜1 の立方体にそろえる
   lockOnOccluders_.clear();
-  const Matrix4x4 toUnitCube = MakeScaleMatrix({2.0f, 2.0f, 2.0f});
+  const Engine::Matrix4x4 toUnitCube = Engine::MakeScaleMatrix({2.0f, 2.0f, 2.0f});
   for (const auto &obj : sceneObjects_) {
-    const Model *model = obj->GetModel();
+    const Engine::Model *model = obj->GetModel();
     if (!model) {
       continue;
     }
-    const Model::Bounds &bounds = model->GetLocalBounds();
-    const Vector3 size = {bounds.max.x - bounds.min.x,
+    const Engine::Model::Bounds &bounds = model->GetLocalBounds();
+    const Engine::Vector3 size = {bounds.max.x - bounds.min.x,
                           bounds.max.y - bounds.min.y,
                           bounds.max.z - bounds.min.z};
     // 厚みのないモデル（板など）は逆行列が作れないので外す
-    if (size.x < kMinOccluderSize_ || size.y < kMinOccluderSize_ ||
-        size.z < kMinOccluderSize_) {
+    if (size.x < kMinOccluderSize || size.y < kMinOccluderSize ||
+        size.z < kMinOccluderSize) {
       continue;
     }
-    const Vector3 center = {(bounds.min.x + bounds.max.x) * 0.5f,
+    const Engine::Vector3 center = {(bounds.min.x + bounds.max.x) * 0.5f,
                             (bounds.min.y + bounds.max.y) * 0.5f,
                             (bounds.min.z + bounds.max.z) * 0.5f};
     // 一辺 1 の立方体 → 頂点を囲む箱 → ワールド
-    const Matrix4x4 boxWorld =
-        Multiply(MakeAffineMatrix(size, Vector3{0.0f, 0.0f, 0.0f}, center),
+    const Engine::Matrix4x4 boxWorld =
+        Engine::Multiply(Engine::MakeAffineMatrix(size, Engine::Vector3{0.0f, 0.0f, 0.0f}, center),
                  obj->GetWorldMatrix());
-    lockOnOccluders_.push_back(Multiply(Inverse(boxWorld), toUnitCube));
+    lockOnOccluders_.push_back(Engine::Multiply(Engine::Inverse(boxWorld), toUnitCube));
   }
   for (const auto &fortress : fortresses_) {
     fortress->AppendOccluders(lockOnOccluders_);
@@ -719,7 +757,7 @@ void GamePlayScene::Update() {
   if (player_) {
     player_->SetLockOnTargets(lockOnTargets);
     player_->SetShotTargets(
-        ActorManager::GetInstance()->FindActorsWithTag(ActorTag::ShotTarget));
+        Engine::ActorManager::GetInstance()->FindActorsWithTag(Engine::ActorTag::ShotTarget));
     player_->SetLockOnOccluders(&lockOnOccluders_);
   }
 
@@ -748,7 +786,7 @@ void GamePlayScene::Update() {
 
   if (skybox_) {
     // ポーズ画面を開いている間は、空と雲海の時間も止める
-    const float kSkyTimeStep = isPauseMenuOpen ? 0.0f : 1.0f / 60.0f;
+    const float kSkyTimeStep = isPauseMenuOpen ? 0.0f : Engine::kFixedDeltaTime;
     skyTimer_ += kSkyTimeStep;
     // 開始演出の間は演出が出来事の時刻を決め、それ以外はここで進める
     if (stageIntro_->IsFinished()) {
@@ -792,7 +830,7 @@ void GamePlayScene::Update() {
     // 羽ばたきを進めるかは今の状態が決める
     const bool isSequenceMoving = isPlayMode_ && !isPaused_;
     const float wingDeltaTime =
-        state_->MovesWing(shouldUpdateWorld, isSequenceMoving) ? kWingDeltaTime_ : 0.0f;
+        state_->MovesWing(shouldUpdateWorld, isSequenceMoving) ? kWingDeltaTime : 0.0f;
     // 竜の力の光（模様の光と傷）。ゲームオーバーの間は演出が強さを決める
     if (DragonModel *dragonModel = player_->GetDragonModel()) {
       dragonModel->SetGlow(gameOverSequence_->GetDragonGlow());
@@ -802,12 +840,12 @@ void GamePlayScene::Update() {
 
   // アクター群の更新
   if (shouldUpdateWorld) {
-    ActorManager::GetInstance()->Update();
+    Engine::ActorManager::GetInstance()->Update();
   }
 
   // 当たり判定の更新
   if (shouldUpdateWorld) {
-    CollisionManager::GetInstance()->Update();
+    Engine::CollisionManager::GetInstance()->Update();
   }
 
   // HUD（開始演出のあとに現し、ゲームオーバーでは被弾から消していく。ポーズ画面を開いている間は止める）
@@ -918,7 +956,7 @@ void GamePlayScene::Update() {
               selectedPrefabName_ = name;
               tempPrefabEditEnemy_ =
                   PrefabManager::GetInstance()->InstantiateEnemy(name,
-                                                                 Transform());
+                                                                 Engine::Transform());
             }
           }
         }
@@ -956,12 +994,15 @@ void GamePlayScene::Update() {
     ImGui::Separator();
     if (player_) {
       player_->DrawActionConfigImGui();
+      if (ImGui::CollapsingHeader("Player / Shot / Lock-On Config")) {
+        player_->DrawConfigImGui();
+      }
       // 自機が画面のどこに映っているか（画面は 1280x720、中央は y=360）
       {
-        const ICamera *shownCamera = GetActiveCamera() ? GetActiveCamera() : railCamera_.get();
-        const Vector2 screen = WorldToScreen(player_->GetTransform().translate,
-                                             shownCamera->GetViewProjectionMatrix(), 1280.0f, 720.0f);
-        const Vector2 offset = player_->GetFramingOffset();
+        const Engine::ICamera *shownCamera = GetActiveCamera() ? GetActiveCamera() : railCamera_.get();
+        const Engine::Vector2 screen = Engine::WorldToScreen(player_->GetTransform().translate,
+                                             shownCamera->GetViewProjectionMatrix(), Engine::WindowSystem::kClientWidthF, Engine::WindowSystem::kClientHeightF);
+        const Engine::Vector2 offset = player_->GetFramingOffset();
         ImGui::Text((const char *)u8"自機の画面の位置 x %.0f  y %.0f（中央 640, 360）", screen.x, screen.y);
         ImGui::Text((const char *)u8"構図の中の位置 右 %.2f  上 %.2f m", offset.x, offset.y);
         ImGui::Text((const char *)u8"映しているカメラ: %s  開始演出 %s（操作の効き %.2f）",
@@ -975,7 +1016,7 @@ void GamePlayScene::Update() {
   } else if (currentSelectType_ == EditorSelectType::Environment) {
     ImGui::Text("Environment Settings");
     ImGui::Separator();
-    auto pp = SceneManager::GetInstance()->GetCurrentScenePostProcess();
+    auto pp = Engine::SceneManager::GetInstance()->GetCurrentScenePostProcess();
     if (pp) {
       pp->DrawDebugUI("Environment", false); // インライン描画
     } else {
@@ -987,6 +1028,12 @@ void GamePlayScene::Update() {
   } else if (currentSelectType_ == EditorSelectType::RailCamera) {
     DrawLookKeysUI();
     serpentCamera_->DrawImGui();
+    if (ImGui::CollapsingHeader("Rail Camera Config")) {
+      RailCamera::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Boss Camera Config")) {
+      BossCameraDirector::DrawConfigImGui();
+    }
 
     ImGui::Text("Rail Camera Waypoints");
     ImGui::Separator();
@@ -1007,7 +1054,7 @@ void GamePlayScene::Update() {
       }
       if (ImGui::Button("Add Waypoint")) {
         if (!waypoints.empty()) {
-          waypoints.push_back(waypoints.back() + Vector3{0, 0, 10.0f});
+          waypoints.push_back(waypoints.back() + kNewWaypointOffset);
         } else {
           waypoints.push_back({0, 0, 0});
         }
@@ -1016,14 +1063,14 @@ void GamePlayScene::Update() {
   } else if (currentSelectType_ == EditorSelectType::SceneObject &&
              selectedSceneObjectIndex_ >= 0 &&
              selectedSceneObjectIndex_ < sceneObjects_.size()) {
-    Object3d *selected = sceneObjects_[selectedSceneObjectIndex_].get();
+    Engine::Object3d *selected = sceneObjects_[selectedSceneObjectIndex_].get();
     ImGui::Text("Scene Object %d", selectedSceneObjectIndex_);
     ImGui::TextDisabled("%s", selected->GetModelPath().c_str());
     ImGui::Separator();
 
-    Vector3 t = selected->GetTranslation();
-    Vector3 r = selected->GetRotation();
-    Vector3 s = selected->GetScale();
+    Engine::Vector3 t = selected->GetTranslation();
+    Engine::Vector3 r = selected->GetRotation();
+    Engine::Vector3 s = selected->GetScale();
     if (ImGui::DragFloat3("Translate", &t.x, 0.1f))
       selected->SetTranslation(t);
     if (ImGui::DragFloat3("Rotate", &r.x, 0.01f))
@@ -1032,7 +1079,7 @@ void GamePlayScene::Update() {
       selected->SetScale(s);
     ImGui::Separator();
 
-    Vector4 color = selected->GetColor();
+    Engine::Vector4 color = selected->GetColor();
     float specularScale = selected->GetSpecularScale();
     if (ImGui::ColorEdit3("Color", &color.x))
       selected->SetColor(color);
@@ -1171,28 +1218,11 @@ void GamePlayScene::Update() {
       editFinished = true;
     }
 
-    Vector3 worldPos;
+    Engine::Vector3 worldPos;
     if (ev.isWorldSpace) {
       worldPos = ev.spawnOffset;
     } else if (railCamera_) {
-      Vector3 rawCamPos = railCamera_->CalcPosition(ev.spawnTime);
-      Vector3 tangent = railCamera_->CalcTangent(ev.spawnTime);
-      Vector3 worldUp = {0.0f, 1.0f, 0.0f};
-      Vector3 right = SafeNormalize(Cross(worldUp, tangent));
-      Vector3 up = SafeNormalize(Cross(tangent, right));
-      Vector3 forward = tangent;
-
-      Vector3 camActualPos = rawCamPos;
-      camActualPos.y += 2.5f;
-
-      worldPos =
-          camActualPos +
-          Vector3{right.x * ev.spawnOffset.x, right.y * ev.spawnOffset.x,
-                  right.z * ev.spawnOffset.x} +
-          Vector3{up.x * ev.spawnOffset.y, up.y * ev.spawnOffset.y,
-                  up.z * ev.spawnOffset.y} +
-          Vector3{forward.x * ev.spawnOffset.z, forward.y * ev.spawnOffset.z,
-                  forward.z * ev.spawnOffset.z};
+      worldPos = CalcRailSpawnAxes(ev.spawnTime).ToWorld(ev.spawnOffset);
     }
 
     ImGui::Spacing();
@@ -1223,6 +1253,28 @@ void GamePlayScene::Update() {
     ImGui::PopStyleColor();
     ImGui::Spacing();
 
+    // 動きの種類ごとの値（すべての雑魚に共通。次に出てくる雑魚から効く）
+    if (ImGui::CollapsingHeader("Zako Behavior Config")) {
+      DrawConfigImGui(kZakoBehaviorConfigPath, zakoBehaviorConfig_);
+    }
+    // 敵の弾の値（すべての敵の弾で共有。次に撃たれる弾から効く）
+    if (ImGui::CollapsingHeader("Enemy Bullet Config")) {
+      EnemyBullet::DrawConfigImGui();
+    }
+    // 浮かぶ砦・機械の大蛇と、その部品の値（次に出てくるものから効く）
+    if (ImGui::CollapsingHeader("Fortress Config")) {
+      FloatingFortress::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Serpent Config")) {
+      MechSerpent::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Enemy Part Config")) {
+      EnemyPart::DrawConfigImGui();
+    }
+    if (ImGui::CollapsingHeader("Intercept Cue Config")) {
+      InterceptCue::DrawConfigImGui();
+    }
+
     bool changed = false;
 
     int hp = tempPrefabEditEnemy_->GetHP();
@@ -1239,7 +1291,7 @@ void GamePlayScene::Update() {
       changed = true;
     }
 
-    Vector3 dir = tempPrefabEditEnemy_->GetMoveDirection();
+    Engine::Vector3 dir = tempPrefabEditEnemy_->GetMoveDirection();
     if (ImGui::DragFloat3("Move Direction (移動方向)", &dir.x, 0.01f)) {
       tempPrefabEditEnemy_->SetMoveDirection(dir);
       changed = true;
@@ -1247,9 +1299,9 @@ void GamePlayScene::Update() {
 
     ImGui::Spacing();
 
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.4f, 0.0f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, kSavePrefabButtonColor);
     if (ImGui::Button((const char *)u8"Save Prefab (上書き保存)",
-                      ImVec2(ImGui::GetContentRegionAvail().x, 30))) {
+                      ImVec2(ImGui::GetContentRegionAvail().x, kSavePrefabButtonHeight))) {
       PrefabManager::GetInstance()->SavePrefab(selectedPrefabName_,
                                                tempPrefabEditEnemy_.get());
     }
@@ -1280,8 +1332,8 @@ void GamePlayScene::Update() {
     ImGui::Checkbox("Flight Path", &drawToggles_.flightPath);
     // クリア後のドラゴンが飛ぶ所を、デバッグカメラで真上から見下ろす
     if (ImGui::Button("Flight Top View")) {
-      Vector3 translate;
-      Vector3 rotate;
+      Engine::Vector3 translate;
+      Engine::Vector3 rotate;
       if (clearSequence_->GetTopView(translate, rotate)) {
         debugCamera_->SetTranslate(translate);
         debugCamera_->SetRotate(rotate);
@@ -1328,11 +1380,11 @@ void GamePlayScene::Update() {
   ImDrawList *drawList = ImGui::GetWindowDrawList();
   ImVec2 p = ImGui::GetCursorScreenPos();
   float trackWidth = ImGui::GetContentRegionAvail().x;
-  float trackHeight = 40.0f;
+  float trackHeight = kTimelineTrackHeight;
 
   // 背景描画
   drawList->AddRectFilled(p, ImVec2(p.x + trackWidth, p.y + trackHeight),
-                          IM_COL32(50, 50, 50, 255));
+                          kTimelineBgColor);
 
   // マウス操作判定用の非表示ボタン
   ImGui::InvisibleButton("TimelineTrack", ImVec2(trackWidth, trackHeight));
@@ -1345,7 +1397,7 @@ void GamePlayScene::Update() {
     SpawnEvent ev;
     ev.spawnTime = railCamera_ ? railCamera_->GetT() : 0.0f;
     ev.prefabName = "ZakoEnemy";
-    ev.spawnOffset = {0.0f, 0.0f, 50.0f};
+    ev.spawnOffset = kDefaultSpawnOffset;
 
     int newIndex = static_cast<int>(spawnEvents_.size());
     CommandManager::GetInstance()->ExecuteCommand(
@@ -1361,10 +1413,10 @@ void GamePlayScene::Update() {
     bool isSelected = (currentSelectType_ == EditorSelectType::SpawnEvent &&
                        selectedSpawnEventIndex_ == static_cast<int>(i));
     ImU32 col =
-        isSelected ? IM_COL32(255, 200, 0, 255) : IM_COL32(100, 150, 250, 255);
+        isSelected ? kTimelinePinSelectedColor : kTimelinePinColor;
 
     // ひし形描画
-    float size = 8.0f;
+    float size = kTimelinePinHalfSize;
     drawList->AddQuadFilled(ImVec2(evCenter.x, evCenter.y - size),
                             ImVec2(evCenter.x + size, evCenter.y),
                             ImVec2(evCenter.x, evCenter.y + size),
@@ -1373,7 +1425,7 @@ void GamePlayScene::Update() {
     // クリック判定
     if (isTrackHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
       float mouseX = ImGui::GetMousePos().x;
-      if (abs(mouseX - evX) < size * 1.5f) {
+      if (abs(mouseX - evX) < size * kTimelinePinHitScale) {
         currentSelectType_ = EditorSelectType::SpawnEvent;
         selectedSpawnEventIndex_ = static_cast<int>(i);
       }
@@ -1384,7 +1436,7 @@ void GamePlayScene::Update() {
   float playheadX = p.x + (currentT / maxT) * trackWidth;
   drawList->AddLine(ImVec2(playheadX, p.y),
                     ImVec2(playheadX, p.y + trackHeight),
-                    IM_COL32(255, 0, 0, 255), 2.0f);
+                    kTimelinePlayheadColor, kTimelinePlayheadThickness);
 
   ImGui::End();
 
@@ -1397,12 +1449,12 @@ void GamePlayScene::Update() {
   const auto &waypoints = railCamera_->GetWaypoints();
   if (drawToggles_.railLine && waypoints.size() > 1) {
     float maxPathT = static_cast<float>(waypoints.size() - 1);
-    const float step = 0.05f; // サンプリング間隔
-    Vector3 prevPos = railCamera_->CalcPosition(0.0f);
+    const float step = kRailLineSampleStep; // サンプリング間隔
+    Engine::Vector3 prevPos = railCamera_->CalcPosition(0.0f);
 
     // スプライン曲線を滑らかに描画する
     for (float t = step; t <= maxPathT; t += step) {
-      Vector3 currentPos = railCamera_->CalcPosition(t);
+      Engine::Vector3 currentPos = railCamera_->CalcPosition(t);
       engine_->GetLineRenderer()->DrawLine(
           prevPos, currentPos, {0.0f, 1.0f, 1.0f, 1.0f}); // シアン色の線
       prevPos = currentPos;
@@ -1412,15 +1464,15 @@ void GamePlayScene::Update() {
         prevPos, railCamera_->CalcPosition(maxPathT), {0.0f, 1.0f, 1.0f, 1.0f});
 
     // 現在のカメラ位置に赤い目印をつける（短い線でクロスを描く等）
-    Vector3 camPos = railCamera_->CalcPosition(currentT);
-    engine_->GetLineRenderer()->DrawLine({camPos.x - 2, camPos.y, camPos.z},
-                                         {camPos.x + 2, camPos.y, camPos.z},
+    Engine::Vector3 camPos = railCamera_->CalcPosition(currentT);
+    engine_->GetLineRenderer()->DrawLine({camPos.x - kRailMarkerHalfSize, camPos.y, camPos.z},
+                                         {camPos.x + kRailMarkerHalfSize, camPos.y, camPos.z},
                                          {1.0f, 0.0f, 0.0f, 1.0f});
-    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y - 2, camPos.z},
-                                         {camPos.x, camPos.y + 2, camPos.z},
+    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y - kRailMarkerHalfSize, camPos.z},
+                                         {camPos.x, camPos.y + kRailMarkerHalfSize, camPos.z},
                                          {1.0f, 0.0f, 0.0f, 1.0f});
-    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y, camPos.z - 2},
-                                         {camPos.x, camPos.y, camPos.z + 2},
+    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y, camPos.z - kRailMarkerHalfSize},
+                                         {camPos.x, camPos.y, camPos.z + kRailMarkerHalfSize},
                                          {1.0f, 0.0f, 0.0f, 1.0f});
   }
 #endif
@@ -1464,20 +1516,20 @@ void GamePlayScene::DrawEditorUI() {
   bool isPlayMode_ = GameManager::GetInstance()->IsGlobalPlayMode();
   if (isPlayMode_) {
     if (isPaused_) {
-      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
-      if (ImGui::Button(" [ RESUME ] ", ImVec2(80, 0))) {
+      ImGui::PushStyleColor(ImGuiCol_Button, kResumeButtonColor);
+      if (ImGui::Button(" [ RESUME ] ", ImVec2(kToolbarButtonWidth, 0))) {
         isPaused_ = false;
       }
       ImGui::PopStyleColor();
       ImGui::SameLine();
-      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.7f, 0.2f, 1.0f));
-      if (ImGui::Button(" [ STEP ] ", ImVec2(80, 0))) {
+      ImGui::PushStyleColor(ImGuiCol_Button, kPauseStepButtonColor);
+      if (ImGui::Button(" [ STEP ] ", ImVec2(kToolbarButtonWidth, 0))) {
         doStep_ = true;
       }
       ImGui::PopStyleColor();
     } else {
-      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.7f, 0.2f, 1.0f));
-      if (ImGui::Button(" [ PAUSE ] ", ImVec2(80, 0))) {
+      ImGui::PushStyleColor(ImGuiCol_Button, kPauseStepButtonColor);
+      if (ImGui::Button(" [ PAUSE ] ", ImVec2(kToolbarButtonWidth, 0))) {
         isPaused_ = true;
       }
       ImGui::PopStyleColor();
@@ -1486,7 +1538,7 @@ void GamePlayScene::DrawEditorUI() {
     ImGui::Text(" | ");
 
     ImGui::SameLine();
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, kKillBossButtonColor);
     if (ImGui::Button(" [ KILL BOSS ] ")) {
       // 装甲・形態変化・HP のルールを通さずに倒す
       if (Boss *boss = boss_.Get()) {
@@ -1499,9 +1551,9 @@ void GamePlayScene::DrawEditorUI() {
   }
   // 当たり判定の線の表示を切り替える
   ImGui::SameLine();
-  bool showColliders = CollisionManager::GetInstance()->IsDebugDrawEnabled();
+  bool showColliders = Engine::CollisionManager::GetInstance()->IsDebugDrawEnabled();
   if (ImGui::Checkbox("Colliders", &showColliders)) {
-    CollisionManager::GetInstance()->SetDebugDrawEnabled(showColliders);
+    Engine::CollisionManager::GetInstance()->SetDebugDrawEnabled(showColliders);
   }
   ImGui::SameLine();
   ImGui::Text(" | ");
@@ -1551,28 +1603,28 @@ void GamePlayScene::DrawEditorUI() {
   ImGui::Text("  Cloud Sea GPU %.2f ms",
               engine_->GetCloudSeaRenderer()->GetGpuMilliseconds());
   // 直近の区切り（GpuTimer::GetWindowSampleCount() フレーム分）の平均・最小・最大
-  const GpuTimer::WindowStats cloudSeaStats =
+  const Engine::GpuTimer::WindowStats cloudSeaStats =
       engine_->GetCloudSeaRenderer()->GetGpuWindowStats();
   ImGui::SameLine();
   if (cloudSeaStats.isValid) {
     ImGui::Text("(%u frames: avg %.2f / min %.2f / max %.2f)",
-                GpuTimer::GetWindowSampleCount(), cloudSeaStats.average,
+                Engine::GpuTimer::GetWindowSampleCount(), cloudSeaStats.average,
                 cloudSeaStats.min, cloudSeaStats.max);
   } else {
-    ImGui::Text("(%u frames: measuring...)", GpuTimer::GetWindowSampleCount());
+    ImGui::Text("(%u frames: measuring...)", Engine::GpuTimer::GetWindowSampleCount());
   }
   // パーティクルの発生・更新・描画に GPU でかかった時間と、1 フレームに積まれた出す頼みの数（今のフレーム / Reset からの最大）
-  ParticleManager *particleManager = ParticleManager::GetInstance();
-  const GpuTimer::WindowStats particleStats = particleManager->GetGpuWindowStats();
+  Engine::ParticleManager *particleManager = Engine::ParticleManager::GetInstance();
+  const Engine::GpuTimer::WindowStats particleStats = particleManager->GetGpuWindowStats();
   if (particleStats.isValid) {
     ImGui::Text("Particle GPU (%u frames: avg %.2f / min %.2f / max %.2f ms)",
-                GpuTimer::GetWindowSampleCount(), particleStats.average,
+                Engine::GpuTimer::GetWindowSampleCount(), particleStats.average,
                 particleStats.min, particleStats.max);
   } else {
-    ImGui::Text("Particle GPU (%u frames: measuring...)", GpuTimer::GetWindowSampleCount());
+    ImGui::Text("Particle GPU (%u frames: measuring...)", Engine::GpuTimer::GetWindowSampleCount());
   }
-  const ParticleManager::EmitStats &lastEmit = particleManager->GetLastEmitStats();
-  const ParticleManager::EmitStats &peakEmit = particleManager->GetPeakEmitStats();
+  const Engine::ParticleManager::EmitStats &lastEmit = particleManager->GetLastEmitStats();
+  const Engine::ParticleManager::EmitStats &peakEmit = particleManager->GetPeakEmitStats();
   ImGui::SameLine();
   ImGui::Text("  Emit requests %u (peak %u) / per emitter %u (peak %u) / particles %u (peak %u)",
               lastEmit.requestCount, peakEmit.requestCount,
@@ -1583,7 +1635,7 @@ void GamePlayScene::DrawEditorUI() {
     particleManager->ResetPeakEmitStats();
   }
   // 定数バッファの置き場の 256 バイトの枠の数（貸し出し中 / 起動してからの最大 / 上限）
-  const ConstantBufferManager *constantBufferManager =
+  const Engine::ConstantBufferManager *constantBufferManager =
       engine_->GetConstantBufferManager();
   ImGui::SameLine();
   ImGui::Text("  CB Blocks %u / Peak %u / %u",
@@ -1617,6 +1669,15 @@ void GamePlayScene::DrawEditorUI() {
   if (player_ && ImGui::CollapsingHeader("Reticle Config")) {
     player_->DrawReticleConfigImGui();
   }
+  if (ImGui::CollapsingHeader("HUD Config")) {
+    GameHud::DrawConfigImGui();
+  }
+  if (ImGui::CollapsingHeader("Pause Config")) {
+    PauseMenu::DrawConfigImGui();
+  }
+  if (ImGui::CollapsingHeader("UI Plate Config")) {
+    UiPlate::DrawConfigImGui();
+  }
   ImGui::End();
 
   //=========================
@@ -1632,16 +1693,22 @@ void GamePlayScene::DrawEditorUI() {
     }
     // ボス戦をせずに、レールカメラの前に仮のボスがいるとして始める
     if (ImGui::Button("Play Clear (No Boss)")) {
-      const Vector3 railForward = railCamera_->GetRailForward();
-      const Vector3 bossPos =
-          railCamera_->GetRailPosition() + railForward * kDebugBossDistance_;
+      const Engine::Vector3 railForward = railCamera_->GetRailForward();
+      const Engine::Vector3 bossPos =
+          railCamera_->GetRailPosition() + railForward * kDebugBossDistance;
       // ボス戦と同じく、モデルの後ろ（-Z）をカメラへ向ける
-      const Vector3 rotation = {
+      const Engine::Vector3 rotation = {
           0.0f,
           std::atan2(-railForward.x, -railForward.z) + std::numbers::pi_v<float>,
           0.0f};
-      NotifyBossLastHit({bossPos, kDebugBossSize_, rotation});
+      NotifyBossLastHit({bossPos, kDebugBossSize, rotation});
     }
+  }
+  if (ImGui::CollapsingHeader("Boss Config")) {
+    bossConfig_.DrawImGui();
+  }
+  if (ImGui::CollapsingHeader("Result Config")) {
+    ResultSequence::DrawConfigImGui();
   }
   clearSequence_->DrawImGui();
   ImGui::End();
@@ -1653,11 +1720,11 @@ void GamePlayScene::DrawEditorUI() {
     return; // PlayMode中はGizmoの操作や描画を行わない
   }
 
-  ICamera *camera = GetActiveCamera();
+  Engine::ICamera *camera = GetActiveCamera();
   if (!camera)
     return;
-  Matrix4x4 viewMatrix = camera->GetViewMatrix();
-  Matrix4x4 projectionMatrix = camera->GetProjectionMatrix();
+  Engine::Matrix4x4 viewMatrix = camera->GetViewMatrix();
+  Engine::Matrix4x4 projectionMatrix = camera->GetProjectionMatrix();
 
   // ======================================
   // SceneObject の Gizmo 編集
@@ -1665,12 +1732,12 @@ void GamePlayScene::DrawEditorUI() {
   if (currentSelectType_ == EditorSelectType::SceneObject &&
       selectedSceneObjectIndex_ >= 0 &&
       selectedSceneObjectIndex_ < sceneObjects_.size()) {
-    Object3d *selected = sceneObjects_[selectedSceneObjectIndex_].get();
-    Vector3 t = selected->GetTranslation();
-    Vector3 r = selected->GetRotation();
-    Vector3 s = selected->GetScale();
+    Engine::Object3d *selected = sceneObjects_[selectedSceneObjectIndex_].get();
+    Engine::Vector3 t = selected->GetTranslation();
+    Engine::Vector3 r = selected->GetRotation();
+    Engine::Vector3 s = selected->GetScale();
 
-    Matrix4x4 worldMatrix = MakeAffineMatrix(s, r, t);
+    Engine::Matrix4x4 worldMatrix = Engine::MakeAffineMatrix(s, r, t);
 
     if (ImGuizmo::Manipulate(&viewMatrix.m[0][0], &projectionMatrix.m[0][0],
                              mCurrentGizmoOperation, mCurrentGizmoMode,
@@ -1684,9 +1751,9 @@ void GamePlayScene::DrawEditorUI() {
       s = {abs(matrixScale[0]), abs(matrixScale[1]), abs(matrixScale[2])};
 
       // 角度はそのまま適用
-      r = {matrixRotation[0] * (std::numbers::pi_v<float> / 180.0f),
-           matrixRotation[1] * (std::numbers::pi_v<float> / 180.0f),
-           matrixRotation[2] * (std::numbers::pi_v<float> / 180.0f)};
+      r = {Engine::DegToRad(matrixRotation[0]),
+           Engine::DegToRad(matrixRotation[1]),
+           Engine::DegToRad(matrixRotation[2])};
 
       selected->SetTranslation(t);
       selected->SetRotation(r);
@@ -1700,8 +1767,8 @@ void GamePlayScene::DrawEditorUI() {
     if (railCamera_) {
       auto &waypoints = railCamera_->GetWaypointsRef();
       if (selectedWaypointIndex_ < waypoints.size()) {
-        Vector3 wp = waypoints[selectedWaypointIndex_];
-        Matrix4x4 worldMatrix = MakeTranslateMatrix(wp);
+        Engine::Vector3 wp = waypoints[selectedWaypointIndex_];
+        Engine::Matrix4x4 worldMatrix = Engine::MakeTranslateMatrix(wp);
 
         ImGuizmo::Manipulate(&viewMatrix.m[0][0], &projectionMatrix.m[0][0],
                              mCurrentGizmoOperation, mCurrentGizmoMode,
@@ -1724,30 +1791,13 @@ void GamePlayScene::DrawEditorUI() {
 
     if (railCamera_) {
       // 指定時間(ev.spawnTime)における「レールの基準座標と向き」を計算
-      Vector3 rawCamPos = railCamera_->CalcPosition(ev.spawnTime);
-      Vector3 tangent = railCamera_->CalcTangent(ev.spawnTime);
-      Vector3 worldUp = {0.0f, 1.0f, 0.0f};
-
-      Vector3 forward = tangent;
-      Vector3 right = SafeNormalize(Cross(worldUp, forward));
-      Vector3 up = SafeNormalize(Cross(forward, right));
-
-      Vector3 camPos = rawCamPos;
-      camPos.y += 2.5f;
-
       // そのカメラ位置から、ev.spawnOffset
       // 分だけローカル空間で移動させた位置がゴーストのワールド座標
-      Vector3 ghostWorldPos =
-          camPos +
-          Vector3{right.x * ev.spawnOffset.x, right.y * ev.spawnOffset.x,
-                  right.z * ev.spawnOffset.x} +
-          Vector3{up.x * ev.spawnOffset.y, up.y * ev.spawnOffset.y,
-                  up.z * ev.spawnOffset.y} +
-          Vector3{forward.x * ev.spawnOffset.z, forward.y * ev.spawnOffset.z,
-                  forward.z * ev.spawnOffset.z};
+      const Engine::ICamera::WorldAxes spawnAxes = CalcRailSpawnAxes(ev.spawnTime);
+      Engine::Vector3 ghostWorldPos = spawnAxes.ToWorld(ev.spawnOffset);
 
       // ゴーストのワールド行列
-      Matrix4x4 ghostWorldMatrix = MakeTranslateMatrix(ghostWorldPos);
+      Engine::Matrix4x4 ghostWorldMatrix = Engine::MakeTranslateMatrix(ghostWorldPos);
 
       // Gizmo で動かす (Translate のみ)
       static SpawnEvent s_gizmoStartState;
@@ -1762,17 +1812,12 @@ void GamePlayScene::DrawEditorUI() {
                                ImGuizmo::TRANSLATE, mCurrentGizmoMode,
                                &ghostWorldMatrix.m[0][0])) {
         // 動かした後の新しいワールド座標
-        Vector3 newGhostPos = {ghostWorldMatrix.m[3][0],
+        Engine::Vector3 newGhostPos = {ghostWorldMatrix.m[3][0],
                                ghostWorldMatrix.m[3][1],
                                ghostWorldMatrix.m[3][2]};
 
         // 新しいワールド座標から、カメラのローカル座標(offset)を逆算する
-        Vector3 diff = newGhostPos - camPos;
-        ev.spawnOffset.x =
-            diff.x * right.x + diff.y * right.y + diff.z * right.z;
-        ev.spawnOffset.y = diff.x * up.x + diff.y * up.y + diff.z * up.z;
-        ev.spawnOffset.z =
-            diff.x * forward.x + diff.y * forward.y + diff.z * forward.z;
+        ev.spawnOffset = spawnAxes.ToLocal(newGhostPos);
       }
 
       if (!isUsingGizmo && s_wasUsingGizmo) {
@@ -1782,16 +1827,13 @@ void GamePlayScene::DrawEditorUI() {
       }
       s_wasUsingGizmo = isUsingGizmo;
 
-      // 3D空間へのゴーストの描画
-      engine_->GetLineRenderer()->DrawLine(ghostWorldPos - Vector3{1, 0, 0},
-                                           ghostWorldPos + Vector3{1, 0, 0},
-                                           {1, 0, 1, 1});
-      engine_->GetLineRenderer()->DrawLine(ghostWorldPos - Vector3{0, 1, 0},
-                                           ghostWorldPos + Vector3{0, 1, 0},
-                                           {1, 0, 1, 1});
-      engine_->GetLineRenderer()->DrawLine(ghostWorldPos - Vector3{0, 0, 1},
-                                           ghostWorldPos + Vector3{0, 0, 1},
-                                           {1, 0, 1, 1});
+      // 3D空間へのゴーストの描画（X・Y・Z の 3 本の軸で十字を描く）
+      static const std::array<Engine::Vector3, 3> kGhostAxes = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+      const Engine::Vector4 kGhostColor = {1, 0, 1, 1}; // マゼンタ
+      for (const Engine::Vector3 &axis : kGhostAxes) {
+        engine_->GetLineRenderer()->DrawLine(ghostWorldPos - axis, ghostWorldPos + axis,
+                                             kGhostColor);
+      }
     }
   }
 
@@ -1867,7 +1909,7 @@ void GamePlayScene::Draw3D() {
 
   // アクター群（弾など）の描画
   if (drawToggles_.actors) {
-    ActorManager::GetInstance()->Draw3D();
+    Engine::ActorManager::GetInstance()->Draw3D();
   }
 
   // 雲海は不透明な物のあと、パーティクルなど半透明の物の前に描く（深度を読んで物の手前まで重ねる）
@@ -1877,7 +1919,7 @@ void GamePlayScene::Draw3D() {
   }
 
   // デバッグ用の線を描画
-  const ICamera *activeCamera = GetActiveCamera();
+  const Engine::ICamera *activeCamera = GetActiveCamera();
   if (activeCamera == nullptr) {
     activeCamera = railCamera_.get();
   }
@@ -1887,7 +1929,7 @@ void GamePlayScene::Draw3D() {
   }
 
   // デバッグ描画
-  CollisionManager::GetInstance()->DrawDebug();
+  Engine::CollisionManager::GetInstance()->DrawDebug();
 
   // 選択中の敵レールのデバッグ描画
   if (currentSelectType_ == EditorSelectType::SpawnEvent &&
@@ -1899,11 +1941,11 @@ void GamePlayScene::Draw3D() {
       if (it != loadedSplines_.end()) {
         const auto &points = it->second;
         if (points.size() >= 2) {
-          Vector4 orange = {1.0f, 0.5f, 0.0f, 1.0f};
-          Vector3 cameraPos = {0, 0, 0};
-          Vector3 cameraRight = {1, 0, 0};
-          Vector3 cameraUp = {0, 1, 0};
-          Vector3 cameraForward = {0, 0, 1};
+          Engine::Vector4 orange = {1.0f, 0.5f, 0.0f, 1.0f};
+          Engine::Vector3 cameraPos = {0, 0, 0};
+          Engine::Vector3 cameraRight = {1, 0, 0};
+          Engine::Vector3 cameraUp = {0, 1, 0};
+          Engine::Vector3 cameraForward = {0, 0, 1};
 
           if (!ev.isWorldSpaceSpline && railCamera_) {
             cameraPos = railCamera_->GetRailPosition();
@@ -1913,37 +1955,21 @@ void GamePlayScene::Draw3D() {
           }
 
           for (size_t i = 0; i + 1 < points.size(); ++i) {
-            Vector3 p0 = points[i];
-            Vector3 p1 = points[i + 1];
+            Engine::Vector3 p0 = points[i];
+            Engine::Vector3 p1 = points[i + 1];
 
             if (!ev.isWorldSpaceSpline) {
-              Vector3 local0 = {p0.x + ev.spawnOffset.x,
-                                p0.y + ev.spawnOffset.y,
-                                p0.z + ev.spawnOffset.z};
-              Vector3 local1 = {p1.x + ev.spawnOffset.x,
-                                p1.y + ev.spawnOffset.y,
-                                p1.z + ev.spawnOffset.z};
-
-              p0 = cameraPos +
-                   Vector3{cameraRight.x * local0.x, cameraRight.y * local0.x,
-                           cameraRight.z * local0.x} +
-                   Vector3{cameraUp.x * local0.y, cameraUp.y * local0.y,
-                           cameraUp.z * local0.y} +
-                   Vector3{cameraForward.x * local0.z,
-                           cameraForward.y * local0.z,
-                           cameraForward.z * local0.z};
-
-              p1 = cameraPos +
-                   Vector3{cameraRight.x * local1.x, cameraRight.y * local1.x,
-                           cameraRight.z * local1.x} +
-                   Vector3{cameraUp.x * local1.y, cameraUp.y * local1.y,
-                           cameraUp.z * local1.y} +
-                   Vector3{cameraForward.x * local1.z,
-                           cameraForward.y * local1.z,
-                           cameraForward.z * local1.z};
+              // 軌道の点を出現のずれだけ動かし、レールの向きで置く
+              auto toWorld = [&](const Engine::Vector3 &point) {
+                const Engine::Vector3 local = point + ev.spawnOffset;
+                return cameraPos + cameraRight * local.x + cameraUp * local.y +
+                       cameraForward * local.z;
+              };
+              p0 = toWorld(p0);
+              p1 = toWorld(p1);
             }
 
-            LineRenderer::GetInstance()->DrawLine(p0, p1, orange);
+            Engine::LineRenderer::GetInstance()->DrawLine(p0, p1, orange);
           }
         }
       }
@@ -1955,25 +1981,25 @@ void GamePlayScene::Draw3D() {
 
   // パーティクルの更新と発生（ルートシグネチャが変わるため、3Dモデル描画後に）
   // 発生・更新・描画にかかる GPU の時間を測る
-  ParticleManager::GetInstance()->BeginGpuTiming();
-  ParticleManager::GetInstance()->Update();
+  Engine::ParticleManager::GetInstance()->BeginGpuTiming();
+  Engine::ParticleManager::GetInstance()->Update();
   if (activeCamera) {
     stageIntro_->UpdateParticles(activeCamera->GetViewMatrix(),
                                  activeCamera->GetProjectionMatrix());
   }
-  ParticleManager::GetInstance()->Emit();
+  Engine::ParticleManager::GetInstance()->Emit();
 
   if (drawToggles_.particles) {
     EffectManager::GetInstance()->Draw();
     stageIntro_->DrawParticles();
   }
-  ParticleManager::GetInstance()->EndGpuTiming();
+  Engine::ParticleManager::GetInstance()->EndGpuTiming();
 
   // リボントレイル（弾やミサイルの光の軌跡）の一括描画
   if (activeCamera && drawToggles_.trails) {
-    auto srvHandle = TextureManager::GetInstance()->GetSrvHandleGPU(
+    auto srvHandle = Engine::TextureManager::GetInstance()->GetSrvHandleGPU(
         "resources/gradationLine.png");
-    TrailRenderer::GetInstance()->Render(
+    Engine::TrailRenderer::GetInstance()->Render(
         activeCamera->GetViewProjectionMatrix(), srvHandle);
   }
 
@@ -1999,7 +2025,7 @@ void GamePlayScene::Draw2D() {
 
   // スプライト（UI）と HUD の描画。出すかは今の状態が決める
   if (state_->ShowsUI()) {
-    UIManager::GetInstance()->Draw();
+    Engine::UIManager::GetInstance()->Draw();
   }
   if (state_->ShowsHud()) {
     hud_->Draw();
@@ -2038,7 +2064,7 @@ void GamePlayScene::StartIntro() {
 
   // HUD と照準は消しておき、演出の後半で現す
   hudFadeTimer_ = 0.0f;
-  UIManager::GetInstance()->SetGlobalAlpha(0.0f);
+  Engine::UIManager::GetInstance()->SetGlobalAlpha(0.0f);
   player_->SetReticleAlpha(0.0f);
 }
 
@@ -2061,7 +2087,7 @@ void GamePlayScene::UpdateIntro() {
 
   // 開始の合図：ドラゴンの吠え声
   if (stageIntro_->ConsumeRoarCue()) {
-    SoundManager::GetInstance()->PlaySE("dragon_roar", kRoarSeVolume_);
+    Engine::SoundManager::GetInstance()->PlaySE("dragon_roar", kRoarSeVolume);
   }
 
   // 溜め → 吠える → 飛び出しの姿勢
@@ -2070,13 +2096,13 @@ void GamePlayScene::UpdateIntro() {
   // HUD は声が弱まる頃から、照準は操作が効き始めてから現す
   // （終わったあとは、Play の HUD の表示の続きから現れきる）
   const float hudAlpha = stageIntro_->GetHudAlpha();
-  UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
+  Engine::UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
   player_->SetReticleAlpha(stageIntro_->GetControlRatio());
   hudFadeTimer_ = hudFadeSec_ * hudAlpha;
 
   if (state_->IsPlayerPosedBySequence()) {
     // 自機の位置・向きを演出側で決める
-    Transform &playerTransform = player_->GetTransform();
+    Engine::Transform &playerTransform = player_->GetTransform();
     playerTransform.translate = stageIntro_->GetDragonPosition();
     playerTransform.rotate = stageIntro_->GetDragonRotation();
     player_->UseExternalTransform();
@@ -2096,21 +2122,21 @@ void GamePlayScene::FinishIntro() {
 void GamePlayScene::BlendPlayerWithIntro() {
   // 操作の効き具合 0 で演出の位置・向き、1 で操作の位置・向き
   const float control = stageIntro_->GetControlRatio();
-  Transform &playerTransform = player_->GetTransform();
-  playerTransform.translate = Lerp(stageIntro_->GetDragonPosition(),
+  Engine::Transform &playerTransform = player_->GetTransform();
+  playerTransform.translate = Engine::Lerp(stageIntro_->GetDragonPosition(),
                                    playerTransform.translate, control);
   // 向きは差を -π〜π に丸めて、近い向きへ混ぜる
-  const Vector3 &introRotate = stageIntro_->GetDragonRotation();
-  playerTransform.rotate = {LerpAngle(introRotate.x, playerTransform.rotate.x, control),
-                            LerpAngle(introRotate.y, playerTransform.rotate.y, control),
-                            LerpAngle(introRotate.z, playerTransform.rotate.z, control)};
+  const Engine::Vector3 &introRotate = stageIntro_->GetDragonRotation();
+  playerTransform.rotate = {Engine::LerpAngle(introRotate.x, playerTransform.rotate.x, control),
+                            Engine::LerpAngle(introRotate.y, playerTransform.rotate.y, control),
+                            Engine::LerpAngle(introRotate.z, playerTransform.rotate.z, control)};
   player_->BlendOrientationFrom(introRotate, control);
   player_->UpdateTransform();
 }
 
 void GamePlayScene::StartGameOver() {
   railCamera_->SetAutoMove(false);
-  SoundManager::GetInstance()->StopBGM();
+  Engine::SoundManager::GetInstance()->StopBGM();
   worldTimeCarry_ = 0.0f;
   skipHold_->Start();
   gameOverSequence_->Start(*railCamera_, player_->GetTransform().translate,
@@ -2137,7 +2163,7 @@ void GamePlayScene::UpdateGameOver() {
   gameOverSequence_->Update(isSkipPressed);
 
   // 自機の位置・向き・翼は演出が決める
-  Transform &playerTransform = player_->GetTransform();
+  Engine::Transform &playerTransform = player_->GetTransform();
   playerTransform.translate = gameOverSequence_->GetDragonPosition();
   playerTransform.rotate = gameOverSequence_->GetDragonRotation();
   player_->UseExternalTransform();
@@ -2145,7 +2171,7 @@ void GamePlayScene::UpdateGameOver() {
   player_->SetWingGesture(gameOverSequence_->GetGesture());
 
   // HUD は被弾から消していく
-  UIManager::GetInstance()->SetGlobalAlpha(gameOverSequence_->GetHudAlpha());
+  Engine::UIManager::GetInstance()->SetGlobalAlpha(gameOverSequence_->GetHudAlpha());
 
   // 合図で、ボスまでの道のりのどこまで進んだか（ボスが出る位置で 1）を拠点へ渡し、拠点へ切り替える
   // ドラゴンが沈んだ雲海と同じ暗い灰青の雲が、黒い画面を下から覆い、拠点で下から晴れる
@@ -2157,14 +2183,14 @@ void GamePlayScene::UpdateGameOver() {
         std::clamp(progress, 0.0f, 1.0f));
     const float kDarkCloudTransitionSec = 0.8f;
     DarkCloudTransition::SetNext(kDarkCloudTransitionSec,
-                                 Fade::FadeType::CloudDescend);
-    SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
+                                 Engine::Fade::FadeType::CloudDescend);
+    Engine::SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
   }
 }
 
 void GamePlayScene::StartClear() {
-  SoundManager::GetInstance()->StopBGM();
-  SoundManager::GetInstance()->PlaySE("victory_jingle");
+  Engine::SoundManager::GetInstance()->StopBGM();
+  Engine::SoundManager::GetInstance()->PlaySE("victory_jingle");
   if (railCamera_) {
     railCamera_->SetAutoMove(false);
   }
@@ -2173,7 +2199,7 @@ void GamePlayScene::StartClear() {
 }
 
 void GamePlayScene::StartClearSequence(const BossLastHit &hit) {
-  SoundManager::GetInstance()->StopBGM();
+  Engine::SoundManager::GetInstance()->StopBGM();
   if (railCamera_) {
     railCamera_->SetAutoMove(false);
   }
@@ -2213,13 +2239,13 @@ void GamePlayScene::UpdateClearSequence() {
       if (boss && !boss->IsDead()) {
         if (clearSequence_->IsBlastVisible()) {
           SpawnBossDebris(*boss);
-          SoundManager::GetInstance()->PlaySE("boss_explosion");
+          Engine::SoundManager::GetInstance()->PlaySE("boss_explosion");
         }
         boss->FinishDying();
       }
       break;
     case ClearSequence::Cue::Burst:
-      SoundManager::GetInstance()->PlaySE("victory_jingle");
+      Engine::SoundManager::GetInstance()->PlaySE("victory_jingle");
       break;
     case ClearSequence::Cue::Result:
       resultSequence_->Start();
@@ -2229,7 +2255,7 @@ void GamePlayScene::UpdateClearSequence() {
 
   // 自機：余韻の場面から、演出の経路で晴れた空を飛ぶ
   if (clearSequence_->IsDragonFlying()) {
-    Transform &playerTransform = player_->GetTransform();
+    Engine::Transform &playerTransform = player_->GetTransform();
     playerTransform.translate = clearSequence_->GetDragonPosition();
     playerTransform.rotate = clearSequence_->GetDragonRotation();
     player_->UseExternalOrientation(clearSequence_->GetDragonOrientation());
@@ -2240,8 +2266,21 @@ void GamePlayScene::UpdateClearSequence() {
 
   // HUD と照準は最後の一撃から消していく
   const float hudAlpha = clearSequence_->GetHudAlpha();
-  UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
+  Engine::UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
   player_->SetReticleAlpha(hudAlpha);
+}
+
+Engine::ICamera::WorldAxes GamePlayScene::CalcRailSpawnAxes(float spawnTime) const {
+  // カメラはレールより 2.5 上に乗る
+  const float kCameraHeight = 2.5f;
+  const Engine::Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
+  Engine::ICamera::WorldAxes axes;
+  axes.forward = railCamera_->CalcTangent(spawnTime);
+  axes.right = Engine::SafeNormalize(Engine::Cross(kWorldUp, axes.forward));
+  axes.up = Engine::SafeNormalize(Engine::Cross(axes.forward, axes.right));
+  axes.position = railCamera_->CalcPosition(spawnTime);
+  axes.position.y += kCameraHeight;
+  return axes;
 }
 
 void GamePlayScene::ChangeState(std::unique_ptr<GamePlayState> next) {
@@ -2267,10 +2306,10 @@ void GamePlayScene::UpdateHudFadeIn() {
   if (hudFadeTimer_ >= hudFadeSec_) {
     return;
   }
-  const float kFrameSec = 1.0f / 60.0f;
+  const float kFrameSec = Engine::kFixedDeltaTime;
   hudFadeTimer_ = (std::min)(hudFadeTimer_ + kFrameSec, hudFadeSec_);
   const float hudAlpha = hudFadeTimer_ / hudFadeSec_;
-  UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
+  Engine::UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
   if (player_) {
     player_->SetReticleAlpha(hudAlpha);
   }
@@ -2288,7 +2327,7 @@ float GamePlayScene::GetClearTimeScale() const {
   return clearSequence_->IsActive() ? clearSequence_->GetTimeScale() : 1.0f;
 }
 
-const ICamera *GamePlayScene::UpdateGameOverScreen(bool canMove) {
+const Engine::ICamera *GamePlayScene::UpdateGameOverScreen(bool canMove) {
   if (!gameOverSequence_->IsActive()) {
     return nullptr;
   }
@@ -2298,7 +2337,7 @@ const ICamera *GamePlayScene::UpdateGameOverScreen(bool canMove) {
   return gameOverSequence_->GetCamera();
 }
 
-const ICamera *GamePlayScene::UpdateClearScreen(bool canMove) {
+const Engine::ICamera *GamePlayScene::UpdateClearScreen(bool canMove) {
   if (!clearSequence_->IsActive()) {
     return nullptr;
   }
@@ -2323,8 +2362,8 @@ void GamePlayScene::DrawResult() { resultSequence_->Draw(); }
 void GamePlayScene::DrawGameOverScreen() { gameOverSequence_->Draw(); }
 
 void GamePlayScene::SpawnBossDebris(const Boss &boss) {
-  Object3d *model = boss.GetModel();
-  Object3dRenderer *renderer = PrefabManager::GetInstance()->GetObject3dRenderer();
+  Engine::Object3d *model = boss.GetModel();
+  Engine::Object3dRenderer *renderer = PrefabManager::GetInstance()->GetObject3dRenderer();
   if (!model || !renderer) {
     return;
   }
@@ -2334,22 +2373,22 @@ void GamePlayScene::SpawnBossDebris(const Boss &boss) {
     return;
   }
   // 破片は爆発の瞬間のボスの位置・向き・大きさで置く（向きは崩れたあとのモデルの回転）
-  const Transform &transform = boss.GetTransform();
+  const Engine::Transform &transform = boss.GetTransform();
   // 崩れたあとの向きを、MakeRotateMatrix（X → Y → Z の順に回す）のオイラー角に直す
-  const Vector3 kUnitScale = {1.0f, 1.0f, 1.0f};
-  const Vector3 kNoTranslate = {0.0f, 0.0f, 0.0f};
-  const Matrix4x4 rotateMatrix = MakeAffineMatrix(
+  const Engine::Vector3 kUnitScale = {1.0f, 1.0f, 1.0f};
+  const Engine::Vector3 kNoTranslate = {0.0f, 0.0f, 0.0f};
+  const Engine::Matrix4x4 rotateMatrix = Engine::MakeAffineMatrix(
       kUnitScale, clearSequence_->GetBossOrientation(), kNoTranslate);
-  const Vector3 rotation = {
+  const Engine::Vector3 rotation = {
       std::atan2(rotateMatrix.m[1][2], rotateMatrix.m[2][2]),
       std::asin(std::clamp(-rotateMatrix.m[0][2], -1.0f, 1.0f)),
       std::atan2(rotateMatrix.m[0][1], rotateMatrix.m[0][0])};
-  const Vector3 kNoInheritedVelocity = {0.0f, 0.0f, 0.0f};
+  const Engine::Vector3 kNoInheritedVelocity = {0.0f, 0.0f, 0.0f};
   auto debris = std::make_unique<FractureDebris>(
       renderer, *pieceSet, transform.translate, rotation, transform.scale,
       clearSequence_->GetDebrisLook(boss.GetBaseColor()), kNoInheritedVelocity,
       clearSequence_->GetDebrisParams());
-  ActorManager::GetInstance()->AddActor(std::move(debris));
+  Engine::ActorManager::GetInstance()->AddActor(std::move(debris));
 }
 
 void GamePlayScene::FinishStageResult() {
@@ -2390,18 +2429,18 @@ void GamePlayScene::UpdateClear() {
   if (!resultSequence_->IsActive()) {
     return;
   }
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
                      ? engine_->GetInputManager()
                      : nullptr;
   resultSequence_->Update(input);
 
   switch (resultSequence_->ConsumeChoice()) {
   case ResultSequence::Choice::Again:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     RetryStage();
     break;
   case ResultSequence::Choice::Base:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     ReturnToBase();
     break;
   case ResultSequence::Choice::None:
@@ -2409,15 +2448,15 @@ void GamePlayScene::UpdateClear() {
   }
 }
 
-bool GamePlayScene::UpdatePauseMenu(Input *input) {
+bool GamePlayScene::UpdatePauseMenu(Engine::Input *input) {
   // このフレームの初めに開いていたか（閉じたフレームの決定の押下を、自機の射撃に渡さない）
   const bool wasOpen = pauseMenu_->IsOpen();
   if (!wasOpen) {
     if (input && state_->CanPause() && !isPaused_ &&
         MenuInput::IsPauseTriggered(input)) {
       pauseMenu_->Open();
-      SoundManager::GetInstance()->StopAllSE();
-      SoundManager::GetInstance()->SetBGMVolume(kPauseBgmVolume_);
+      Engine::SoundManager::GetInstance()->StopAllSE();
+      Engine::SoundManager::GetInstance()->SetBGMVolume(kPauseBgmVolume);
     }
     return pauseMenu_->IsOpen();
   }
@@ -2426,7 +2465,7 @@ bool GamePlayScene::UpdatePauseMenu(Input *input) {
   pauseMenu_->Update(input);
   switch (pauseMenu_->ConsumeChoice()) {
   case PauseMenu::Choice::Resume:
-    SoundManager::GetInstance()->SetBGMVolume(1.0f);
+    Engine::SoundManager::GetInstance()->SetBGMVolume(1.0f);
     break;
   case PauseMenu::Choice::Again:
     RetryStage();
@@ -2442,18 +2481,18 @@ bool GamePlayScene::UpdatePauseMenu(Input *input) {
 
 void GamePlayScene::RetryStage() {
   // 拠点へ降りずに、雲を抜けてもう一度ステージの開始演出から
-  SceneManager::GetInstance()->SetNextTransitionFade(
-      kCloudTransitionSec_, Fade::FadeType::Cloud, kCloudTransitionColor_,
-      Fade::EasingType::Linear);
-  SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+  Engine::SceneManager::GetInstance()->SetNextTransitionFade(
+      kCloudTransitionSec, Engine::Fade::FadeType::Cloud, kCloudTransitionColor,
+      Engine::Fade::EasingType::Linear);
+  Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
 }
 
 void GamePlayScene::ReturnToBase() {
   // ステージセレクト（雲の下の拠点）へ戻るので、雲を抜けて降下する
-  SceneManager::GetInstance()->SetNextTransitionFade(
-      kCloudTransitionSec_, Fade::FadeType::CloudDescend, kCloudTransitionColor_,
-      Fade::EasingType::Linear);
-  SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
+  Engine::SceneManager::GetInstance()->SetNextTransitionFade(
+      kCloudTransitionSec, Engine::Fade::FadeType::CloudDescend, kCloudTransitionColor,
+      Engine::Fade::EasingType::Linear);
+  Engine::SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
 }
 
 float GamePlayScene::GetBossSpawnTime() const {
@@ -2477,7 +2516,7 @@ void GamePlayScene::ApplySkyAndLighting() {
   stageLighting_->Apply(skybox_.get(), engine_->GetObject3dRenderer(),
                         postProcess_.get(), skyTimer_);
   // 雲海は空と同じ晴れの円で、視線の向きごとに晴れた色へ変わる
-  CloudSeaClearing clearing;
+  Engine::CloudSeaClearing clearing;
   stageLighting_->FillCloudSeaClearing(clearing, skyTimer_);
   cloudSeaEvents_->SetClearAmount(stageLighting_->GetClearPreview());
   cloudSeaEvents_->Apply(cloudSea_.get(), clearing);
@@ -2501,7 +2540,7 @@ void GamePlayScene::SaveLevel(const std::string &filename) {
     evJson["moveType"] = static_cast<int>(ev.moveType);
     evJson["moveDirection"] = {ev.moveDirection.x, ev.moveDirection.y,
                                ev.moveDirection.z};
-    if (ev.prefabName == kSerpentPrefabName_) {
+    if (ev.prefabName == kSerpentPrefabName) {
       const SerpentSpec &s = ev.serpent;
       nlohmann::json serpentJson;
       serpentJson["cores"] = s.coreSegments;
@@ -2531,18 +2570,18 @@ void GamePlayScene::SaveLevel(const std::string &filename) {
   nlohmann::json sceneObjectsArray = nlohmann::json::array();
   for (auto &obj : sceneObjects_) {
     nlohmann::json oJson;
-    Vector3 t = obj->GetTranslation();
-    Vector3 r = obj->GetRotation();
-    Vector3 s = obj->GetScale();
+    Engine::Vector3 t = obj->GetTranslation();
+    Engine::Vector3 r = obj->GetRotation();
+    Engine::Vector3 s = obj->GetScale();
     oJson["translation"] = {t.x, t.y, t.z};
     oJson["rotation"] = {r.x, r.y, r.z};
     oJson["scale"] = {s.x, s.y, s.z};
     oJson["modelPath"] = obj->GetModelPath();
-    const Vector4 color = obj->GetColor();
+    const Engine::Vector4 color = obj->GetColor();
     oJson["color"] = {color.x, color.y, color.z};
     oJson["specularScale"] = obj->GetSpecularScale();
     // テクスチャの繰り返し回数（1 のときは書かない）
-    const Matrix4x4 uv = obj->GetUVTransform();
+    const Engine::Matrix4x4 uv = obj->GetUVTransform();
     if (uv.m[0][0] != 1.0f || uv.m[1][1] != 1.0f) {
       oJson["uvScale"] = {uv.m[0][0], uv.m[1][1]};
     }
@@ -2550,15 +2589,9 @@ void GamePlayScene::SaveLevel(const std::string &filename) {
   }
   root["sceneObjects"] = sceneObjectsArray;
 
-  // 保存先フォルダ（resources/levels）が存在しない場合は作成する
-  std::filesystem::create_directories("resources/levels");
-
   // 救の配置データを level_editor.json に保存
   std::string filePath = "resources/levels/" + filename;
-  std::ofstream file(filePath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(filePath, root);
 
   // カメラレールは camera_rail.json に別途保存
   SaveCameraRail();
@@ -2593,11 +2626,7 @@ void GamePlayScene::SaveCameraRail() {
   }
   railRoot["waypoints"] = waypointsArray;
   railRoot["lookKeys"] = lookKeysArray;
-  std::filesystem::create_directories("resources/levels");
-  std::ofstream railFile("resources/levels/camera_rail.json");
-  if (railFile.is_open()) {
-    railFile << std::setw(4) << railRoot << std::endl;
-  }
+  SaveJsonFile("resources/levels/camera_rail.json", railRoot);
 }
 
 void GamePlayScene::LoadLevel(const std::string &filename) {
@@ -2614,7 +2643,7 @@ void GamePlayScene::LoadLevel(const std::string &filename) {
   try {
     file >> root;
   } catch (const nlohmann::json::parse_error &e) {
-    Logger::Log(std::string("[GamePlayScene] LoadLevel JSON parse error: ") +
+    Engine::Logger::Log(std::string("[GamePlayScene] LoadLevel JSON parse error: ") +
                 e.what());
     return;
   }
@@ -2637,7 +2666,7 @@ void GamePlayScene::LoadLevel(const std::string &filename) {
         ev.spawnOffset = {evJson["spawnOffset"][0], evJson["spawnOffset"][1],
                           evJson["spawnOffset"][2]};
       } else if (evJson.contains("spawnPosition")) { // 古いセーブデータ互換
-        ev.spawnOffset = {0.0f, 0.0f, 50.0f};
+        ev.spawnOffset = kDefaultSpawnOffset;
       }
       if (evJson.contains("moveType")) {
         ev.moveType = static_cast<MoveType>(evJson["moveType"].get<int>());
@@ -2689,11 +2718,11 @@ void GamePlayScene::LoadLevel(const std::string &filename) {
   if (root.contains("sceneObjects")) {
     for (auto &oJson : root["sceneObjects"]) {
       std::string path = oJson["modelPath"];
-      Vector3 t = {oJson["translation"][0], oJson["translation"][1],
+      Engine::Vector3 t = {oJson["translation"][0], oJson["translation"][1],
                    oJson["translation"][2]};
-      Vector3 r = {oJson["rotation"][0], oJson["rotation"][1],
+      Engine::Vector3 r = {oJson["rotation"][0], oJson["rotation"][1],
                    oJson["rotation"][2]};
-      Vector3 s = {oJson["scale"][0], oJson["scale"][1], oJson["scale"][2]};
+      Engine::Vector3 s = {oJson["scale"][0], oJson["scale"][1], oJson["scale"][2]};
       SpawnSceneObject(path, t);
       auto &obj = sceneObjects_.back();
       obj->SetRotation(r);
@@ -2707,7 +2736,7 @@ void GamePlayScene::LoadLevel(const std::string &filename) {
         obj->SetSpecularScale(oJson["specularScale"]);
       // テクスチャの繰り返し回数（横, 縦）
       if (oJson.contains("uvScale")) {
-        obj->SetUVTransform(MakeScaleMatrix(
+        obj->SetUVTransform(Engine::MakeScaleMatrix(
             {oJson["uvScale"][0].get<float>(), oJson["uvScale"][1].get<float>(), 1.0f}));
       }
     }
@@ -2720,7 +2749,7 @@ void GamePlayScene::LoadLevel(const std::string &filename) {
     try {
       railFile >> railRoot;
       if (railRoot.contains("waypoints")) {
-        std::vector<Vector3> loadedWaypoints;
+        std::vector<Engine::Vector3> loadedWaypoints;
         for (auto &wJson : railRoot["waypoints"]) {
           loadedWaypoints.push_back({wJson[0], wJson[1], wJson[2]});
         }
@@ -2744,7 +2773,7 @@ void GamePlayScene::LoadLevel(const std::string &filename) {
         railCamera_->SetLookKeys(lookKeys);
       }
     } catch (const nlohmann::json::parse_error &e) {
-      Logger::Log(
+      Engine::Logger::Log(
           std::string("[GamePlayScene] camera_rail.json parse error: ") +
           e.what());
     }
@@ -2762,14 +2791,20 @@ void GamePlayScene::CountEnemyForScore(Enemy *enemy, float spawnTime) {
 }
 
 EnemySpawner &GamePlayScene::SelectSpawner(const std::string &prefabName) {
-  if (prefabName == kBossPrefabName_) {
-    return *bossSpawner_;
-  }
-  if (prefabName == kFortressPrefabName_) {
-    return *fortressSpawner_;
-  }
-  if (prefabName == kSerpentPrefabName_) {
-    return *serpentSpawner_;
+  // 出し方の名前と出し手の表（表にない名前は雑魚敵の出し手が出す）
+  struct NamedSpawner {
+    const std::string &prefabName; // 出し方の名前
+    EnemySpawner &spawner;         // その名前の敵を出す出し手
+  };
+  const std::array<NamedSpawner, 3> namedSpawners = {{
+      {kBossPrefabName, *bossSpawner_},
+      {kFortressPrefabName, *fortressSpawner_},
+      {kSerpentPrefabName, *serpentSpawner_},
+  }};
+  for (const NamedSpawner &entry : namedSpawners) {
+    if (prefabName == entry.prefabName) {
+      return entry.spawner;
+    }
   }
   return *zakoSpawner_;
 }
@@ -2782,6 +2817,8 @@ SpawnContext GamePlayScene::MakeSpawnContext() {
   context.spriteRenderer = engine_->GetSpriteRenderer();
   context.splines = &loadedSplines_;
   context.interceptCue = interceptCue_.get();
+  context.bossConfig = &bossConfig_;
+  context.zakoBehaviorConfig = &zakoBehaviorConfig_;
   context.countForScore = [this](Enemy *enemy, float spawnTime) {
     CountEnemyForScore(enemy, spawnTime);
   };
@@ -2804,22 +2841,22 @@ void GamePlayScene::AddSpawned(SpawnResult result) {
 }
 
 void GamePlayScene::OnBossSpawned(Boss *boss) {
-  boss_ = ActorRef<Boss>(boss);
+  boss_ = Engine::ActorRef<Boss>(boss);
 
   // 最後の一撃でクリア演出を始める
-  boss->SetOnDyingStartedCallback([this](const Vector3 &pos) {
+  boss->SetOnDyingStartedCallback([this](const Engine::Vector3 &pos) {
     const Boss *dyingBoss = boss_.Get();
     const float size =
-        dyingBoss ? dyingBoss->GetTransform().scale.x : kDebugBossSize_;
-    const Vector3 rotation =
-        dyingBoss ? dyingBoss->GetTransform().rotate : Vector3{};
+        dyingBoss ? dyingBoss->GetTransform().scale.x : kDebugBossSize;
+    const Engine::Vector3 rotation =
+        dyingBoss ? dyingBoss->GetTransform().rotate : Engine::Vector3{};
     NotifyBossLastHit({pos, size, rotation});
   });
 
   // ボス戦開始: レールカメラを低速化し、ボスBGMへ切り替え
-  SoundManager::GetInstance()->PlayBGM("boss_bgm");
+  Engine::SoundManager::GetInstance()->PlayBGM("boss_bgm");
   if (railCamera_) {
-    railCamera_->SetSpeed(0.05f);
+    railCamera_->SetSpeed(kBossRailSpeed);
   }
 }
 
@@ -2840,8 +2877,8 @@ void GamePlayScene::ClearRuntimeEnemies() {
 }
 
 void GamePlayScene::SpawnSceneObject(const std::string &modelPath,
-                                     const Vector3 &position) {
-  auto obj = std::make_unique<Object3d>();
+                                     const Engine::Vector3 &position) {
+  auto obj = std::make_unique<Engine::Object3d>();
   obj->Initialize(engine_->GetObject3dRenderer());
   obj->SetModel(modelPath);
   obj->SetTranslation(position);
@@ -2849,51 +2886,49 @@ void GamePlayScene::SpawnSceneObject(const std::string &modelPath,
 }
 
 // TransformCoordヘルパー関数を定義
-static Vector3 TransformCoord(const Vector3 &v, const Matrix4x4 &m) {
+static Engine::Vector3 TransformCoord(const Engine::Vector3 &v, const Engine::Matrix4x4 &m) {
   float w = v.x * m.m[0][3] + v.y * m.m[1][3] + v.z * m.m[2][3] + m.m[3][3];
-  Vector3 result{
+  Engine::Vector3 result{
       (v.x * m.m[0][0] + v.y * m.m[1][0] + v.z * m.m[2][0] + m.m[3][0]) / w,
       (v.x * m.m[0][1] + v.y * m.m[1][1] + v.z * m.m[2][1] + m.m[3][1]) / w,
       (v.x * m.m[0][2] + v.y * m.m[1][2] + v.z * m.m[2][2] + m.m[3][2]) / w};
   return result;
 }
 
-static Vector3 CalculateDropPosition(ICamera *currentCamera,
-                                     const Vector2 &ndcPos) {
-  Vector3 spawnPos = {0.0f, 0.0f, 0.0f};
+static Engine::Vector3 CalculateDropPosition(Engine::ICamera *currentCamera,
+                                     Engine::Vector2 ndcPos) {
+  Engine::Vector3 spawnPos = {0.0f, 0.0f, 0.0f};
   if (!currentCamera)
     return spawnPos;
 
-  Matrix4x4 vpMatrix = currentCamera->GetViewProjectionMatrix();
-  Matrix4x4 invVP = Inverse(vpMatrix);
+  Engine::Matrix4x4 vpMatrix = currentCamera->GetViewProjectionMatrix();
+  Engine::Matrix4x4 invVP = Engine::Inverse(vpMatrix);
 
-  Vector3 ndcNear = {ndcPos.x, ndcPos.y, 0.0f};
-  Vector3 ndcFar = {ndcPos.x, ndcPos.y, 1.0f};
+  Engine::Vector3 ndcNear = {ndcPos.x, ndcPos.y, 0.0f};
+  Engine::Vector3 ndcFar = {ndcPos.x, ndcPos.y, 1.0f};
 
-  Vector3 worldNear = TransformCoord(ndcNear, invVP);
-  Vector3 worldFar = TransformCoord(ndcFar, invVP);
+  Engine::Vector3 worldNear = TransformCoord(ndcNear, invVP);
+  Engine::Vector3 worldFar = TransformCoord(ndcFar, invVP);
 
-  Vector3 rayDir = Normalize(worldFar - worldNear);
-  Vector3 rayOrigin = worldNear;
+  Engine::Vector3 rayDir = Engine::Normalize(worldFar - worldNear);
+  Engine::Vector3 rayOrigin = worldNear;
 
   // エディタカメラの注視点（Pivot）の代用として、
   // 常にカメラの前方（一定距離）の空間に配置する。
-  float defaultDepth = 50.0f;
-
   // レイの方向に一定距離進んだ位置をスポーン座標とする
-  spawnPos = rayOrigin + rayDir * defaultDepth;
+  spawnPos = rayOrigin + rayDir * kDropDefaultDepth;
 
   return spawnPos;
 }
 
 void GamePlayScene::OnFileDropped(const std::string &filePath,
-                                  const Vector2 &ndcPos) {
-  ICamera *currentCamera = GetActiveCamera();
+                                  Engine::Vector2 ndcPos) {
+  Engine::ICamera *currentCamera = GetActiveCamera();
   if (currentCamera == nullptr) {
     currentCamera = railCamera_.get();
   }
 
-  Vector3 spawnPos = CalculateDropPosition(currentCamera, ndcPos);
+  Engine::Vector3 spawnPos = CalculateDropPosition(currentCamera, ndcPos);
   SpawnSceneObject(filePath, spawnPos);
 
   currentSelectType_ = EditorSelectType::SceneObject;
@@ -2903,16 +2938,16 @@ void GamePlayScene::OnFileDropped(const std::string &filePath,
 }
 
 void GamePlayScene::OnDragHovering(const std::string &filePath,
-                                   const Vector2 &ndcPos) {
-  ICamera *currentCamera = GetActiveCamera();
+                                   Engine::Vector2 ndcPos) {
+  Engine::ICamera *currentCamera = GetActiveCamera();
   if (currentCamera == nullptr) {
     currentCamera = railCamera_.get();
   }
 
-  Vector3 spawnPos = CalculateDropPosition(currentCamera, ndcPos);
+  Engine::Vector3 spawnPos = CalculateDropPosition(currentCamera, ndcPos);
 
   if (previewModelPath_ != filePath || !previewObject_) {
-    previewObject_ = std::make_unique<Object3d>();
+    previewObject_ = std::make_unique<Engine::Object3d>();
     previewObject_->Initialize(engine_->GetObject3dRenderer());
     previewObject_->SetModel(filePath);
     previewModelPath_ = filePath;
@@ -2942,7 +2977,7 @@ void GamePlayScene::LoadSplines() {
       if (root.contains("rails") && root["rails"].is_array()) {
         for (const auto &rail : root["rails"]) {
           std::string name = rail["name"];
-          std::vector<Vector3> pts;
+          std::vector<Engine::Vector3> pts;
           for (const auto &p : rail["points"]) {
             // floatへの変換を安全に行うため get<double>() などで受けてキャスト
             pts.push_back({static_cast<float>(p[0].get<double>()),
@@ -2951,15 +2986,15 @@ void GamePlayScene::LoadSplines() {
           }
           loadedSplines_[name] = pts;
         }
-        Logger::Log("Successfully loaded " +
+        Engine::Logger::Log("Successfully loaded " +
                     std::to_string(loadedSplines_.size()) +
                     " splines from splines.json\n");
       }
     } catch (const std::exception &e) {
-      Logger::Log(std::string("Failed to parse splines.json: ") + e.what() +
+      Engine::Logger::Log(std::string("Failed to parse splines.json: ") + e.what() +
                   "\n");
     }
   } else {
-    Logger::Log("Failed to open resources/levels/splines.json\n");
+    Engine::Logger::Log("Failed to open resources/levels/splines.json\n");
   }
 }

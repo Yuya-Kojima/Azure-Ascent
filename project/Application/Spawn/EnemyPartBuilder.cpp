@@ -12,8 +12,8 @@ std::vector<std::unique_ptr<EnemyPart>> BuildEnemyParts(IEnemyPartOwner &owner,
 
     auto part = std::make_unique<EnemyPart>();
     part->Initialize();
-    part->SetTag(ActorTag::Enemy);
-    auto model = std::make_unique<Object3d>();
+    part->SetTag(Engine::ActorTag::Enemy);
+    auto model = std::make_unique<Engine::Object3d>();
     model->Initialize(context.object3dRenderer);
     model->SetModel(modelPath);
     model->SetSpecularScale(0.0f);

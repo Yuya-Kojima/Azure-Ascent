@@ -1,16 +1,14 @@
 #include "Renderer/SkyboxRenderer.h"
 #include "Debug/Logger.h"
 
-void SkyboxRenderer::Initialize(Dx12Core *dx12Core) {
+namespace Engine {
+
+void SkyboxRenderer::Initialize(Engine::Dx12Core *dx12Core) {
   dx12Core_ = dx12Core;
   CreatePSO();
 }
 
 void SkyboxRenderer::CreateRootSignature() {
-
-  HRESULT hr;
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
       D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
@@ -21,17 +19,17 @@ void SkyboxRenderer::CreateRootSignature() {
   // 1 : TransformationMatrix (VS b0)
   // 2 : TextureCube SRV (t0)
   //========================
-  D3D12_ROOT_PARAMETER rootParameters[3] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
 
   // Material
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameters[0].Descriptor.ShaderRegister = 0;
+  rootParameters[kRootMaterial].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kRootMaterial].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameters[kRootMaterial].Descriptor.ShaderRegister = 0;
 
   // Transformation
-  rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-  rootParameters[1].Descriptor.ShaderRegister = 0;
+  rootParameters[kRootTransform].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kRootTransform].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  rootParameters[kRootTransform].Descriptor.ShaderRegister = 0;
 
   // TextureCube SRV
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
@@ -41,10 +39,10 @@ void SkyboxRenderer::CreateRootSignature() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameters[2].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kRootTexture].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kRootTexture].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameters[kRootTexture].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameters[kRootTexture].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   //========================
@@ -65,24 +63,7 @@ void SkyboxRenderer::CreateRootSignature() {
   descriptionRootSignature.pStaticSamplers = &staticSampler;
   descriptionRootSignature.NumStaticSamplers = 1;
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                   signatureBlob->GetBufferSize(),
-                                   IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void SkyboxRenderer::CreatePSO() {
@@ -96,22 +77,15 @@ void SkyboxRenderer::CreatePSO() {
   // InputLayout
   // いまの VertexData に合わせる
   //========================
-  D3D12_INPUT_ELEMENT_DESC inputElementDescs[3] = {};
-
-  inputElementDescs[0].SemanticName = "POSITION";
-  inputElementDescs[0].SemanticIndex = 0;
-  inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-  inputElementDescs[0].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-  inputElementDescs[1].SemanticName = "TEXCOORD";
-  inputElementDescs[1].SemanticIndex = 0;
-  inputElementDescs[1].Format = DXGI_FORMAT_R32G32_FLOAT;
-  inputElementDescs[1].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-  inputElementDescs[2].SemanticName = "NORMAL";
-  inputElementDescs[2].SemanticIndex = 0;
-  inputElementDescs[2].Format = DXGI_FORMAT_R32G32B32_FLOAT;
-  inputElementDescs[2].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
+  // 頂点 1 つぶんの並び（意味の名前・番号・形式・置き場所は前の要素の直後）
+  const D3D12_INPUT_ELEMENT_DESC inputElementDescs[] = {
+      {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+  };
 
   D3D12_INPUT_LAYOUT_DESC inputLayoutDesc{};
   inputLayoutDesc.pInputElementDescs = inputElementDescs;
@@ -143,11 +117,11 @@ void SkyboxRenderer::CreatePSO() {
   //========================
   // Shader
   //========================
-  IDxcBlob *vertexShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Skybox.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *pixelShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Skybox.PS.hlsl", L"ps_6_0");
   assert(pixelShaderBlob != nullptr);
 
@@ -198,3 +172,5 @@ void SkyboxRenderer::Begin() {
   commandList->SetPipelineState(graphicsPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
+
+} // namespace Engine

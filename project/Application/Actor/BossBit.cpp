@@ -1,5 +1,6 @@
 #include "Actor/BossBit.h"
 #include "Actor/Boss.h"
+#include "Actor/BossConfig.h"
 #include "Collision/SphereCollider.h"
 
 BossBit::BossBit() {}
@@ -7,21 +8,22 @@ BossBit::~BossBit() {}
 
 void BossBit::Initialize() {
     Enemy::Initialize();
-    
-    // 装甲の HP
-    SetHP(30);
-    
-    SetColliderRadius(1.2f); // 装甲板として少し大きめの当たり判定
+
+    if (boss_) {
+        SetColliderRadius(boss_->GetConfig().bitColliderRadius);
+    }
 }
 
-void BossBit::SetOffset(const Vector3& offset) {
+void BossBit::SetOffset(const Engine::Vector3& offset) {
     baseOffset_ = offset;
     offset_ = offset;
 }
 
 void BossBit::SpreadOut() {
     isSpreadingOut_ = true; // ロックオン不可にする
-    SetBaseColor({0.3f, 0.3f, 0.3f, 1.0f}); // 退避中の色（暗い灰色）
+    if (boss_) {
+        SetBaseColor(boss_->GetConfig().bitSpreadColor); // 退避中の色
+    }
 }
 
 void BossBit::ResetPosition() {
@@ -43,44 +45,29 @@ void BossBit::Update() {
     }
 
     if (!isDead_ && boss_) {
-        // 親の現在座標とスケールを取得
-        Vector3 bossPos = boss_->GetTransform().translate;
-        Vector3 bossScale = boss_->GetTransform().scale;
-        Vector3 bossRot = boss_->GetTransform().rotate;
+        // 親のスケールと向きを取得
+        Engine::Vector3 bossScale = boss_->GetTransform().scale;
+        Engine::Vector3 bossRot = boss_->GetTransform().rotate;
         
         // 退避中であっても物理的な移動は行わず、元の位置を維持する
-        Vector3 targetOffset = baseOffset_;
+        Engine::Vector3 targetOffset = baseOffset_;
         
         // 滑らかに移動させる
-        offset_.x += (targetOffset.x - offset_.x) * 0.1f;
-        offset_.y += (targetOffset.y - offset_.y) * 0.1f;
-        offset_.z += (targetOffset.z - offset_.z) * 0.1f;
+        const BossConfig &config = boss_->GetConfig();
+        offset_.x += (targetOffset.x - offset_.x) * config.bitFollowRate;
+        offset_.y += (targetOffset.y - offset_.y) * config.bitFollowRate;
+        offset_.z += (targetOffset.z - offset_.z) * config.bitFollowRate;
 
-        // Y軸回転を適用（ボスがプレイヤーの方を向く回転に追従する）
-        float cosY = std::cos(bossRot.y);
-        float sinY = std::sin(bossRot.y);
-        
-        Vector3 scaledOffset;
-        scaledOffset.x = offset_.x * bossScale.x;
-        scaledOffset.y = offset_.y * bossScale.y;
-        scaledOffset.z = offset_.z * bossScale.z;
-        
-        Vector3 rotatedOffset;
-        rotatedOffset.x = scaledOffset.x * cosY + scaledOffset.z * sinY;
-        rotatedOffset.y = scaledOffset.y;
-        rotatedOffset.z = -scaledOffset.x * sinY + scaledOffset.z * cosY;
-
-        transform_.translate.x = bossPos.x + rotatedOffset.x;
-        transform_.translate.y = bossPos.y + rotatedOffset.y;
-        transform_.translate.z = bossPos.z + rotatedOffset.z;
+        // ボスの大きさと向きに合わせて付ける
+        transform_.translate = boss_->ToPartWorldPosition(offset_);
         
         // 向きもボスに合わせる
         transform_.rotate = bossRot;
         
         // 自身のスケールもボスの大きさに合わせる
-        transform_.scale.x = bossScale.x * 0.6f;
-        transform_.scale.y = bossScale.y * 0.6f;
-        transform_.scale.z = bossScale.z * 0.6f;
+        transform_.scale.x = bossScale.x * config.bitScaleRate;
+        transform_.scale.y = bossScale.y * config.bitScaleRate;
+        transform_.scale.z = bossScale.z * config.bitScaleRate;
     }
 
     Enemy::Update();

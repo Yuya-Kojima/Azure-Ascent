@@ -18,10 +18,11 @@ float Gaussian(float x, float s) {
 }
 
 float4 main(VertexShaderOutput input) : SV_TARGET {
+    const float kBlurRadiusSigmaScale = 2.5f; // sigma からサンプル半径を決める倍率
     float4 color = float4(0, 0, 0, 0);
     float weightSum = 0.0f;
     float2 texelSize = float2(1.0f / texWidth, 1.0f / texHeight);
-    int radius = max(1, (int)(sigma * 2.5f));
+    int radius = max(1, (int)(sigma * kBlurRadiusSigmaScale));
     
     for (int i = -radius; i <= radius; i++) {
         float weight = Gaussian((float)i, sigma);

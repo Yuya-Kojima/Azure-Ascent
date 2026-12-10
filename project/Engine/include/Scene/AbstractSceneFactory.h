@@ -2,6 +2,8 @@
 #include <memory>
 #include <string>
 
+namespace Engine {
+
 class BaseScene;
 
 class AbstractSceneFactory {
@@ -14,3 +16,5 @@ public:
   virtual std::unique_ptr<BaseScene>
   CreateScene(const std::string &sceneName) = 0;
 };
+
+} // namespace Engine

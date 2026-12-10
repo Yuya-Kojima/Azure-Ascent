@@ -2,8 +2,8 @@
 #include "Math/MathUtil.h"
 #include <vector>
 
-class CloudSea;
-struct CloudSeaClearing;
+namespace Engine { class CloudSea; }
+namespace Engine { struct CloudSeaClearing; }
 
 /// <summary>
 /// 雲海を演出側から動かす。
@@ -32,7 +32,7 @@ public:
     float holdSec = 0.0f;
     float fallSec = 0.0f;
     Ease fallEase = Ease::Linear;
-    Vector3 position = {0.0f, 0.0f, 0.0f}; // 中心（XZ を使う）
+    Engine::Vector3 position = {0.0f, 0.0f, 0.0f}; // 中心（XZ を使う）
     float size = 0.0f;   // 盛り上がり: 半径、裂け目: 穴の最大の半径
     float amount = 0.0f; // 盛り上がり: 高さ、裂け目: 縁のめくれの高さ
     float crack = 0.0f;  // 盛り上がり: ひびの濃さ（0〜1）
@@ -43,11 +43,11 @@ public:
     float height = -15.0f;        // 雲の層の上の面の基準の高さ（ワールドの Y）
     float amplitude = 3.0f;       // 上の面の起伏の高さ（基準から上下へ）
     float blobSize = 30.0f;       // 上の面の塊の大きさ
-    Vector2 wind = {0.3f, -1.5f}; // 風で雲が流れる速さ（X, Z。1 秒あたり）
+    Engine::Vector2 wind = {0.3f, -1.5f}; // 風で雲が流れる速さ（X, Z。1 秒あたり）
     float thickness = 25.0f;      // 層の厚み（基準の高さから下へ）
     float edgeSoftness = 0.8f;    // 上の面から濃さが 1 になるまでの深さ
     float density = 1.6f;         // 濃さ 1 の所で、長さ 1 あたりに光が弱まる割合
-    Vector3 color = {0.16f, 0.16f, 0.17f}; // 雲の色（光を受けて返す割合）
+    Engine::Vector3 color = {0.16f, 0.16f, 0.17f}; // 雲の色（光を受けて返す割合）
     float brightness = 1.0f;      // 雲が返す光の強さの倍率
     float powder = 1.0f;          // 粉の暗さの強さ（0〜1）
     float valleyDarkness = 0.3f;  // 低い所の環境光を暗くする強さ
@@ -60,7 +60,7 @@ public:
     float jitter = 1.0f;          // 視線の出発点を画素ごとにずらす量（0〜1）
 
     // 晴れたときの値（クリア演出で、晴れの割合に合わせて上の値から移す）
-    Vector3 clearColor = {0.55f, 0.57f, 0.62f}; // 雲の色
+    Engine::Vector3 clearColor = {0.55f, 0.57f, 0.62f}; // 雲の色
     float clearBrightness = 1.0f;               // 雲が返す光の強さの倍率
     float clearValleyDarkness = 0.3f;           // 低い所の環境光を暗くする強さ
   };
@@ -93,7 +93,7 @@ public:
   /// 雲海の見た目の値と、今の時刻での形を雲海へ渡す。
   /// clearing は空と同じ晴れの円（円の内側の雲の色・明るさはここで書き足す）
   /// </summary>
-  void Apply(CloudSea *cloudSea, const CloudSeaClearing &clearing) const;
+  void Apply(Engine::CloudSea *cloudSea, const Engine::CloudSeaClearing &clearing) const;
 
   /// <summary>
   /// 晴れの円の外側の色・明るさを、晴れたときの値へ寄せる割合（0〜1）を決める（Apply の前に呼ぶ）

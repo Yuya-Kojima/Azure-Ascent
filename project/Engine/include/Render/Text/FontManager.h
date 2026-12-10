@@ -5,6 +5,8 @@
 
 #include "stb_truetype.h"
 
+namespace Engine {
+
 struct FontData {
   std::string name;
   std::vector<stbtt_bakedchar> cdata; // ASCII文字用データ(96文字)
@@ -38,8 +40,10 @@ public:
 private:
   FontManager() = default;
   ~FontManager() = default;
-  FontManager(FontManager &) = delete;
-  FontManager &operator=(FontManager &) = delete;
+  FontManager(const FontManager &) = delete;
+  FontManager &operator=(const FontManager &) = delete;
 
   std::unordered_map<std::string, FontData> fontDatas_;
 };
+
+} // namespace Engine

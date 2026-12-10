@@ -10,9 +10,7 @@
 #include "Render/Renderer/RenderPipeline.h"
 #include <memory>
 
-class ImGuiManager;
-
-class Game : public EngineBase {
+class Game : public Engine::EngineBase {
 
 public:
   void Initialize() override;
@@ -27,10 +25,10 @@ private:
   void DrawWorldSettingsUI();
   bool set60FPS_ = true;
 
-  std::unique_ptr<ImGuiManager> imGuiManager_ = nullptr;
+  std::unique_ptr<Engine::ImGuiManager> imGuiManager_ = nullptr;
 
-  std::unique_ptr<RenderPipeline> renderPipeline_ = nullptr;
+  std::unique_ptr<Engine::RenderPipeline> renderPipeline_ = nullptr;
 
   // 3D の描画（シーンの Draw の全体）に GPU でかかった時間を測る
-  GpuTimer scene3DGpuTimer_;
+  Engine::GpuTimer scene3DGpuTimer_;
 };

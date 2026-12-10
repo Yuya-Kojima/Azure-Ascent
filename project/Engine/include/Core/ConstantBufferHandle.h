@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <d3d12.h>
 
+namespace Engine {
+
 class ConstantBufferManager;
 
 /// <summary>
@@ -52,3 +54,5 @@ private:
   void *cpuAddress_ = nullptr;
   D3D12_GPU_VIRTUAL_ADDRESS gpuAddress_ = 0;
 };
+
+} // namespace Engine

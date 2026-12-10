@@ -9,6 +9,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd,
                                                              LPARAM lParam);
 #endif // USE_IMGUI
 
+namespace Engine {
+
 LRESULT WindowSystem::WindowProc(HWND hwnd, UINT msg, WPARAM wparam,
                                  LPARAM lparam) {
 #ifdef USE_IMGUI
@@ -37,19 +39,19 @@ void WindowSystem::Initialize() {
   HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
 
   // ウィンドウプロシージャ
-  wc.lpfnWndProc = WindowProc;
+  wc_.lpfnWndProc = WindowProc;
 
   // ウィンドウクラス名
-  wc.lpszClassName = L"CG2WindowClass";
+  wc_.lpszClassName = L"CG2WindowClass";
 
   // インスタンスハンドル
-  wc.hInstance = GetModuleHandle(nullptr);
+  wc_.hInstance = GetModuleHandle(nullptr);
 
   // カーソル
-  wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+  wc_.hCursor = LoadCursor(nullptr, IDC_ARROW);
 
   // ウィンドウクラスを登録する
-  RegisterClass(&wc);
+  RegisterClass(&wc_);
 
   // 出力ウィンドウへの文字出力
   OutputDebugStringA("Hello,DirectX!\n");
@@ -61,9 +63,9 @@ void WindowSystem::Initialize() {
   AdjustWindowRect(&wrc, WS_OVERLAPPEDWINDOW, false);
 
   // ウィンドウの生成
-  hwnd = CreateWindow(
+  hwnd_ = CreateWindow(
 
-      wc.lpszClassName,     // 利用するクラス名
+      wc_.lpszClassName,    // 利用するクラス名
       L"Azure Ascent",      // タイトルバーの文字
       WS_OVERLAPPEDWINDOW,  // よく見るウィンドウスタイル
       CW_USEDEFAULT,        // 表示X座標
@@ -72,11 +74,11 @@ void WindowSystem::Initialize() {
       wrc.bottom - wrc.top, // ウィンドウ縦幅
       nullptr,              // 親ウィンドウハンドル
       nullptr,              // メニューハンドル
-      wc.hInstance,         // インスタンスハンドル
+      wc_.hInstance,        // インスタンスハンドル
       nullptr);             // オプション
 
   // ウィンドウを表示する
-  ShowWindow(hwnd, SW_SHOW);
+  ShowWindow(hwnd_, SW_SHOW);
 
   // システムタイマーの分解能を上げる
   timeBeginPeriod(1);
@@ -85,7 +87,7 @@ void WindowSystem::Initialize() {
 void WindowSystem::Update() {}
 
 void WindowSystem::Finalize() {
-  CloseWindow(hwnd);
+  CloseWindow(hwnd_);
 
   CoUninitialize();
 }
@@ -105,3 +107,5 @@ bool WindowSystem::ProcessMessage() {
 
   return false;
 }
+
+} // namespace Engine

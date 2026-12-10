@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Audio/SoundManager.h"
 #include "Core/EngineBase.h"
 #include "Math/MathUtil.h"
@@ -7,24 +8,23 @@
 #include <unordered_map>
 #include <vector>
 
-class Sprite;
-class Object3d;
-class SpriteRenderer;
-class Object3dRenderer;
-class DebugCamera;
-class InputKeyState;
-class Input;
-class ParticleEmitter;
-class PostProcess;
-class BillboardParticleEmitter;
-class MeshParticleEmitter;
+namespace Engine { class Sprite; }
+namespace Engine { class Object3d; }
+namespace Engine { class SpriteRenderer; }
+namespace Engine { class Object3dRenderer; }
+namespace Engine { class InputKeyState; }
+namespace Engine { class Input; }
+namespace Engine { class ParticleEmitter; }
+namespace Engine { class PostProcess; }
+namespace Engine { class BillboardParticleEmitter; }
+namespace Engine { class MeshParticleEmitter; }
 class StageIntro;
 class GameOverSequence;
 class ClearSequence;
 class SkipHold;
 class StageLighting;
 class RoarDistortion;
-class CloudSea;
+namespace Engine { class CloudSea; }
 class CloudSeaEvents;
 class GameHud;
 class ResultSequence;
@@ -35,6 +35,10 @@ class InterceptCue;
 class SerpentCameraDirector;
 class BossCameraDirector;
 
+namespace Engine {
+class DebugCamera;
+}
+
 #include "Actor/Boss.h"
 #include "Actor/Enemy.h"
 #include "Actor/MechSerpent.h"
@@ -42,30 +46,32 @@ class BossCameraDirector;
 #include "Camera/RailCamera.h"
 #include "Framework/ActorRef.h"
 #include "Render/SkyBox/SkyBox.h"
+#include "Actor/BossConfig.h"
+#include "Actor/Behavior/ZakoBehaviorConfig.h"
 #include "Score/ScoreConfig.h"
 #include "Scene/State/GamePlayState.h"
 #include "Spawn/EnemySpawner.h"
 
 
-class GamePlayScene : public BaseScene {
+class GamePlayScene : public Engine::BaseScene {
 
 private: // メンバ変数(ゲーム用)
   // カメラ
-  std::unique_ptr<GameCamera> camera_ = nullptr;
-  Transform cameraTransform_{};
+  std::unique_ptr<Engine::GameCamera> camera_ = nullptr;
+  Engine::Transform cameraTransform_{};
 
   // レールカメラ
   std::unique_ptr<RailCamera> railCamera_ = nullptr;
-  std::vector<Vector3> waypoints_;
+  std::vector<Engine::Vector3> waypoints_;
 
   // スカイボックス
-  std::unique_ptr<Skybox> skybox_ = nullptr;
+  std::unique_ptr<Engine::Skybox> skybox_ = nullptr;
 
   // プレイヤー
   std::unique_ptr<Player> player_ = nullptr;
 
   // デバッグカメラ
-  std::unique_ptr<DebugCamera> debugCamera_ = nullptr;
+  std::unique_ptr<Engine::DebugCamera> debugCamera_ = nullptr;
 
   // デバッグカメラスイッチ
   bool useDebugCamera_ = false;
@@ -99,33 +105,37 @@ private: // メンバ変数(ゲーム用)
 
   // 評価: 点の入り方とランクの基準、1 回のプレイの点と撃墜率、HUD、クリアしたあとのリザルト
   ScoreConfig scoreConfig_;
+  // ボスの調整値（出てくるボスに渡す）
+  BossConfig bossConfig_;
+  // 雑魚の動きの調整値（出てくる雑魚の動きに渡す）
+  ZakoBehaviorConfig zakoBehaviorConfig_;
   std::unique_ptr<ScoreKeeper> scoreKeeper_;
   std::unique_ptr<GameHud> hud_;
   std::unique_ptr<ResultSequence> resultSequence_;
 
   // ポーズ画面（プレイ中に開き、開いている間は世界の時間を止める）
   std::unique_ptr<PauseMenu> pauseMenu_;
-  static constexpr float kPauseBgmVolume_ = 0.35f; // ポーズ中の BGM の音量（0〜1）
+  static constexpr float kPauseBgmVolume = 0.35f; // ポーズ中の BGM の音量（0〜1）
   // リトライ・拠点へ戻るときの白い雲の遷移
-  static constexpr float kCloudTransitionSec_ = 1.0f; // 秒
-  static constexpr Vector4 kCloudTransitionColor_ = {1.0f, 1.0f, 1.0f, 1.0f};
+  static constexpr float kCloudTransitionSec = 1.0f; // 秒
+  static constexpr Engine::Vector4 kCloudTransitionColor = {1.0f, 1.0f, 1.0f, 1.0f};
 
   // ステージ開始演出
   std::unique_ptr<StageIntro> stageIntro_;
   // Play 開始時に開始演出を再生するか
   bool playIntroOnStart_ = true;
   // 開始の合図（操作開始の瞬間に鳴らすドラゴンの吠え声）の音量
-  static constexpr float kRoarSeVolume_ = 1.0f;
+  static constexpr float kRoarSeVolume = 1.0f;
   // 羽ばたきを進める1フレームの時間（秒）
-  static constexpr float kWingDeltaTime_ = 1.0f / 60.0f;
+  static constexpr float kWingDeltaTime = Engine::kFixedDeltaTime;
 
   // ゲームオーバーの空中の演出
   std::unique_ptr<GameOverSequence> gameOverSequence_;
   // クリア演出（ボスへの最後の一撃からリザルトの直前まで）
   std::unique_ptr<ClearSequence> clearSequence_;
   // デバッグでボスなしにクリア演出を始めるときの、仮のボスの位置（レールカメラの前への距離）と大きさ
-  static constexpr float kDebugBossDistance_ = 60.0f;
-  static constexpr float kDebugBossSize_ = 10.0f;
+  static constexpr float kDebugBossDistance = 60.0f;
+  static constexpr float kDebugBossSize = 10.0f;
   // 開始演出・ゲームオーバー演出・クリア演出を飛ばす長押し
   std::unique_ptr<SkipHold> skipHold_;
   // ゲームオーバーとクリア演出の間、世界の時間の速さを足していき、1 を超えたフレームだけ世界を進める
@@ -143,7 +153,7 @@ private: // メンバ変数(ゲーム用)
   std::unique_ptr<RoarDistortion> roarDistortion_;
 
   // 雲海と、雲海を動かす出来事（盛り上がり・裂け目）
-  std::unique_ptr<CloudSea> cloudSea_;
+  std::unique_ptr<Engine::CloudSea> cloudSea_;
   std::unique_ptr<CloudSeaEvents> cloudSeaEvents_;
 
   // ヒットストップタイマー（被弾・ボス演出用）
@@ -152,32 +162,32 @@ private: // メンバ変数(ゲーム用)
   int hitStopCooldown_ = 4;           // 連続着弾による多重停止を防ぐクールダウン
   int hitStopCooldownTimer_ = 0;
   // 自機の被弾
-  static constexpr int kPlayerDamagedHitStopFrames_ = 5;        // ヒットストップのフレーム数
-  static constexpr float kPlayerDamagedShakeIntensity_ = 0.5f;  // カメラの揺れの強さ
-  static constexpr float kPlayerDamagedShakeSeconds_ = 0.2f;    // カメラの揺れの秒数
+  static constexpr int kPlayerDamagedHitStopFrames = 5;        // ヒットストップのフレーム数
+  static constexpr float kPlayerDamagedShakeIntensity = 0.5f;  // カメラの揺れの強さ
+  static constexpr float kPlayerDamagedShakeSeconds = 0.2f;    // カメラの揺れの秒数
 
   // ダミー敵管理
   std::vector<std::unique_ptr<Enemy>> runtimeEnemies_;
   // 浮かぶ砦（部品は runtimeEnemies_ に入る）
   std::vector<std::unique_ptr<FloatingFortress>> fortresses_;
-  static inline const std::string kFortressPrefabName_ = "FloatingFortress"; // 砦を出す出し方の名前
-  static constexpr float kFortressDestroyedShakeIntensity_ = 0.8f;              // 砦の爆発でカメラを揺らす強さ
-  static constexpr float kFortressDestroyedShakeSeconds_ = 0.5f;                // 砦の爆発でカメラを揺らす秒数
+  static inline const std::string kFortressPrefabName = "FloatingFortress"; // 砦を出す出し方の名前
+  static constexpr float kFortressDestroyedShakeIntensity = 0.8f;              // 砦の爆発でカメラを揺らす強さ
+  static constexpr float kFortressDestroyedShakeSeconds = 0.5f;                // 砦の爆発でカメラを揺らす秒数
   // 区間 3 の大蛇の出番（部品は runtimeEnemies_ に入る）
   std::vector<std::unique_ptr<MechSerpent>> serpents_;
-  static inline const std::string kSerpentPrefabName_ = "MechSerpent"; // 大蛇を出す出し方の名前
+  static inline const std::string kSerpentPrefabName = "MechSerpent"; // 大蛇を出す出し方の名前
   // 迎撃の印（大蛇の光る節のまわりの放電と、自機へ走る電撃）
   std::unique_ptr<InterceptCue> interceptCue_;
   // 大蛇の出来事でカメラとレールを動かす
   std::unique_ptr<SerpentCameraDirector> serpentCamera_;
   // 出ているボス（いなければ Get() が nullptr）
-  ActorRef<Boss> boss_;
+  Engine::ActorRef<Boss> boss_;
   // ボスの出来事でカメラを動かす
   std::unique_ptr<BossCameraDirector> bossCamera_;
   std::vector<Enemy *> enemyPtrs_;
 
   // ロード済みスプラインデータ (Blender JSON等から)
-  std::unordered_map<std::string, std::vector<Vector3>> loadedSplines_;
+  std::unordered_map<std::string, std::vector<Engine::Vector3>> loadedSplines_;
   void LoadSplines(); // splines.jsonを読み込んでloadedSplines_に格納
 
   // スポーンイベント
@@ -187,16 +197,16 @@ private: // メンバ変数(ゲーム用)
   std::unique_ptr<EnemySpawner> bossSpawner_;
   std::unique_ptr<EnemySpawner> fortressSpawner_;
   std::unique_ptr<EnemySpawner> serpentSpawner_;
-  static inline const std::string kBossPrefabName_ = "Boss"; // ボスを出す出し方の名前
+  static inline const std::string kBossPrefabName = "Boss"; // ボスを出す出し方の名前
 
   // 動的配置オブジェクト (ドラッグ＆ドロップで追加された背景・モデル等)
-  std::vector<std::unique_ptr<Object3d>> sceneObjects_;
+  std::vector<std::unique_ptr<Engine::Object3d>> sceneObjects_;
   // 配置オブジェクトのうち、敵を隠す箱（ワールド → 箱の中の座標の行列。毎フレーム作り直す）
-  std::vector<Matrix4x4> lockOnOccluders_;
-  static constexpr float kMinOccluderSize_ = 1.0e-4f; // 敵を隠す箱にする、モデルの各辺の長さの下限（モデルの座標の単位）
+  std::vector<Engine::Matrix4x4> lockOnOccluders_;
+  static constexpr float kMinOccluderSize = 1.0e-4f; // 敵を隠す箱にする、モデルの各辺の長さの下限（モデルの座標の単位）
 
   // ドラッグ中のプレビュー用オブジェクト
-  std::unique_ptr<Object3d> previewObject_ = nullptr;
+  std::unique_ptr<Engine::Object3d> previewObject_ = nullptr;
   std::string previewModelPath_ = "";
   bool isPreviewHovering_ = false;
 
@@ -245,12 +255,12 @@ public: // メンバ関数
   /// ステージで使う重い準備（敵のモデルを読んで割っておく、効果音・BGM を読む）
   /// 済んでいればすぐ戻るので、起動時とシーンの初期化の両方で呼ぶ
   /// </summary>
-  static void PreloadResources(EngineBase *engine);
+  static void PreloadResources(Engine::EngineBase *engine);
 
   /// <summary>
   /// 初期化
   /// </summary>
-  void Initialize(EngineBase *engine) override;
+  void Initialize(Engine::EngineBase *engine) override;
 
   /// <summary>
   /// 終了
@@ -282,13 +292,13 @@ public: // メンバ関数
   /// </summary>
   void DrawEditorUI() override;
   void OnFileDropped(const std::string &filePath,
-                     const Vector2 &ndcPos) override;
+                     Engine::Vector2 ndcPos) override;
   void OnDragHovering(const std::string &filePath,
-                      const Vector2 &ndcPos) override;
+                      Engine::Vector2 ndcPos) override;
   void OnDragHoverEnd() override;
 
   // Waypoint
-  void AppendWaypoint(const Vector3 &pos);
+  void AppendWaypoint(const Engine::Vector3 &pos);
 
   //=======================
   // 進行の状態（GamePlayState の派生クラス）から呼ぶ
@@ -368,13 +378,13 @@ public: // メンバ関数
   /// ゲームオーバーの演出を進め、演出のカメラを返す（演出をしていなければ nullptr）
   /// </summary>
   /// <param name="canMove">演出を進めてよいか</param>
-  const ICamera *UpdateGameOverScreen(bool canMove);
+  const Engine::ICamera *UpdateGameOverScreen(bool canMove);
 
   /// <summary>
   /// クリア演出を進め、演出のカメラを返す（演出をしていなければ nullptr）
   /// </summary>
   /// <param name="canMove">演出を進めてよいか</param>
-  const ICamera *UpdateClearScreen(bool canMove);
+  const Engine::ICamera *UpdateClearScreen(bool canMove);
 
   /// <summary>
   /// ゲームオーバーの演出が決める HUD の濃さ
@@ -402,6 +412,11 @@ public: // メンバ関数
   void DrawGameOverScreen();
 
 private:
+  /// <summary>
+  /// レールの時刻 spawnTime のカメラの高さの位置と、レールの右・上・前の向き（出現のずれを測る基準）
+  /// </summary>
+  Engine::ICamera::WorldAxes CalcRailSpawnAxes(float spawnTime) const;
+
   /// <summary>
   /// 進行の状態を next に入れ替え、入ったときの準備をさせる
   /// </summary>
@@ -447,7 +462,7 @@ private:
   /// </summary>
   /// <param name="input">操作を受けるときの入力。nullptr なら操作を受けない</param>
   /// <returns>このフレームの世界を止めるか（開いたフレームと閉じたフレームも止める）</returns>
-  bool UpdatePauseMenu(Input *input);
+  bool UpdatePauseMenu(Engine::Input *input);
 
   /// <summary>
   /// 拠点へ降りずに、雲を抜けてもう一度ステージの開始演出から始める
@@ -469,7 +484,7 @@ private:
   /// </summary>
   void ApplySkyAndLighting();
 
-  void SpawnSceneObject(const std::string &modelPath, const Vector3 &position);
+  void SpawnSceneObject(const std::string &modelPath, const Engine::Vector3 &position);
 
   /// <summary>
   /// 出た敵として数え、自機の弾で倒されたら、最後に当たった弾の射撃番号つきで撃破を数える
@@ -528,5 +543,5 @@ private:
   /*ポインタ参照
   ------------------*/
   // エンジン
-  EngineBase *engine_ = nullptr;
+  Engine::EngineBase *engine_ = nullptr;
 };

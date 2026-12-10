@@ -7,13 +7,14 @@
 #include "Math/Vector4.h"
 #include <functional>
 #include <memory>
+#include <utility>
 
 #include "Render/Object3d/Object3d.h"
-class SphereCollider;
+namespace Engine { class SphereCollider; }
 class EnemyLights;
 class RailCamera;
-class IParticleEmitter;
-class ParticleEmitter;
+namespace Engine { class IParticleEmitter; }
+namespace Engine { class ParticleEmitter; }
 class Player;
 #include "Behavior/IEnemyBehavior.h"
 #include "Score/VolleyId.h"
@@ -29,7 +30,7 @@ enum class MoveType {
   Turret
 };
 
-class Enemy : public BaseActor,
+class Enemy : public Engine::BaseActor,
               public ILockOnHittable,
               public IPlayerBulletHittable,
               public IPlayerContact {
@@ -67,23 +68,23 @@ public:
   // 画面内に映っているかどうかの判定（マージン付き）
   bool IsInScreen(float margin = 0.0f) const;
   // 画面の外（余白 kLeaveScreenMargin_ の外）に kLeaveScreenTime_ 秒以上続けているか
-  bool HasLeftScreen() const { return offScreenTime_ >= kLeaveScreenTime_; }
+  bool HasLeftScreen() const { return offScreenTime_ >= kLeaveScreenTime; }
 
   // 表示用の3Dモデルを外から渡してセットする
-  virtual void SetModel(std::unique_ptr<Object3d> model) {
+  virtual void SetModel(std::unique_ptr<Engine::Object3d> model) {
     model_ = std::move(model);
   }
-  Object3d *GetModel() const { return model_.get(); }
-  void SetBaseColor(const Vector4 &color) { baseColor_ = color; }
-  const Vector4 &GetBaseColor() const { return baseColor_; }
+  Engine::Object3d *GetModel() const { return model_.get(); }
+  void SetBaseColor(const Engine::Vector4 &color) { baseColor_ = color; }
+  const Engine::Vector4 &GetBaseColor() const { return baseColor_; }
 
   // 被弾したときに体を塗る色
-  void SetHitFlashColor(const Vector4 &color) { hitFlashColor_ = color; }
-  const Vector4 &GetHitFlashColor() const { return hitFlashColor_; }
+  void SetHitFlashColor(const Engine::Vector4 &color) { hitFlashColor_ = color; }
+  const Engine::Vector4 &GetHitFlashColor() const { return hitFlashColor_; }
 
   // ふちの光（体と、撃破時の破片にかける）。intensity = 0 でなし
   // モデルを渡した後（SetModel の後）に呼ぶこと
-  void SetRimLight(const Vector3 &color, float intensity, float power);
+  void SetRimLight(const Engine::Vector3 &color, float intensity, float power);
 
   // 鏡面反射（ライトの白いハイライト）の倍率（体と、撃破時の破片にかける）。0 でなし
   // モデルを渡した後（SetModel の後）に呼ぶこと
@@ -96,11 +97,11 @@ public:
   // true なら、動き方（Behavior）が決めた向きの後で、体の前（+Z）を自機へ向け直す
   void SetFacePlayer(bool facePlayer) { facePlayer_ = facePlayer; }
 
-  SphereCollider *GetCollider() const { return collider_.get(); }
+  Engine::SphereCollider *GetCollider() const { return collider_.get(); }
 
   // 移動方向・軌道のセッター/ゲッター
-  void SetMoveDirection(const Vector3 &dir) { moveDirection_ = dir; }
-  const Vector3 &GetMoveDirection() const { return moveDirection_; }
+  void SetMoveDirection(const Engine::Vector3 &dir) { moveDirection_ = dir; }
+  const Engine::Vector3 &GetMoveDirection() const { return moveDirection_; }
   void SetMoveType(MoveType type) { moveType_ = type; }
   MoveType GetMoveType() const { return moveType_; }
   void SetBehavior(std::unique_ptr<IEnemyBehavior> behavior) {
@@ -111,12 +112,16 @@ public:
   const RailCamera *GetCamera() const { return camera_; }
 
   // ベースとなるカメラベクトル（RailCamera等の揺れを無視した純粋な空間軸）
-  const Vector3 &GetBasePosition() const { return basePos_; }
-  const Vector3 &GetBaseForward() const { return baseForward_; }
-  const Vector3 &GetBaseRight() const { return baseRight_; }
-  const Vector3 &GetBaseUp() const { return baseUp_; }
-  void SetSpawnOffset(const Vector3 &offset) { spawnOffset_ = offset; }
-  const Vector3 &GetSpawnOffset() const { return spawnOffset_; }
+  const Engine::Vector3 &GetBasePosition() const { return basePos_; }
+  const Engine::Vector3 &GetBaseForward() const { return baseForward_; }
+  const Engine::Vector3 &GetBaseRight() const { return baseRight_; }
+  const Engine::Vector3 &GetBaseUp() const { return baseUp_; }
+  // 基準の位置から、基準の右・上・前の向きへ offset だけ動かした位置
+  Engine::Vector3 BaseToWorld(const Engine::Vector3 &offset) const {
+    return basePos_ + baseRight_ * offset.x + baseUp_ * offset.y + baseForward_ * offset.z;
+  }
+  void SetSpawnOffset(const Engine::Vector3 &offset) { spawnOffset_ = offset; }
+  const Engine::Vector3 &GetSpawnOffset() const { return spawnOffset_; }
   float GetAliveTime() const { return aliveTime_; }
   void SetPlayer(const Player *player) { player_ = player; }
   const Player *GetPlayer() const { return player_; }
@@ -132,7 +137,7 @@ public:
 
   // 死亡時のコールバック設定（boolは自爆かどうか）
   void SetOnDestroyedCallback(std::function<void(bool)> cb) {
-    onDestroyedCallback_ = cb;
+    onDestroyedCallback_ = std::move(cb);
   }
 
   std::function<void(bool)> GetOnDestroyedCallback() const {
@@ -164,16 +169,16 @@ private:
   // 体の前（+Z）を自機の位置へ向ける（左右の向きと上下の傾き）
   void FacePlayer();
 
-  static constexpr int kHitFlashFrames_ = 5; // 被弾したときに点滅するフレーム数
+  static constexpr int kHitFlashFrames = 5; // 被弾したときに点滅するフレーム数
 
-  std::unique_ptr<Object3d> model_;
-  std::unique_ptr<SphereCollider> collider_;
+  std::unique_ptr<Engine::Object3d> model_;
+  std::unique_ptr<Engine::SphereCollider> collider_;
   // 光る部品（ない敵は nullptr）。model_ を親にするので、model_ より後に宣言して先に破棄する
   std::unique_ptr<EnemyLights> lights_;
 
   int hp_ = 3;          // 体力
   float speed_ = 0.5f;  // 移動速度
-  Vector3 moveDirection_ = {
+  Engine::Vector3 moveDirection_ = {
       0.0f, 0.0f,
       -1.0f}; // 進行方向ベクトル（デフォルトはワールドZマイナス方向）
   MoveType moveType_ = MoveType::Straight;
@@ -181,29 +186,29 @@ private:
   const RailCamera *camera_ = nullptr;
   const Player *player_ = nullptr;
   bool facePlayer_ = false; // 動き方の向きの後で、自機へ向け直すか
-  static constexpr float kLeaveScreenMargin_ = 50.0f; // 画面の外とみなす余白（ピクセル）
-  static constexpr float kLeaveScreenTime_ = 1.0f;    // 画面から去ったとみなす、画面の外に続けている時間（秒）
+  static constexpr float kLeaveScreenMargin = 50.0f; // 画面の外とみなす余白（ピクセル）
+  static constexpr float kLeaveScreenTime = 1.0f;    // 画面から去ったとみなす、画面の外に続けている時間（秒）
   float offScreenTime_ = 0.0f;                        // 画面の外に続けている時間（秒）
-  Vector3 spawnOffset_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 spawnOffset_ = {0.0f, 0.0f, 0.0f};
   float aliveTime_ = 0.0f;
 
   // 直前の1フレームで動いた量（撃破時に、破片へ勢いを引き継ぐために保存しておく）
   // CalculateVelocityForCollision は呼ぶたびに前の位置を上書きするので、撃破時に呼び直すと 0 になる
-  Vector3 frameMovement_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 frameMovement_ = {0.0f, 0.0f, 0.0f};
 
   // 毎フレーム更新される基準座標群
-  Vector3 basePos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 baseForward_ = {0.0f, 0.0f, 1.0f};
-  Vector3 baseRight_ = {1.0f, 0.0f, 0.0f};
-  Vector3 baseUp_ = {0.0f, 1.0f, 0.0f};
+  Engine::Vector3 basePos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 baseForward_ = {0.0f, 0.0f, 1.0f};
+  Engine::Vector3 baseRight_ = {1.0f, 0.0f, 0.0f};
+  Engine::Vector3 baseUp_ = {0.0f, 1.0f, 0.0f};
 
   // --- 演出用パラメータ ---
   int hitFlashTimer_ = 0;                        // 被弾時の点滅タイマー
-  Vector4 baseColor_ = {1.0f, 1.0f, 1.0f, 1.0f}; // 基本色
-  Vector4 hitFlashColor_ = {1.0f, 0.0f, 0.0f, 1.0f}; // 被弾時の色
+  Engine::Vector4 baseColor_ = {1.0f, 1.0f, 1.0f, 1.0f}; // 基本色
+  Engine::Vector4 hitFlashColor_ = {1.0f, 0.0f, 0.0f, 1.0f}; // 被弾時の色
 
   // ふちの光（撃破時の破片に引き継ぐために持っておく）
-  Vector3 rimColor_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 rimColor_ = {0.0f, 0.0f, 0.0f};
   float rimIntensity_ = 0.0f;
   float rimPower_ = 3.0f;
   // 鏡面反射の倍率（撃破時の破片に引き継ぐために持っておく）

@@ -3,6 +3,27 @@
 #include <cmath>
 #include <numbers>
 #include "Math/Geometry.h"
+#include <random>
+
+namespace Engine {
+
+namespace {
+// 乱数の関数がそろって使う乱数エンジン（起動ごとに種を変える）
+std::mt19937 &GetRandomEngine() {
+  static std::mt19937 engine{std::random_device{}()};
+  return engine;
+}
+} // namespace
+
+float RandomFloat(float min, float max) {
+  std::uniform_real_distribution<float> distribution(min, max);
+  return distribution(GetRandomEngine());
+}
+
+int RandomInt(int min, int max) {
+  std::uniform_int_distribution<int> distribution(min, max);
+  return distribution(GetRandomEngine());
+}
 
 Quaternion Slerp(const Quaternion &q0, const Quaternion &q1, float t) {
   float dot = q0.x * q1.x + q0.y * q1.y + q0.z * q1.z + q0.w * q1.w;
@@ -11,7 +32,8 @@ Quaternion Slerp(const Quaternion &q0, const Quaternion &q1, float t) {
     dot = -dot;
     tq1 = {-q1.x, -q1.y, -q1.z, -q1.w};
   }
-  if (dot >= 1.0f - 0.0005f) {
+  constexpr float kSlerpDotThreshold = 1.0f - 0.0005f;
+  if (dot >= kSlerpDotThreshold) {
     return {q0.x + (tq1.x - q0.x) * t, q0.y + (tq1.y - q0.y) * t,
             q0.z + (tq1.z - q0.z) * t, q0.w + (tq1.w - q0.w) * t};
   }
@@ -66,16 +88,14 @@ Quaternion MakeRotationFromTo(const Vector3 &from, const Vector3 &to) {
                                        std::acos(dot));
 }
 
-Quaternion ClampRotationAngle(Quaternion q, float maxAngle) {
+Quaternion ClampRotationAngle(const Quaternion &q, float maxAngle) {
   // w を正にそろえると、角度が 0〜π の短い向きの回転になる
-  if (q.w < 0.0f) {
-    q = {-q.x, -q.y, -q.z, -q.w};
-  }
-  const float angle = 2.0f * std::acos((std::min)(q.w, 1.0f));
+  const Quaternion shortest = (q.w < 0.0f) ? Quaternion{-q.x, -q.y, -q.z, -q.w} : q;
+  const float angle = 2.0f * std::acos((std::min)(shortest.w, 1.0f));
   if (angle <= maxAngle) {
-    return q;
+    return shortest;
   }
-  const Vector3 axis = SafeNormalize({q.x, q.y, q.z});
+  const Vector3 axis = SafeNormalize({shortest.x, shortest.y, shortest.z});
   return MakeRotateAxisAngleQuaternion(axis, maxAngle);
 }
 
@@ -136,7 +156,7 @@ Matrix4x4 MakeIdentity4x4() {
   return matrix;
 }
 
-Matrix4x4 Multiply(Matrix4x4 matrix1, Matrix4x4 matrix2) {
+Matrix4x4 Multiply(const Matrix4x4 &matrix1, const Matrix4x4 &matrix2) {
 
   Matrix4x4 result;
 
@@ -255,7 +275,7 @@ Matrix4x4 MakeScaleMatrix(const Vector3 &scale) {
   return result;
 }
 
-Matrix4x4 MakeRotateXMatrix(const float &rotateX) {
+Matrix4x4 MakeRotateXMatrix(float rotateX) {
 
   Matrix4x4 result;
   result.m[0][0] = 1.0f;
@@ -278,7 +298,7 @@ Matrix4x4 MakeRotateXMatrix(const float &rotateX) {
   return result;
 }
 
-Matrix4x4 MakeRotateYMatrix(const float &rotateY) {
+Matrix4x4 MakeRotateYMatrix(float rotateY) {
 
   Matrix4x4 result;
   result.m[0][0] = cosf(rotateY);
@@ -301,7 +321,7 @@ Matrix4x4 MakeRotateYMatrix(const float &rotateY) {
   return result;
 }
 
-Matrix4x4 MakeRotateZMatrix(const float &rotateZ) {
+Matrix4x4 MakeRotateZMatrix(float rotateZ) {
 
   Matrix4x4 result;
   result.m[0][0] = cosf(rotateZ);
@@ -337,7 +357,7 @@ Matrix4x4 MakeRotateMatrix(const Vector3 &rotate) {
   return result;
 }
 
-Matrix4x4 MakeAffineMatrix(Vector3 scale, Vector3 rotate, Vector3 translate) {
+Matrix4x4 MakeAffineMatrix(const Vector3 &scale, const Vector3 &rotate, const Vector3 &translate) {
   Matrix4x4 scaleMatrix = MakeScaleMatrix(scale);
 
   Matrix4x4 rotateMatrix = MakeRotateMatrix(rotate);
@@ -460,7 +480,7 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right,
   return matrix;
 }
 
-Matrix4x4 Inverse(Matrix4x4 matrix) {
+Matrix4x4 Inverse(const Matrix4x4 &matrix) {
   Matrix4x4 inverseMatrix;
 
   float det =
@@ -650,7 +670,8 @@ Vector2 WorldToScreen(const Vector3 &worldPos, const Matrix4x4 &viewProjMatrix,
   // 透視投影除算
   if (w <= 0.0f) {
     // カメラの後ろにいる場合は画面外の座標を返す
-    return Vector2{-10000.0f, -10000.0f};
+    constexpr float kOffscreenCoord = -10000.0f;
+    return Vector2{kOffscreenCoord, kOffscreenCoord};
   }
 
   ndc.x /= w;
@@ -666,7 +687,7 @@ Vector2 WorldToScreen(const Vector3 &worldPos, const Matrix4x4 &viewProjMatrix,
   return screenPos;
 }
 
-Matrix4x4 Transpose(Matrix4x4 matrix) {
+Matrix4x4 Transpose(const Matrix4x4 &matrix) {
   Matrix4x4 result{};
 
   result.m[0][0] = matrix.m[0][0];
@@ -710,16 +731,18 @@ Vector3 RGBToHSV(const Vector3 &rgb) {
   }
 
   if (delta > 0.0f) {
+    constexpr float kHueSectorDegrees = 60.0f;
+    constexpr float kHueMaxDegrees = 360.0f;
     if (maxColor == r) {
-      h = 60.0f * (g - b) / delta;
+      h = kHueSectorDegrees * (g - b) / delta;
     } else if (maxColor == g) {
-      h = 60.0f * (2.0f + (b - r) / delta);
+      h = kHueSectorDegrees * (2.0f + (b - r) / delta);
     } else if (maxColor == b) {
-      h = 60.0f * (4.0f + (r - g) / delta);
+      h = kHueSectorDegrees * (4.0f + (r - g) / delta);
     }
 
     if (h < 0.0f) {
-      h += 360.0f;
+      h += kHueMaxDegrees;
     }
   }
 
@@ -727,17 +750,19 @@ Vector3 RGBToHSV(const Vector3 &rgb) {
 }
 
 Vector3 HSVToRGB(const Vector3 &hsv) {
+  constexpr float kHueSectorDegrees = 60.0f;
+  constexpr float kHueMaxDegrees = 360.0f;
   float h = hsv.x;
   float s = hsv.y;
   float v = hsv.z;
 
   // Hが360度以上の場合は0-359度に丸める
-  h = std::fmod(h, 360.0f);
+  h = std::fmod(h, kHueMaxDegrees);
   if (h < 0.0f)
-    h += 360.0f;
+    h += kHueMaxDegrees;
 
   float c = v * s;
-  float hp = h / 60.0f;
+  float hp = h / kHueSectorDegrees;
   float x = c * (1.0f - std::abs(std::fmod(hp, 2.0f) - 1.0f));
   float m = v - c;
 
@@ -805,3 +830,5 @@ bool IsCollision(const Ray& ray, const Sphere& sphere, float* outDistance) {
 
   return true;
 }
+
+} // namespace Engine

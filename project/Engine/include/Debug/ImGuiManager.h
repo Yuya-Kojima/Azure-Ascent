@@ -9,6 +9,8 @@
 #include "Core/SrvManager.h"
 #include "Core/WindowSystem.h"
 
+namespace Engine {
+
 class ImGuiManager {
 public:
   /// <summary>
@@ -43,3 +45,5 @@ private:
   // フォントのテクスチャの SRV の番号
   SrvHandle fontSrv_;
 };
+
+} // namespace Engine

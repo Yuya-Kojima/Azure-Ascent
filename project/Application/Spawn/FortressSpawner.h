@@ -10,5 +10,5 @@ public:
   SpawnResult Spawn(const SpawnEvent &ev, const SpawnContext &context) override;
 
 private:
-  static inline const std::string kPartModelPath_ = "__builtin_box"; // 部品のモデル（エンジン組み込みの一辺 1 の箱）
+  static inline const std::string kPartModelPath = "__builtin_box"; // 部品のモデル（エンジン組み込みの一辺 1 の箱）
 };

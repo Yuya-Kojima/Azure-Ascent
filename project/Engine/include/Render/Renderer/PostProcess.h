@@ -5,13 +5,36 @@
 #include <vector>
 #include <wrl.h>
 
+namespace Engine {
+
 class SrvManager;
+
+/// <summary>
+/// ポストエフェクトの種類（PostProcess.PS.hlsl の postEffectType と同じ番号）
+/// </summary>
+enum class PostEffectType : int32_t {
+  None = 0,
+  BoxFilter = 1,
+  GaussianFilter = 2,
+  LuminanceOutline = 3,
+  DepthOutline = 4,
+  RadialBlur = 5,
+  Dissolve = 6,
+  DepthOfField = 7,
+  RandomNoise = 8,
+  HsvFilter = 9,
+};
 
 class PostProcess {
 public:
-  void Initialize(Dx12Core *dx12Core);
+  // 描画先の数（[0] 画面、[1] 次のフレームで使う前のフレームの絵）
+  static constexpr UINT kRenderTargetCount = 2;
+  // 一度に出せる衝撃波の数（PostProcess.PS.hlsl の kMaxShockwaves と同じ）
+  static constexpr size_t kMaxShockwaves = 5;
+
+  void Initialize(Engine::Dx12Core *dx12Core);
   void Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
-            SrvManager *srvManager);
+            Engine::SrvManager *srvManager);
 
   /// <summary>
   /// ImGuiを使用したデバッグ用の設定UIを描画する
@@ -58,13 +81,13 @@ public:
   /// <summary>
   /// ポストエフェクトの種類を切り替える (互換性のため残す)
   /// </summary>
-  /// <param name="type">0: None, 1: BoxFilter, 2: GaussianFilter, etc.</param>
-  void SetPostEffectType(int type) { postEffectType_ = type; }
+  /// <param name="type">使うポストエフェクトの種類</param>
+  void SetPostEffectType(PostEffectType type) { postEffectType_ = static_cast<int>(type); }
 
   /// <summary>
   /// 現在のポストエフェクトのタイプを取得する
   /// </summary>
-  int GetPostEffectType() const { return postEffectType_; }
+  PostEffectType GetPostEffectType() const { return static_cast<PostEffectType>(postEffectType_); }
 
   void SetUseDepthOutline(bool use) { useDepthOutline_ = use; }
   void SetUseRadialBlur(bool use) { useRadialBlur_ = use; }
@@ -183,7 +206,7 @@ public:
   /// プロジェクション行列の逆行列を設定する
   /// </summary>
   /// <param name="m">逆プロジェクション行列</param>
-  void SetProjectionInverse(const Matrix4x4 &m) { projectionInverse_ = m; }
+  void SetProjectionInverse(const Engine::Matrix4x4 &m) { projectionInverse_ = m; }
 
   /// <summary>
   /// Dissolveなどに使用するマスク画像のSRVインデックスを設定する
@@ -265,7 +288,18 @@ public:
   }
 
 private:
-  Dx12Core *dx12Core_ = nullptr;
+  // ルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootParams = 0,  // ポストエフェクトの値（b0）
+    kRootRender = 1,  // 描いた絵（t0、表）
+    kRootDepth = 2,   // 深度（t1、表）
+    kRootMask = 3,    // マスク（t2、表）
+    kRootBloom = 4,   // ブルーム（t3、表）
+    kRootHistory = 5, // 前のフレームの絵（t4、表）
+    kRootParameterCount = 6,
+  };
+
+  Engine::Dx12Core *dx12Core_ = nullptr;
   int postEffectType_ = 0;
   bool useDepthOutline_ = false;
   bool useRadialBlur_ = false;
@@ -283,15 +317,15 @@ private:
     int32_t useGrayscale;
     int32_t useVignette;
     int32_t boxFilterK;
-    Vector3 monotoneColor; // グレースケールの色合い
+    Engine::Vector3 monotoneColor; // グレースケールの色合い
     float vignetteScale;   // ヴィネットの範囲
     float vignetteExponent;
     int32_t gaussianFilterK;  // ガウシアンぼかしサイズ（サンプリング半径）
     float gaussianSigma;      // ぼかし強さ
     float depthOutlineWeight; // アウトラインの太さ
     float depthOutlineAttenuation;
-    Vector3 flashColor; // 画面フラッシュの色
-    Matrix4x4 projectionInverse;
+    Engine::Vector3 flashColor; // 画面フラッシュの色
+    Engine::Matrix4x4 projectionInverse;
     float radialBlurCenter[2]; // ラジアルブラーの中心座標
     float radialBlurWidth;     // ラジアルブラーの強さ
     int32_t radialBlurSamples;
@@ -302,7 +336,7 @@ private:
     float dissolveThreshold; // ディゾルブ (画面消滅) の進行度
     float dissolveEdgeRange;
     float padding5[2];
-    Vector3 dissolveEdgeColor; // ディゾルブの境界線の発光色
+    Engine::Vector3 dissolveEdgeColor; // ディゾルブの境界線の発光色
     float time;
     float hsvFilterHue;        // HSV 色相の加算値
     float hsvFilterSaturation; // HSV 彩度の加算値
@@ -329,7 +363,7 @@ private:
       float center[2];  // 衝撃波の中心座標
       float aberration; // 衝撃波の色ずれ
       float padding;
-    } shockwaves[5];
+    } shockwaves[kMaxShockwaves];
   };
 
   PostProcessData *mappedData_ = nullptr;
@@ -380,7 +414,7 @@ private:
 
   std::vector<ShockwaveParams> shockwaves_;
 
-  Matrix4x4 projectionInverse_;
+  Engine::Matrix4x4 projectionInverse_;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> constBuffer_ = nullptr;
 
@@ -390,3 +424,5 @@ private:
   void CreateRootSignature();
   void CreatePSO();
 };
+
+} // namespace Engine

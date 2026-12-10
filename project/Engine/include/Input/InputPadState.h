@@ -2,6 +2,8 @@
 #include <array>
 #include <cstddef>
 
+namespace Engine {
+
 class InputPadState {
 
 public:
@@ -54,3 +56,5 @@ private:
 
   bool connected_ = false;
 };
+
+} // namespace Engine

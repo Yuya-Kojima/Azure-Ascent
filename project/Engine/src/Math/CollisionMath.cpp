@@ -2,6 +2,8 @@
 #include "Math/MathUtil.h"
 #include <algorithm>
 
+namespace Engine {
+
 namespace CollisionMath {
 
 bool IsCollision(const Sphere &s1, const Sphere &s2) {
@@ -69,3 +71,5 @@ bool IsCollision(const Segment &segment, const Sphere &sphere) {
 }
 
 } // namespace CollisionMath
+
+} // namespace Engine

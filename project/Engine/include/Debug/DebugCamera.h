@@ -8,6 +8,8 @@
 #include <Windows.h>
 #include <cassert>
 
+namespace Engine {
+
 class DebugCamera {
 
 public:
@@ -47,3 +49,5 @@ public:
   // int prevMouseX_ = 0;
   // int prevMouseY_ = 0;
 };
+
+} // namespace Engine

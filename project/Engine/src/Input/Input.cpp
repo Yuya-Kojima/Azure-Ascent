@@ -1,89 +1,44 @@
 #include "Input/Input.h"
+#include <iterator>
 #include <cassert>
+#include <limits>
 
 #pragma comment(lib, "xinput.lib")
 
+namespace Engine {
+
 namespace {
+// KeyCode ごとの DirectInput のキー番号（KeyCode の番号で引く。KeyCode と同じ順）
+constexpr BYTE kDikTable[] = {
+    DIK_A, DIK_B, DIK_C, DIK_D, DIK_E, DIK_F, DIK_G, DIK_H, DIK_I,
+    DIK_J, DIK_K, DIK_L, DIK_M, DIK_N, DIK_O, DIK_P, DIK_Q, DIK_R,
+    DIK_S, DIK_T, DIK_U, DIK_V, DIK_W, DIK_X, DIK_Y, DIK_Z,
+
+    DIK_UP, DIK_DOWN, DIK_LEFT, DIK_RIGHT,
+
+    DIK_RETURN,   // Enter
+    DIK_SPACE,    // Space
+    DIK_ESCAPE,   // Escape
+    DIK_TAB,      // Tab
+    DIK_LSHIFT,   // Shift
+    DIK_LCONTROL, // Control
+};
+// 表の数が KeyCode の数と違えばビルドを止める
+static_assert(std::size(kDikTable) == static_cast<size_t>(KeyCode::Count),
+              "kDikTable の数が KeyCode と合っていない");
+
 BYTE ToDIK(KeyCode k) {
-  switch (k) {
-  case KeyCode::A:
-    return DIK_A;
-  case KeyCode::B:
-    return DIK_B;
-  case KeyCode::C:
-    return DIK_C;
-  case KeyCode::D:
-    return DIK_D;
-  case KeyCode::E:
-    return DIK_E;
-  case KeyCode::F:
-    return DIK_F;
-  case KeyCode::G:
-    return DIK_G;
-  case KeyCode::H:
-    return DIK_H;
-  case KeyCode::I:
-    return DIK_I;
-  case KeyCode::J:
-    return DIK_J;
-  case KeyCode::K:
-    return DIK_K;
-  case KeyCode::L:
-    return DIK_L;
-  case KeyCode::M:
-    return DIK_M;
-  case KeyCode::N:
-    return DIK_N;
-  case KeyCode::O:
-    return DIK_O;
-  case KeyCode::P:
-    return DIK_P;
-  case KeyCode::Q:
-    return DIK_Q;
-  case KeyCode::R:
-    return DIK_R;
-  case KeyCode::S:
-    return DIK_S;
-  case KeyCode::T:
-    return DIK_T;
-  case KeyCode::U:
-    return DIK_U;
-  case KeyCode::V:
-    return DIK_V;
-  case KeyCode::W:
-    return DIK_W;
-  case KeyCode::X:
-    return DIK_X;
-  case KeyCode::Y:
-    return DIK_Y;
-  case KeyCode::Z:
-    return DIK_Z;
-
-  case KeyCode::Up:
-    return DIK_UP;
-  case KeyCode::Down:
-    return DIK_DOWN;
-  case KeyCode::Left:
-    return DIK_LEFT;
-  case KeyCode::Right:
-    return DIK_RIGHT;
-
-  case KeyCode::Enter:
-    return DIK_RETURN;
-  case KeyCode::Space:
-    return DIK_SPACE;
-  case KeyCode::Escape:
-    return DIK_ESCAPE;
-  case KeyCode::Tab:
-    return DIK_TAB;
-  case KeyCode::Shift:
-    return DIK_LSHIFT;
-  case KeyCode::Control:
-    return DIK_LCONTROL;
-  default:
+  const size_t index = static_cast<size_t>(k);
+  // 表にない番号（Count など）は、どのキーにも当たらない 0 を返す
+  if (index >= std::size(kDikTable)) {
     return 0;
   }
+  return kDikTable[index];
 }
+
+// マウスのボタンごとの仮想キー番号（InputMouseState のボタンの番号と同じ順：0 左・1 右）
+constexpr int kMouseVirtualKeys[] = {VK_LBUTTON, VK_RBUTTON};
+constexpr SHORT kKeyDownBit = static_cast<SHORT>(0x8000); // GetAsyncKeyState で今押されているときに立つ bit
 } // namespace
 
 namespace {
@@ -98,7 +53,7 @@ inline float NormalizeStick(SHORT v, SHORT deadzone) {
   // deadzone を除いた範囲で [0,1]
   const float sign = (vi < 0) ? -1.0f : 1.0f;
   const float norm = (static_cast<float>(av - deadzone)) /
-                     (32767.0f - static_cast<float>(deadzone));
+                     (static_cast<float>((std::numeric_limits<SHORT>::max)()) - static_cast<float>(deadzone));
   return sign * (norm > 1.0f ? 1.0f : norm);
 }
 
@@ -106,7 +61,7 @@ inline float NormalizeTrigger(BYTE v, BYTE threshold) {
   if (v <= threshold)
     return 0.0f;
   return (static_cast<float>(v - threshold)) /
-         (255.0f - static_cast<float>(threshold));
+         (static_cast<float>((std::numeric_limits<BYTE>::max)()) - static_cast<float>(threshold));
 }
 
 inline void FillButtonsFromXInput(
@@ -117,31 +72,30 @@ inline void FillButtonsFromXInput(
 
   using B = InputPadState::PadButton;
 
-  out[static_cast<size_t>(B::A)] = (wButtons & XINPUT_GAMEPAD_A) != 0;
-  out[static_cast<size_t>(B::B)] = (wButtons & XINPUT_GAMEPAD_B) != 0;
-  out[static_cast<size_t>(B::X)] = (wButtons & XINPUT_GAMEPAD_X) != 0;
-  out[static_cast<size_t>(B::Y)] = (wButtons & XINPUT_GAMEPAD_Y) != 0;
-
-  out[static_cast<size_t>(B::LB)] =
-      (wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
-  out[static_cast<size_t>(B::RB)] =
-      (wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
-
-  out[static_cast<size_t>(B::Back)] = (wButtons & XINPUT_GAMEPAD_BACK) != 0;
-  out[static_cast<size_t>(B::Start)] = (wButtons & XINPUT_GAMEPAD_START) != 0;
-
-  out[static_cast<size_t>(B::LS)] = (wButtons & XINPUT_GAMEPAD_LEFT_THUMB) != 0;
-  out[static_cast<size_t>(B::RS)] =
-      (wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0;
-
-  out[static_cast<size_t>(B::DPadUp)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_UP) != 0;
-  out[static_cast<size_t>(B::DPadDown)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_DOWN) != 0;
-  out[static_cast<size_t>(B::DPadLeft)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_LEFT) != 0;
-  out[static_cast<size_t>(B::DPadRight)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) != 0;
+  // パッドのボタンと、XInput の押下ビットの対応表
+  struct PadButtonBit {
+    B button; // ボタン
+    WORD bit; // XInput の wButtons の中のビット
+  };
+  static constexpr PadButtonBit kPadButtonBits[] = {
+      {B::A, XINPUT_GAMEPAD_A},
+      {B::B, XINPUT_GAMEPAD_B},
+      {B::X, XINPUT_GAMEPAD_X},
+      {B::Y, XINPUT_GAMEPAD_Y},
+      {B::LB, XINPUT_GAMEPAD_LEFT_SHOULDER},
+      {B::RB, XINPUT_GAMEPAD_RIGHT_SHOULDER},
+      {B::Back, XINPUT_GAMEPAD_BACK},
+      {B::Start, XINPUT_GAMEPAD_START},
+      {B::LS, XINPUT_GAMEPAD_LEFT_THUMB},
+      {B::RS, XINPUT_GAMEPAD_RIGHT_THUMB},
+      {B::DPadUp, XINPUT_GAMEPAD_DPAD_UP},
+      {B::DPadDown, XINPUT_GAMEPAD_DPAD_DOWN},
+      {B::DPadLeft, XINPUT_GAMEPAD_DPAD_LEFT},
+      {B::DPadRight, XINPUT_GAMEPAD_DPAD_RIGHT},
+  };
+  for (const PadButtonBit &entry : kPadButtonBits) {
+    out[static_cast<size_t>(entry.button)] = (wButtons & entry.bit) != 0;
+  }
 }
 
 } // namespace
@@ -176,9 +130,9 @@ void Input::Initialize(WindowSystem *windowSystem) {
 
 void Input::Update() {
   assert(windowSystem_);
-  UpdateKeyboard_();
-  UpdateMouse_();
-  UpdatePad_();
+  UpdateKeyboard();
+  UpdateMouse();
+  UpdatePad();
 }
 
 const InputPadState &Input::Pad(int index) const {
@@ -212,7 +166,7 @@ bool Input::IsPadRelease(PadButton button, int index) const {
   return pads_[index].IsRelease(button);
 }
 
-void Input::UpdateKeyboard_() {
+void Input::UpdateKeyboard() {
 
   keyboard_.Update();
 
@@ -231,10 +185,11 @@ void Input::UpdateKeyboard_() {
   // }
 }
 
-void Input::UpdateMouse_() {
-  char buttons[2];
-  buttons[0] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? 1 : 0;
-  buttons[1] = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ? 1 : 0;
+void Input::UpdateMouse() {
+  char buttons[std::size(kMouseVirtualKeys)];
+  for (size_t i = 0; i < std::size(kMouseVirtualKeys); ++i) {
+    buttons[i] = (GetAsyncKeyState(kMouseVirtualKeys[i]) & kKeyDownBit) ? 1 : 0;
+  }
 
   POINT p{};
   GetCursorPos(&p);
@@ -242,13 +197,13 @@ void Input::UpdateMouse_() {
   mouse_.Update(buttons, p.x, p.y);
 }
 
-void Input::UpdatePad_() {
+void Input::UpdatePad() {
   using B = InputPadState::PadButton;
   constexpr SHORT kDeadL = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
   constexpr SHORT kDeadR = XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE;
   constexpr BYTE kTrigT = XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
 
-  for (DWORD i = 0; i < 4; ++i) {
+  for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
     XINPUT_STATE state{};
     const DWORD res = XInputGetState(i, &state);
     const bool connected = (res == ERROR_SUCCESS);
@@ -273,3 +228,5 @@ void Input::UpdatePad_() {
     pads_[i].Update(buttons, lx, ly, rx, ry, lt, rt, connected);
   }
 }
+
+} // namespace Engine

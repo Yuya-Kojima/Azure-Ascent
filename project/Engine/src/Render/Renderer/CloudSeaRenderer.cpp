@@ -4,9 +4,11 @@
 #include "Renderer/Object3dRenderer.h"
 #include <cassert>
 
-void CloudSeaRenderer::Initialize(Dx12Core *dx12Core,
+namespace Engine {
+
+void CloudSeaRenderer::Initialize(Engine::Dx12Core *dx12Core,
                                   Object3dRenderer *object3dRenderer,
-                                  SrvManager *srvManager) {
+                                  Engine::SrvManager *srvManager) {
   dx12Core_ = dx12Core;
   object3dRenderer_ = object3dRenderer;
   srvManager_ = srvManager;
@@ -19,8 +21,8 @@ void CloudSeaRenderer::Initialize(Dx12Core *dx12Core,
                                  dx12Core_->GetDepthStencilResource());
 
   // 半分の解像度の雲のテクスチャ（何もない所は 雲の光 0・後ろが全部残る）
-  cloudWidth_ = WindowSystem::kClientWidth / 2;
-  cloudHeight_ = WindowSystem::kClientHeight / 2;
+  cloudWidth_ = Engine::WindowSystem::kClientWidth / 2;
+  cloudHeight_ = Engine::WindowSystem::kClientHeight / 2;
   cloudTexture_ = std::make_unique<RenderTexture>();
   cloudTexture_->Initialize(dx12Core_, srvManager_, cloudWidth_, cloudHeight_,
                             {0.0f, 0.0f, 0.0f, 1.0f},
@@ -31,33 +33,23 @@ void CloudSeaRenderer::Initialize(Dx12Core *dx12Core,
 }
 
 void CloudSeaRenderer::CreateRootSignature() {
-
-  HRESULT hr;
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
   //========================
-  // RootParameter
-  // 0 : 雲海の値と形（PS b0）
-  // 1 : 平行光源（PS b1）
-  // 2 : 霧（PS b2）
-  // 3 : 深度（PS t0）
-  // 4 : 大きなノイズ（PS t1）
-  // 5 : 細かいノイズ（PS t2）
-  // 6 : 上の面の起伏のノイズ（PS t3）
-  // 7 : 半分の解像度で描いた雲（PS t4。重ねるときに使う）
+  // RootParameter（番号は CloudSeaRenderer.h の RootParameter）
   //========================
-  D3D12_ROOT_PARAMETER rootParameters[8] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
 
-  for (UINT i = 0; i < 3; ++i) {
+  // 定数バッファは b0 から番号の順に並べる
+  for (UINT i = kRootParams; i <= kRootFog; ++i) {
     rootParameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
     rootParameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-    rootParameters[i].Descriptor.ShaderRegister = i;
+    rootParameters[i].Descriptor.ShaderRegister = i - kRootParams;
   }
 
-  D3D12_DESCRIPTOR_RANGE descriptorRanges[5] = {};
+  // テクスチャは t0 から番号の順に、深度から最後まで並べる
+  D3D12_DESCRIPTOR_RANGE descriptorRanges[kRootParameterCount - kRootDepth] = {};
   for (UINT i = 0; i < _countof(descriptorRanges); ++i) {
     descriptorRanges[i].BaseShaderRegister = i;
     descriptorRanges[i].NumDescriptors = 1;
@@ -65,7 +57,7 @@ void CloudSeaRenderer::CreateRootSignature() {
     descriptorRanges[i].OffsetInDescriptorsFromTableStart =
         D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-    D3D12_ROOT_PARAMETER &parameter = rootParameters[3 + i];
+    D3D12_ROOT_PARAMETER &parameter = rootParameters[kRootDepth + i];
     parameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
     parameter.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
     parameter.DescriptorTable.pDescriptorRanges = &descriptorRanges[i];
@@ -90,24 +82,7 @@ void CloudSeaRenderer::CreateRootSignature() {
   descriptionRootSignature.pStaticSamplers = &staticSampler;
   descriptionRootSignature.NumStaticSamplers = 1;
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                   signatureBlob->GetBufferSize(),
-                                   IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void CloudSeaRenderer::CreatePSO() {
@@ -147,15 +122,15 @@ void CloudSeaRenderer::CreatePSO() {
   //========================
   // Shader（画面全体の三角形）
   //========================
-  IDxcBlob *vertexShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *marchShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> marchShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/CloudSea.March.PS.hlsl", L"ps_6_0");
   assert(marchShaderBlob != nullptr);
 
-  IDxcBlob *compositeShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> compositeShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/CloudSea.Composite.PS.hlsl", L"ps_6_0");
   assert(compositeShaderBlob != nullptr);
 
@@ -234,18 +209,18 @@ void CloudSeaRenderer::Begin(D3D12_GPU_VIRTUAL_ADDRESS paramsAddress) {
   commandList->SetPipelineState(marchPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-  commandList->SetGraphicsRootConstantBufferView(0, paramsAddress);
+  commandList->SetGraphicsRootConstantBufferView(kRootParams, paramsAddress);
   // 平行光源と霧はほかの物と同じ物を使う
   commandList->SetGraphicsRootConstantBufferView(
-      1, object3dRenderer_->GetDirectionalLightResource()->GetGPUVirtualAddress());
+      kRootDirectionalLight, object3dRenderer_->GetDirectionalLightResource()->GetGPUVirtualAddress());
   commandList->SetGraphicsRootConstantBufferView(
-      2, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
+      kRootFog, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
 
   commandList->SetGraphicsRootDescriptorTable(
-      3, srvManager_->GetGPUDescriptorHandle(depthSrv_.Index()));
-  commandList->SetGraphicsRootDescriptorTable(4, noise_.GetBaseSrvHandle());
-  commandList->SetGraphicsRootDescriptorTable(5, noise_.GetDetailSrvHandle());
-  commandList->SetGraphicsRootDescriptorTable(6, noise_.GetTopSrvHandle());
+      kRootDepth, srvManager_->GetGPUDescriptorHandle(depthSrv_.Index()));
+  commandList->SetGraphicsRootDescriptorTable(kRootBaseNoise, noise_.GetBaseSrvHandle());
+  commandList->SetGraphicsRootDescriptorTable(kRootDetailNoise, noise_.GetDetailSrvHandle());
+  commandList->SetGraphicsRootDescriptorTable(kRootTopNoise, noise_.GetTopSrvHandle());
 }
 
 void CloudSeaRenderer::Composite() {
@@ -255,15 +230,17 @@ void CloudSeaRenderer::Composite() {
   cloudTexture_->TransitionToShaderResource(dx12Core_);
   D3D12_CPU_DESCRIPTOR_HANDLE sceneRtv = dx12Core_->GetSceneRenderTarget();
   commandList->OMSetRenderTargets(1, &sceneRtv, false, nullptr);
-  SetViewport(WindowSystem::kClientWidth, WindowSystem::kClientHeight);
+  SetViewport(Engine::WindowSystem::kClientWidth, Engine::WindowSystem::kClientHeight);
 
   commandList->SetPipelineState(compositePipelineState_.Get());
   commandList->SetGraphicsRootDescriptorTable(
-      7, srvManager_->GetGPUDescriptorHandle(cloudTexture_->GetSrvIndex()));
-  commandList->DrawInstanced(3, 1, 0, 0);
+      kRootCloud, srvManager_->GetGPUDescriptorHandle(cloudTexture_->GetSrvIndex()));
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
 }
 
 void CloudSeaRenderer::End() {
   gpuTimer_.End();
   dx12Core_->EndSceneDepthRead();
 }
+
+} // namespace Engine

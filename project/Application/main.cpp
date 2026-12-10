@@ -13,7 +13,7 @@
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 
   // ゲームの初期化
-  std::unique_ptr<EngineBase> game = std::make_unique<Game>();
+  std::unique_ptr<Engine::EngineBase> game = std::make_unique<Game>();
 
   game->Run();
 

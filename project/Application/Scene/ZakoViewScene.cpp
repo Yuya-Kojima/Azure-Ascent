@@ -1,4 +1,7 @@
 #include "ZakoViewScene.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
+#include "Framework/JsonFile.h"
 #include "Actor/Enemy.h"
 #include "Actor/EnemyLights.h"
 #include "Camera/GameCamera.h"
@@ -15,6 +18,7 @@
 #include "Renderer/PostProcess.h"
 #include "Scene/StageLighting.h"
 #include "../../externals/nlohmann/json.hpp"
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -30,9 +34,9 @@ const char *const kEyePrefab = "ZakoEye";
 const char *const kArrowPrefab = "ZakoArrow";
 
 // ゲームのカメラ（RailCamera）と同じ縦の画角
-const float kFovY = 45.0f * (std::numbers::pi_v<float> / 180.0f);
+const float kFovY = 45.0f * (std::numbers::pi_v<float> / Engine::kHalfCircleDegrees);
 // 画面の縦のピクセル数
-const float kScreenHeight = 720.0f;
+const float kScreenHeight = Engine::WindowSystem::kClientHeightF;
 // 敵の大きさ（いちばん長い辺）
 const float kEnemySize = 6.0f;
 // 画面での大きさのスライダーの範囲（ピクセル）
@@ -51,96 +55,111 @@ const int kRowCount = 5;
 // 背景の板: 敵の後ろの距離・大きさ・明るさの目安（区間ごとの画面の平均の明るさに近い色）
 const float kBackdropBehind = 150.0f;
 const float kBackdropSize = 4000.0f;
-const Vector3 kBackdropSection1 = {0.19f, 0.21f, 0.24f};
-const Vector3 kBackdropSection2 = {0.12f, 0.13f, 0.155f};
-const Vector3 kBackdropSection3 = {0.085f, 0.094f, 0.11f};
+
+// 背景の板の色の目安 1 つぶん
+struct BackdropPreset {
+  const char *label; // ImGui のボタンの名前
+  Engine::Vector3 color;     // 板の色
+};
+// 区間ごとの背景の板の色の表（最初の色を起動時の色にする）
+const std::array<BackdropPreset, 3> kBackdropPresets = {{
+    {"区間1 の明るさ", {0.19f, 0.21f, 0.24f}},
+    {"区間2", {0.12f, 0.13f, 0.155f}},
+    {"区間3", {0.085f, 0.094f, 0.11f}},
+}};
 
 // 向きの角度
-const float kPi = std::numbers::pi_v<float>;
 // B を回し続けるときの回る速さ（ラジアン/秒）と、少し上から見る傾き
 const float kSpinSpeed = 0.6f;
 const float kSpinPitch = -0.35f;
 // B を斜めから見るときの傾きと向き
 const float kAngledPitch = -0.5f;
 const float kAngledYaw = 0.75f * std::numbers::pi_v<float>;
+// 大きさをすぐ切り替えるボタンの大きさ（px）
+const float kSmallTargetPixels = 35.0f;
+const float kLargeTargetPixels = 65.0f;
+const int kKillDamage = 999; // 一撃で倒せるダメージ
+const Engine::Vector3 kDebugCameraPosition = {0.0f, 10.0f, -20.0f}; // デバッグカメラの最初の位置
+
+// 「A と B を並べる」ときの B の向き 1 つぶん
+struct ArrowFacingInfo {
+  const char *label; // ImGui の選択肢の名前
+  Engine::Vector3 rotate;    // 前 +Z を回す角度
+  bool spins;        // 回し続けるか（回した角度を Y に足す）
+};
+// B の向きの表。ZakoViewScene::ArrowFacing の並びと同じ
+const std::array<ArrowFacingInfo, 5> kArrowFacings = {{
+    {"正面", {0.0f, Engine::kPi, 0.0f}, false},
+    {"真横", {0.0f, Engine::kPi * 0.5f, 0.0f}, false},
+    {"真上", {-Engine::kPi * 0.5f, 0.0f, 0.0f}, false}, // 背中（+Y）をカメラ（-Z）へ
+    {"斜め", {kAngledPitch, kAngledYaw, 0.0f}, false},
+    {"回す", {kSpinPitch, 0.0f, 0.0f}, true},
+}};
 
 // 被弾の点滅をくり返す間隔（フレーム）
 const int kHitFlashInterval = 60;
 
 // 1フレームの時間（秒）
-const float kFrameTime = 1.0f / 60.0f;
+const float kFrameTime = Engine::kFixedDeltaTime;
 
 // 被弾の色
-const Vector4 kRedHitFlash = {1.0f, 0.0f, 0.0f, 1.0f};
-const Vector4 kWhiteHitFlash = {1.0f, 1.0f, 1.0f, 1.0f};
+const Engine::Vector4 kRedHitFlash = {1.0f, 0.0f, 0.0f, 1.0f};
+const Engine::Vector4 kWhiteHitFlash = {1.0f, 1.0f, 1.0f, 1.0f};
 
 std::string GetPrefabFilePath(const std::string &prefabName) {
   return "resources/prefabs/" + prefabName + ".prefab";
 }
 
 bool LoadJson(const std::string &path, nlohmann::json &root) {
-  std::ifstream file(path);
-  if (!file.is_open()) {
-    return false;
-  }
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
-    return false;
-  }
-  return root.is_object();
+  return LoadJsonFile(path, root) && root.is_object();
 }
 
-Vector3 ReadVector3(const nlohmann::json &value) {
+Engine::Vector3 ReadVector3(const nlohmann::json &value) {
   return {value[0].get<float>(), value[1].get<float>(), value[2].get<float>()};
 }
 
-nlohmann::json ToJson(const Vector3 &v) { return {v.x, v.y, v.z}; }
+nlohmann::json ToJson(const Engine::Vector3 &v) { return {v.x, v.y, v.z}; }
 } // namespace
 
 ZakoViewScene::ZakoViewScene() = default;
 
 ZakoViewScene::~ZakoViewScene() = default;
 
-void ZakoViewScene::Initialize(EngineBase *engine) {
+void ZakoViewScene::Initialize(Engine::EngineBase *engine) {
 
   // 基底クラスの初期化（PostProcessの生成など）
-  BaseScene::Initialize(engine);
+  Engine::BaseScene::Initialize(engine);
 
   // 参照をコピー
   engine_ = engine;
 
   // 前のシーンの弾や破片を消す
-  ActorManager::GetInstance()->Clear();
+  Engine::ActorManager::GetInstance()->Clear();
 
   // ゲームと同じ画角のカメラ（原点から +Z を見る）
-  camera_ = std::make_unique<GameCamera>();
+  camera_ = std::make_unique<Engine::GameCamera>();
   camera_->SetFovY(kFovY);
   camera_->SetTranslate({0.0f, 0.0f, 0.0f});
   camera_->SetRotate({0.0f, 0.0f, 0.0f});
   camera_->Update();
 
-  debugCamera_ = std::make_unique<DebugCamera>();
-  debugCamera_->Initialize({0.0f, 10.0f, -20.0f});
+  debugCamera_ = std::make_unique<Engine::DebugCamera>();
+  debugCamera_->Initialize(kDebugCameraPosition);
 
   // 空（GamePlayScene と同じ作り方）
-  skybox_ = std::make_unique<Skybox>();
-  skybox_->Initialize(engine_->GetSkyboxRenderer());
-  skybox_->SetTexture("resources/Skybox/Skybox.dds");
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
-  skybox_->SetProceduralSky(true);
+  skybox_ = Engine::Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
 
   lighting_ = std::make_unique<StageLighting>();
   lighting_->Initialize();
 
   // 背景の板
-  backdrop_ = std::make_unique<Object3d>();
+  backdrop_ = std::make_unique<Engine::Object3d>();
   backdrop_->Initialize(engine_->GetObject3dRenderer());
   backdrop_->SetModel("__builtin_box");
   backdrop_->SetEnableLighting(false);
   backdrop_->SetFlatUnlit(true);
   backdrop_->SetScale({kBackdropSize, kBackdropSize, 1.0f});
-  backdropColor_ = kBackdropSection1;
+  backdropColor_ = kBackdropPresets.front().color;
 
   LoadLook();
   Respawn();
@@ -148,7 +167,7 @@ void ZakoViewScene::Initialize(EngineBase *engine) {
 
 void ZakoViewScene::Finalize() {
   placed_.clear();
-  ActorManager::GetInstance()->Clear();
+  Engine::ActorManager::GetInstance()->Clear();
   // 平行光源は全シーン共通なので、このシーンで足した環境光と逆光の縁を外しておく
   StageLighting::ResetSharedLight(engine_->GetObject3dRenderer());
 }
@@ -163,11 +182,11 @@ float ZakoViewScene::GetDistance() const {
 void ZakoViewScene::Respawn() {
   placed_.clear();
 
-  auto add = [this](const char *prefabName, const Vector3 &offset,
+  auto add = [this](const char *prefabName, const Engine::Vector3 &offset,
                     bool isArrow) {
     Placed placed;
     placed.enemy =
-        PrefabManager::GetInstance()->InstantiateEnemy(prefabName, Transform{});
+        PrefabManager::GetInstance()->InstantiateEnemy(prefabName, Engine::Transform{});
     placed.offset = offset;
     placed.isArrow = isArrow;
     placed_.push_back(std::move(placed));
@@ -180,7 +199,7 @@ void ZakoViewScene::Respawn() {
     break;
   case Layout::kEyeRing:
     for (int i = 0; i < kRingCount; ++i) {
-      const float angle = 2.0f * kPi * static_cast<float>(i) /
+      const float angle = 2.0f * Engine::kPi * static_cast<float>(i) /
                           static_cast<float>(kRingCount);
       add(kEyePrefab,
           {kRingRadius * std::cos(angle), kRingRadius * std::sin(angle), 0.0f},
@@ -209,7 +228,7 @@ void ZakoViewScene::ApplyToEnemies() {
     Enemy *enemy = placed.enemy.get();
 
     // 位置
-    Vector3 position = {placed.offset.x, placed.offset.y, distance};
+    Engine::Vector3 position = {placed.offset.x, placed.offset.y, distance};
     if (layout_ == Layout::kArrowRow) {
       position.x = std::fmod(placed.offset.x - rowShift_ + rowLength * 1.5f,
                              rowLength) -
@@ -218,27 +237,15 @@ void ZakoViewScene::ApplyToEnemies() {
     enemy->GetTransform().translate = position;
 
     // 向き（前 +Z を回す。A は目をカメラへ向ける）
-    Vector3 rotate = {0.0f, kPi, 0.0f};
+    Engine::Vector3 rotate = {0.0f, Engine::kPi, 0.0f};
     if (placed.isArrow) {
       if (layout_ == Layout::kArrowRow) {
-        rotate = {0.0f, -kPi * 0.5f, 0.0f}; // 鼻先を左（-X）へ
+        rotate = {0.0f, -Engine::kPi * 0.5f, 0.0f}; // 鼻先を左（-X）へ
       } else {
-        switch (arrowFacing_) {
-        case ArrowFacing::kFront:
-          rotate = {0.0f, kPi, 0.0f};
-          break;
-        case ArrowFacing::kSide:
-          rotate = {0.0f, kPi * 0.5f, 0.0f};
-          break;
-        case ArrowFacing::kTop:
-          rotate = {-kPi * 0.5f, 0.0f, 0.0f}; // 背中（+Y）をカメラ（-Z）へ
-          break;
-        case ArrowFacing::kAngled:
-          rotate = {kAngledPitch, kAngledYaw, 0.0f};
-          break;
-        case ArrowFacing::kSpin:
-          rotate = {kSpinPitch, spinAngle_, 0.0f};
-          break;
+        const ArrowFacingInfo &facing = kArrowFacings[static_cast<size_t>(arrowFacing_)];
+        rotate = facing.rotate;
+        if (facing.spins) {
+          rotate.y += spinAngle_;
         }
       }
     }
@@ -259,7 +266,7 @@ void ZakoViewScene::ApplyToEnemies() {
 void ZakoViewScene::Update() {
 
   // カメラ
-  const ICamera *activeCamera = camera_.get();
+  const Engine::ICamera *activeCamera = camera_.get();
   if (useDebugCamera_) {
     debugCamera_->Update(*engine_->GetInputManager());
     activeCamera = debugCamera_->GetCamera();
@@ -305,7 +312,7 @@ void ZakoViewScene::Update() {
                 [](const Placed &placed) { return placed.enemy->IsDead(); });
 
   // 撃破の破片とエフェクト
-  ActorManager::GetInstance()->Update();
+  Engine::ActorManager::GetInstance()->Update();
   EffectManager::GetInstance()->Update(activeCamera);
 }
 
@@ -329,11 +336,11 @@ void ZakoViewScene::DrawDebugUI() {
     Respawn();
   }
   if (ImGui::Button("35px")) {
-    targetPixels_ = 35.0f;
+    targetPixels_ = kSmallTargetPixels;
   }
   ImGui::SameLine();
   if (ImGui::Button("65px")) {
-    targetPixels_ = 65.0f;
+    targetPixels_ = kLargeTargetPixels;
   }
   ImGui::SameLine();
   ImGui::SetNextItemWidth(160.0f);
@@ -344,15 +351,12 @@ void ZakoViewScene::DrawDebugUI() {
   if (layout_ == Layout::kSideBySide) {
     int facing = static_cast<int>(arrowFacing_);
     ImGui::Text("B の向き");
-    ImGui::RadioButton("正面", &facing, static_cast<int>(ArrowFacing::kFront));
-    ImGui::SameLine();
-    ImGui::RadioButton("真横", &facing, static_cast<int>(ArrowFacing::kSide));
-    ImGui::SameLine();
-    ImGui::RadioButton("真上", &facing, static_cast<int>(ArrowFacing::kTop));
-    ImGui::SameLine();
-    ImGui::RadioButton("斜め", &facing, static_cast<int>(ArrowFacing::kAngled));
-    ImGui::SameLine();
-    ImGui::RadioButton("回す", &facing, static_cast<int>(ArrowFacing::kSpin));
+    for (size_t i = 0; i < kArrowFacings.size(); ++i) {
+      if (i > 0) {
+        ImGui::SameLine();
+      }
+      ImGui::RadioButton(kArrowFacings[i].label, &facing, static_cast<int>(i));
+    }
     arrowFacing_ = static_cast<ArrowFacing>(facing);
   }
   if (layout_ == Layout::kArrowRow) {
@@ -361,16 +365,13 @@ void ZakoViewScene::DrawDebugUI() {
 
   ImGui::SeparatorText("背景");
   ImGui::Checkbox("背景の板を置く", &showBackdrop_);
-  if (ImGui::Button("区間1 の明るさ")) {
-    backdropColor_ = kBackdropSection1;
-  }
-  ImGui::SameLine();
-  if (ImGui::Button("区間2")) {
-    backdropColor_ = kBackdropSection2;
-  }
-  ImGui::SameLine();
-  if (ImGui::Button("区間3")) {
-    backdropColor_ = kBackdropSection3;
+  for (size_t i = 0; i < kBackdropPresets.size(); ++i) {
+    if (i > 0) {
+      ImGui::SameLine();
+    }
+    if (ImGui::Button(kBackdropPresets[i].label)) {
+      backdropColor_ = kBackdropPresets[i].color;
+    }
   }
   ImGui::ColorEdit3("板の色", &backdropColor_.x, ImGuiColorEditFlags_Float);
   ImGui::DragFloat("空の時刻", &skyTime_, 0.5f, 0.0f, 600.0f, "%.0f");
@@ -406,7 +407,7 @@ void ZakoViewScene::DrawDebugUI() {
   ImGui::Checkbox("1 秒ごとにくり返す", &repeatHitFlash_);
   if (ImGui::Button("全部を撃破")) {
     for (Placed &placed : placed_) {
-      placed.enemy->TakeDamage(999);
+      placed.enemy->TakeDamage(kKillDamage);
     }
   }
   ImGui::SameLine();
@@ -449,7 +450,7 @@ void ZakoViewScene::LoadLook() {
   // 被弾の色は、白が書いてあれば白、なければ赤（プレハブにない敵と同じ）
   look_.whiteHitFlash = false;
   if (root.contains("hitFlashColor")) {
-    const Vector3 flash = ReadVector3(root["hitFlashColor"]);
+    const Engine::Vector3 flash = ReadVector3(root["hitFlashColor"]);
     look_.whiteHitFlash = (flash.y > 0.5f && flash.z > 0.5f);
   }
 }
@@ -479,12 +480,9 @@ void ZakoViewScene::SaveLook() {
     } else {
       root.erase("hitFlashColor");
     }
-    std::ofstream file(path);
-    if (!file.is_open()) {
+    if (!SaveJsonFile(path, root)) {
       saveMessage_ += std::string(prefabName) + " に書けませんでした。";
-      continue;
     }
-    file << std::setw(4) << root << std::endl;
   }
   if (saveMessage_.empty()) {
     saveMessage_ = "保存しました（ゲームでは次に敵を出したときから反映）";
@@ -509,11 +507,11 @@ void ZakoViewScene::Draw3D() {
   }
 
   // 撃破の破片
-  ActorManager::GetInstance()->Draw3D();
+  Engine::ActorManager::GetInstance()->Draw3D();
 
   // 撃破のエフェクト（ルートシグネチャが変わるため、3Dモデル描画後に）
-  ParticleManager::GetInstance()->Update();
-  ParticleManager::GetInstance()->Emit();
+  Engine::ParticleManager::GetInstance()->Update();
+  Engine::ParticleManager::GetInstance()->Emit();
   EffectManager::GetInstance()->Draw();
 }
 

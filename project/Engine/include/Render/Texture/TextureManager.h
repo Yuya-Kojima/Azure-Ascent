@@ -8,6 +8,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace Engine {
+
 class SrvManager;
 
 class TextureManager {
@@ -22,7 +24,7 @@ public:
   /// <summary>
   /// 初期化
   /// </summary>
-  void Initialize(Dx12Core *dx12Core, SrvManager *srvManager);
+  void Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager);
 
   /// <summary>
   /// 終了
@@ -48,14 +50,14 @@ public:
 private:
   TextureManager() = default;
   ~TextureManager() = default;
-  TextureManager(TextureManager &) = delete;
-  TextureManager &operator=(TextureManager &) = delete;
+  TextureManager(const TextureManager &) = delete;
+  TextureManager &operator=(const TextureManager &) = delete;
 
   // テクスチャ一枚分のデータ
   struct TextureData {
     DirectX::TexMetadata metadata;
     Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-    SrvHandle srv;
+    Engine::SrvHandle srv;
     D3D12_CPU_DESCRIPTOR_HANDLE srvHandleCPU;
     D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU;
   };
@@ -63,7 +65,7 @@ private:
   // テクスチャデータ
   // std::vector<TextureData> textureDatas;
 
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
   // SRVインデックスの開始番号
   // static uint32_t kSRVIndexTop;
@@ -99,9 +101,11 @@ public:
   uint32_t GetSrvIndex(const std::string &filePath) const;
 
 private:
-  SrvManager *srvManager_ = nullptr;
+  Engine::SrvManager *srvManager_ = nullptr;
 
-  std::unordered_map<std::string, TextureData> textureDatas;
+  std::unordered_map<std::string, TextureData> textureDatas_;
 
   std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> intermediateResources_;
 };
+
+} // namespace Engine

@@ -3,9 +3,9 @@
 #include <array>
 #include <memory>
 
-class Input;
-class Sprite;
-class SpriteRenderer;
+namespace Engine { class Input; }
+namespace Engine { class Sprite; }
+namespace Engine { class SpriteRenderer; }
 
 /// <summary>
 /// プレイ中のポーズ画面（右の暗い板）
@@ -24,10 +24,20 @@ public:
     Base,   // 拠点へ戻る（確認ではいを選んだ）
   };
 
+  /// <summary>
+  /// 調整値をファイルから読む
+  /// </summary>
+  static void LoadConfig();
+
+  /// <summary>
+  /// 調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  static void DrawConfigImGui();
+
   PauseMenu();
   ~PauseMenu();
 
-  void Initialize(SpriteRenderer *spriteRenderer);
+  void Initialize(Engine::SpriteRenderer *spriteRenderer);
 
   /// <summary>
   /// 板を開く（カーソルは「再開」）
@@ -42,7 +52,7 @@ public:
   /// <summary>
   /// 更新（開いている間だけ操作を受ける）
   /// </summary>
-  void Update(Input *input);
+  void Update(Engine::Input *input);
 
   /// <summary>
   /// 開いているか（リトライ・拠点へ戻るを選んだあとも、シーンが切り替わるまで開いたまま）
@@ -68,8 +78,8 @@ private:
   static constexpr int kAgainIndex = 1;
   static constexpr int kBaseIndex = 2;
 
-  void UpdateMenuPage(Input *input);
-  void UpdateConfirmPage(Input *input);
+  void UpdateMenuPage(Engine::Input *input);
+  void UpdateConfirmPage(Engine::Input *input);
   void ShowPage(Page page);
   void UpdateSprites();
 
@@ -84,15 +94,15 @@ private:
   bool isConfirmYes_ = false;
   float confirmPos_ = 1.0f; // 確認の下線の位置（0: はい 〜 1: いいえ）
 
-  std::unique_ptr<Sprite> dim_; // 画面を暗くする黒
+  std::unique_ptr<Engine::Sprite> dim_; // 画面を暗くする黒
   UiPlate plate_;
-  std::unique_ptr<Sprite> title_;
-  std::unique_ptr<Sprite> titleLine_;
-  std::array<std::unique_ptr<Sprite>, kItemCount> items_;
-  std::unique_ptr<Sprite> warn_;
-  std::unique_ptr<Sprite> askAgain_;
-  std::unique_ptr<Sprite> askBase_;
-  std::unique_ptr<Sprite> yes_;
-  std::unique_ptr<Sprite> no_;
-  std::unique_ptr<Sprite> underline_;
+  std::unique_ptr<Engine::Sprite> title_;
+  std::unique_ptr<Engine::Sprite> titleLine_;
+  std::array<std::unique_ptr<Engine::Sprite>, kItemCount> items_;
+  std::unique_ptr<Engine::Sprite> warn_;
+  std::unique_ptr<Engine::Sprite> askAgain_;
+  std::unique_ptr<Engine::Sprite> askBase_;
+  std::unique_ptr<Engine::Sprite> yes_;
+  std::unique_ptr<Engine::Sprite> no_;
+  std::unique_ptr<Engine::Sprite> underline_;
 };

@@ -1,0 +1,28 @@
+{
+    "barrageShake": [
+        0.3,
+        0.1
+    ],
+    "counterShake": [
+        1.5,
+        0.5
+    ],
+    "dashShake": [
+        0.8,
+        0.3
+    ],
+    "holdSeconds": 1.0,
+    "missileShake": [
+        0.5,
+        0.15
+    ],
+    "pullBackSeconds": 1.0,
+    "transitionShake": [
+        3.0,
+        0.5
+    ],
+    "zoomFovDegrees": 25.0,
+    "zoomInSeconds": 1.0,
+    "zoomInShakeMaxIntensity": 0.5,
+    "zoomInShakeSeconds": 0.1
+}

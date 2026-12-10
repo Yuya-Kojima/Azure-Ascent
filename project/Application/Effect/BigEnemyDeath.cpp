@@ -1,4 +1,5 @@
 #include "Effect/BigEnemyDeath.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Effect/EffectManager.h"
 #include "Effect/FractureDebris.h"
@@ -21,13 +22,17 @@ const char *const kLayerLabels[] = {(const char *)u8"閃光 (Flash)", (const cha
                                     (const char *)u8"火花 (Spark)", (const char *)u8"黒煙 (Smoke)",
                                     (const char *)u8"燃え続ける炎 (Flame)"};
 
-constexpr float kHalfTurn = 3.14159265f; // 生まれたときの回転のばらつき（-π〜π ラジアン）
+constexpr float kHalfTurn = Engine::kPi; // 生まれたときの回転のばらつき（-π〜π ラジアン）
+constexpr float kMinDurationSec = 1e-3f;    // 割り算に使う秒数の下限（0 で割らないため、秒）
+constexpr float kMinTotalVolume = 1e-6f;    // 体の体積の合計の下限（0 で割らないため、m³）
+constexpr float kMinCameraDistance = 1e-3f; // 閃光をカメラの方へずらすときの、カメラまでの距離の下限（m）
+constexpr size_t kVector3ComponentCount = 3; // Vector3 の成分の数（JSON の配列の要素数）
 
 // 層の見た目（重さ・大きさ・寿命・色・回転）を出す頼みに入れる
-void ApplyLayer(const BigEnemyDeath::LayerConfig &layer, float scaleRate, ParticleEmitDesc &desc) {
+void ApplyLayer(const BigEnemyDeath::LayerConfig &layer, float scaleRate, Engine::ParticleEmitDesc &desc) {
   desc.weightMin = layer.weightMin;
   desc.weightMax = layer.weightMax;
-  desc.baseScale = Vector3{layer.scaleMin, layer.scaleMin, layer.scaleMin} * scaleRate;
+  desc.baseScale = Engine::Vector3{layer.scaleMin, layer.scaleMin, layer.scaleMin} * scaleRate;
   const float scaleRange = (layer.scaleMax - layer.scaleMin) * scaleRate;
   desc.scaleRandom = {scaleRange, scaleRange, scaleRange};
   desc.lifeMin = layer.lifeMin;
@@ -41,15 +46,15 @@ void ApplyLayer(const BigEnemyDeath::LayerConfig &layer, float scaleRate, Partic
 }
 
 // Vector3 を JSON の配列にする・JSON の配列から読む
-nlohmann::json ToJson(const Vector3 &v) { return {v.x, v.y, v.z}; }
-void FromJson(const nlohmann::json &j, Vector3 &v) {
-  if (j.is_array() && j.size() == 3) {
+nlohmann::json ToJson(const Engine::Vector3 &v) { return {v.x, v.y, v.z}; }
+void FromJson(const nlohmann::json &j, Engine::Vector3 &v) {
+  if (j.is_array() && j.size() == kVector3ComponentCount) {
     v = {j[0].get<float>(), j[1].get<float>(), j[2].get<float>()};
   }
 }
 } // namespace
 
-void BigEnemyDeath::Start(const Vector3 &localHitPoint, const Vector3 &localHitNormal) {
+void BigEnemyDeath::Start(const Engine::Vector3 &localHitPoint, const Engine::Vector3 &localHitNormal) {
   localHitPoint_ = localHitPoint;
   localHitNormal_ = localHitNormal;
   phase_ = Phase::Crack;
@@ -62,13 +67,13 @@ void BigEnemyDeath::Start(const Vector3 &localHitPoint, const Vector3 &localHitN
   events_.push_back(Event::Stop);
 }
 
-void BigEnemyDeath::Update(const Matrix4x4 &ownerFrame, const std::vector<Box> &boxes,
-                           const Vector3 &ownerVelocity, const Vector3 &cameraPosition) {
+void BigEnemyDeath::Update(const Engine::Matrix4x4 &ownerFrame, const std::vector<Box> &boxes,
+                           const Engine::Vector3 &ownerVelocity, const Engine::Vector3 &cameraPosition) {
   if (phase_ == Phase::None || phase_ == Phase::Finished) {
     return;
   }
   const Config &config = EffectManager::GetInstance()->GetDeathConfig();
-  timer_ += kFrameTime_;
+  timer_ += kFrameTime;
   // 炎の模様を持ち主と一緒に動かす
   EffectManager::GetInstance()->SetDeathFireOrigin(
       {ownerFrame.m[3][0], ownerFrame.m[3][1], ownerFrame.m[3][2]});
@@ -76,8 +81,8 @@ void BigEnemyDeath::Update(const Matrix4x4 &ownerFrame, const std::vector<Box> &
   switch (phase_) {
   case Phase::Crack: {
     // 撃ち抜いた点は持ち主と一緒に動くので、毎フレーム持ち主の中からワールドへ直す
-    const Vector3 hitPoint = TransformPoint(localHitPoint_, ownerFrame);
-    const Vector3 hitNormal = Normalize(TransformNormal(localHitNormal_, ownerFrame));
+    const Engine::Vector3 hitPoint = TransformPoint(localHitPoint_, ownerFrame);
+    const Engine::Vector3 hitNormal = Normalize(Engine::TransformNormal(localHitNormal_, ownerFrame));
     UpdateCrack(config, boxes, hitPoint, hitNormal, ownerVelocity);
     // 決めた秒数が過ぎたら大爆発
     if (timer_ >= config.crackSeconds) {
@@ -101,19 +106,19 @@ void BigEnemyDeath::Update(const Matrix4x4 &ownerFrame, const std::vector<Box> &
   }
 }
 
-void BigEnemyDeath::UpdateDamage(const std::vector<Box> &boxes, const Vector3 &ownerVelocity) {
+void BigEnemyDeath::UpdateDamage(const std::vector<Box> &boxes, const Engine::Vector3 &ownerVelocity) {
   if (boxes.empty()) {
     return;
   }
   const Config &config = EffectManager::GetInstance()->GetDeathConfig();
   // 耐え始めの最初のフレームは、間隔を待たずに 1 発出す
   const bool isFirst = damageElapsed_ <= 0.0f;
-  damageElapsed_ += kFrameTime_;
-  damageTimer_ += kFrameTime_;
+  damageElapsed_ += kFrameTime;
+  damageTimer_ += kFrameTime;
 
   // 耐えた時間の割合で、間隔と大きさを始めの値から激しくなりきった値へ寄せる
   const float ramp =
-      std::clamp(damageElapsed_ / (std::max)(config.damageRampSeconds, 1e-3f), 0.0f, 1.0f);
+      std::clamp(damageElapsed_ / (std::max)(config.damageRampSeconds, kMinDurationSec), 0.0f, 1.0f);
   const float interval =
       config.damageIntervalStart + (config.damageIntervalEnd - config.damageIntervalStart) * ramp;
   if (!isFirst && damageTimer_ < interval) {
@@ -125,7 +130,7 @@ void BigEnemyDeath::UpdateDamage(const std::vector<Box> &boxes, const Vector3 &o
 
   // 箱を 1 つ選び、面を広さに比べた割合で選ぶ（x の面・y の面・z の面）
   const Box &box = boxes[std::uniform_int_distribution<size_t>(0, boxes.size() - 1)(random_)];
-  const Vector3 &h = box.halfSize;
+  const Engine::Vector3 &h = box.halfSize;
   const float areaX = h.y * h.z;
   const float areaY = h.x * h.z;
   const float areaZ = h.x * h.y;
@@ -134,8 +139,8 @@ void BigEnemyDeath::UpdateDamage(const std::vector<Box> &boxes, const Vector3 &o
 
   // 選んだ面の上の点（箱の中の座標）と、面の外向き
   std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
-  Vector3 local = {unit(random_) * h.x, unit(random_) * h.y, unit(random_) * h.z};
-  Vector3 localNormal = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 local = {unit(random_) * h.x, unit(random_) * h.y, unit(random_) * h.z};
+  Engine::Vector3 localNormal = {0.0f, 0.0f, 0.0f};
   if (pick < areaX) {
     local.x = sign * h.x;
     localNormal.x = sign;
@@ -146,16 +151,16 @@ void BigEnemyDeath::UpdateDamage(const std::vector<Box> &boxes, const Vector3 &o
     local.z = sign * h.z;
     localNormal.z = sign;
   }
-  const Vector3 point = TransformPoint(local, box.world);
-  const Vector3 normal = Normalize(TransformNormal(localNormal, box.world));
+  const Engine::Vector3 point = TransformPoint(local, box.world);
+  const Engine::Vector3 normal = Normalize(Engine::TransformNormal(localNormal, box.world));
 
   EmitSmallExplosion(config, point, normal, ownerVelocity, scaleRate);
 }
 
-void BigEnemyDeath::EmitSmallExplosion(const Config &config, const Vector3 &point,
-                                       const Vector3 &normal, const Vector3 &ownerVelocity,
+void BigEnemyDeath::EmitSmallExplosion(const Config &config, const Engine::Vector3 &point,
+                                       const Engine::Vector3 &normal, const Engine::Vector3 &ownerVelocity,
                                        float scaleRate) {
-  const Vector3 spread = {config.damageFireSpread, config.damageFireSpread, config.damageFireSpread};
+  const Engine::Vector3 spread = {config.damageFireSpread, config.damageFireSpread, config.damageFireSpread};
   // 閃光と火の玉は持ち主の速さを受け継いで表面に付いたままふくらむ
   EmitBurst(Layer::Flash, point, {0.0f, 0.0f, 0.0f}, 1, ownerVelocity, 0.0f,
             config.damageFlashScale * scaleRate);
@@ -171,8 +176,8 @@ void BigEnemyDeath::EmitSmallExplosion(const Config &config, const Vector3 &poin
 }
 
 void BigEnemyDeath::UpdateCrack(const Config &config, const std::vector<Box> &boxes,
-                                const Vector3 &hitPoint, const Vector3 &hitNormal,
-                                const Vector3 &ownerVelocity) {
+                                const Engine::Vector3 &hitPoint, const Engine::Vector3 &hitNormal,
+                                const Engine::Vector3 &ownerVelocity) {
   // 割れ始め: 最初のフレームに、割れ目の出発点で一番大きな小さな爆発を起こす
   if (!hasCrackStarted_) {
     hasCrackStarted_ = true;
@@ -182,13 +187,13 @@ void BigEnemyDeath::UpdateCrack(const Config &config, const std::vector<Box> &bo
   // 前線: 割れ目が走る長さで、撃ち抜いた点から体の一番遠い角まで走る
   float farthest = 0.0f;
   for (const Box &box : boxes) {
-    const Vector3 localHit = TransformPoint(hitPoint, Inverse(box.world));
-    const Vector3 farCorner = {localHit.x > 0.0f ? -box.halfSize.x : box.halfSize.x,
+    const Engine::Vector3 localHit = TransformPoint(hitPoint, Inverse(box.world));
+    const Engine::Vector3 farCorner = {localHit.x > 0.0f ? -box.halfSize.x : box.halfSize.x,
                                localHit.y > 0.0f ? -box.halfSize.y : box.halfSize.y,
                                localHit.z > 0.0f ? -box.halfSize.z : box.halfSize.z};
     farthest = (std::max)(farthest, Length(localHit - farCorner));
   }
-  const float progress = std::clamp(timer_ / (std::max)(config.crackSeconds, 1e-3f), 0.0f, 1.0f);
+  const float progress = std::clamp(timer_ / (std::max)(config.crackSeconds, kMinDurationSec), 0.0f, 1.0f);
   frontRadius_ = farthest * progress;
 
   // 塊を箱の今の位置に置き直し、前線が過ぎた塊の割れ目を開く
@@ -204,8 +209,8 @@ void BigEnemyDeath::UpdateCrack(const Config &config, const std::vector<Box> &bo
   }
 
   // 開いた割れ目から、決めた数（1 秒あたり）の火花と煙を噴く
-  sparkCarry_ += config.crackSparkRate * kFrameTime_;
-  smokeCarry_ += config.crackSmokeRate * kFrameTime_;
+  sparkCarry_ += config.crackSparkRate * kFrameTime;
+  smokeCarry_ += config.crackSmokeRate * kFrameTime;
   for (; sparkCarry_ >= 1.0f; sparkCarry_ -= 1.0f) {
     EmitCrackJet(Layer::Spark, boxes, ownerVelocity, config.crackSparkSpeed,
                  config.crackSparkSpread, 1.0f);
@@ -217,7 +222,7 @@ void BigEnemyDeath::UpdateCrack(const Config &config, const std::vector<Box> &bo
 }
 
 bool BigEnemyDeath::EmitCrackJet(Layer layer, const std::vector<Box> &boxes,
-                                 const Vector3 &ownerVelocity, float speed, float spread,
+                                 const Engine::Vector3 &ownerVelocity, float speed, float spread,
                                  float scaleRate) {
   if (boxes.empty()) {
     return false;
@@ -226,8 +231,8 @@ bool BigEnemyDeath::EmitCrackJet(Layer layer, const std::vector<Box> &boxes,
   const size_t first = std::uniform_int_distribution<size_t>(0, boxes.size() - 1)(random_);
   for (size_t i = 0; i < boxes.size(); ++i) {
     const Box &box = boxes[(first + i) % boxes.size()];
-    Vector3 point;
-    Vector3 normal;
+    Engine::Vector3 point;
+    Engine::Vector3 normal;
     if (!box.chunks || !box.chunks->PickOpenCrackPoint(random_, point, normal)) {
       continue;
     }
@@ -239,7 +244,7 @@ bool BigEnemyDeath::EmitCrackJet(Layer layer, const std::vector<Box> &boxes,
 }
 
 void BigEnemyDeath::Blast(const Config &config, const std::vector<Box> &boxes,
-                          const Vector3 &ownerVelocity, const Vector3 &cameraPosition) {
+                          const Engine::Vector3 &ownerVelocity, const Engine::Vector3 &cameraPosition) {
   phase_ = Phase::Aftermath;
   timer_ = 0.0f;
   events_.push_back(Event::Blast);
@@ -248,24 +253,24 @@ void BigEnemyDeath::Blast(const Config &config, const std::vector<Box> &boxes,
   }
 
   // 体の中心は、箱の中心を体積で重みづけした平均。散らす範囲は一番大きい箱に合わせる
-  Vector3 center = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 center = {0.0f, 0.0f, 0.0f};
   float totalVolume = 0.0f;
-  Vector3 spread = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 spread = {0.0f, 0.0f, 0.0f};
   for (const Box &box : boxes) {
     const float volume = box.halfSize.x * box.halfSize.y * box.halfSize.z;
-    center = center + Vector3{box.world.m[3][0], box.world.m[3][1], box.world.m[3][2]} * volume;
+    center = center + Engine::Vector3{box.world.m[3][0], box.world.m[3][1], box.world.m[3][2]} * volume;
     totalVolume += volume;
     if (volume >= spread.x * spread.y * spread.z) {
       spread = box.halfSize * config.blastSpreadRate;
     }
   }
-  center = center * (1.0f / (std::max)(totalVolume, 1e-6f));
+  center = center * (1.0f / (std::max)(totalVolume, kMinTotalVolume));
 
   // 閃光: 大きな芯と、芯より長く残るまわりの光を、体の中心からカメラの方へずらした所に出す
-  const Vector3 toCamera = cameraPosition - center;
+  const Engine::Vector3 toCamera = cameraPosition - center;
   const float cameraDistance = Length(toCamera);
-  Vector3 flashPosition = center;
-  if (cameraDistance > 1e-3f) {
+  Engine::Vector3 flashPosition = center;
+  if (cameraDistance > kMinCameraDistance) {
     const float shift = (std::min)(config.blastFlashTowardCamera, cameraDistance * 0.5f);
     flashPosition = center + toCamera * (shift / cameraDistance);
   }
@@ -294,14 +299,14 @@ void BigEnemyDeath::Blast(const Config &config, const std::vector<Box> &boxes,
   blastSpread_ = spread;
 }
 
-void BigEnemyDeath::EmitBurst(Layer layer, const Vector3 &position, const Vector3 &spread,
-                              int count, const Vector3 &baseVelocity, float speed,
+void BigEnemyDeath::EmitBurst(Layer layer, const Engine::Vector3 &position, const Engine::Vector3 &spread,
+                              int count, const Engine::Vector3 &baseVelocity, float speed,
                               float scaleRate, float lifeRate, float intensity) {
-  IParticleEmitter *emitter = EffectManager::GetInstance()->GetDeathEmitter(layer);
+  Engine::IParticleEmitter *emitter = EffectManager::GetInstance()->GetDeathEmitter(layer);
   if (!emitter || count <= 0) {
     return;
   }
-  ParticleEmitDesc desc{};
+  Engine::ParticleEmitDesc desc{};
   ApplyLayer(EffectManager::GetInstance()->GetDeathConfig().layers[static_cast<int>(layer)],
              scaleRate, desc);
   desc.lifeMin *= lifeRate;
@@ -335,12 +340,12 @@ void BigEnemyDeath::EmitBurst(Layer layer, const Vector3 &position, const Vector
   emitter->Emit(desc);
 }
 
-void BigEnemyDeath::EmitFlame(const Vector3 &position, const Vector3 &velocity, int count) {
+void BigEnemyDeath::EmitFlame(const Engine::Vector3 &position, const Engine::Vector3 &velocity, int count) {
   EmitBurst(Layer::Flame, position, {0.0f, 0.0f, 0.0f}, count, velocity,
             EffectManager::GetInstance()->GetDeathConfig().flameSpeed);
 }
 
-void BigEnemyDeath::EmitTrailSmoke(const Vector3 &position, const Vector3 &velocity, int count) {
+void BigEnemyDeath::EmitTrailSmoke(const Engine::Vector3 &position, const Engine::Vector3 &velocity, int count) {
   const Config &config = EffectManager::GetInstance()->GetDeathConfig();
   EmitBurst(Layer::Smoke, position, {0.0f, 0.0f, 0.0f}, count, velocity, config.chunkSmokeSpread,
             config.chunkSmokeScale);
@@ -353,14 +358,8 @@ std::vector<BigEnemyDeath::Event> BigEnemyDeath::TakeEvents() {
 }
 
 void BigEnemyDeath::LoadConfig(Config &config) {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (...) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   auto readFloat = [](const nlohmann::json &item, const char *key, float &value) {
@@ -368,7 +367,7 @@ void BigEnemyDeath::LoadConfig(Config &config) {
       value = item[key].get<float>();
     }
   };
-  auto readVector = [](const nlohmann::json &item, const char *key, Vector3 &value) {
+  auto readVector = [](const nlohmann::json &item, const char *key, Engine::Vector3 &value) {
     if (item.contains(key)) {
       FromJson(item[key], value);
     }
@@ -569,13 +568,7 @@ void BigEnemyDeath::SaveConfig(const Config &config) {
     root["layers"][kLayerNames[i]] = item;
   }
 
-  if (!std::filesystem::exists("resources/config")) {
-    std::filesystem::create_directories("resources/config");
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 bool BigEnemyDeath::DrawConfigUI(Config &config) {

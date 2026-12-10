@@ -13,6 +13,13 @@ ConstantBuffer<NoiseParams> gParams : register(b0);
 RWTexture3D<float4> gOutput : register(u0);
 
 static const uint kKindBase = 0;
+static const float kMinGradientLength = 1e-4; // 勾配ベクトルの正規化で0除算を防ぐ微小値
+static const float kPerlinGain = 1.5;         // 3次元Perlinノイズを-1〜1付近へ広げる倍率
+static const float3 kWorleyFbmWeights = float3(0.625, 0.25, 0.125); // 3段のWorleyノイズを重ねる重み（CloudSea.hlsli と同じ）
+static const int kPerlinWorleyBasePeriod = 4;  // Perlin-Worley の基本格子数
+static const int kPerlinWorleyOctaves = 5;     // Perlin-Worley で重ねる回数
+static const int3 kBaseNoisePeriods = int3(4, 8, 16);   // 大きなノイズ（g・b・a）の格子数
+static const int3 kDetailNoisePeriods = int3(2, 4, 8);  // 細かいノイズ（r・g・b）の格子数
 
 // 整数の 3 次元ハッシュ（pcg3d）
 uint3 Hash33(uint3 v) {
@@ -48,14 +55,14 @@ float TilingPerlin(float3 p, int period) {
 	[unroll]
 	for (int c = 0; c < 8; ++c) {
 		int3 corner = int3(c & 1, (c >> 1) & 1, (c >> 2) & 1);
-		float3 gradient = normalize(Random33(WrapCell(i + corner, period), period) * 2.0 - 1.0 + 1e-4);
+		float3 gradient = normalize(Random33(WrapCell(i + corner, period), period) * 2.0 - 1.0 + kMinGradientLength);
 		result[c] = dot(gradient, f - float3(corner));
 	}
 	float x00 = lerp(result[0], result[1], u.x);
 	float x10 = lerp(result[2], result[3], u.x);
 	float x01 = lerp(result[4], result[5], u.x);
 	float x11 = lerp(result[6], result[7], u.x);
-	return lerp(lerp(x00, x10, u.y), lerp(x01, x11, u.y), u.z) * 1.5;
+	return lerp(lerp(x00, x10, u.y), lerp(x01, x11, u.y), u.z) * kPerlinGain;
 }
 
 // 繰り返す Perlin ノイズの重ね（0〜1）
@@ -92,8 +99,8 @@ float TilingWorley(float3 p, int period) {
 
 // Worley ノイズを 3 段の細かさで重ねる（0〜1）
 float TilingWorleyFbm(float3 p, int period) {
-	return TilingWorley(p, period) * 0.625 + TilingWorley(p, period * 2) * 0.25 +
-		TilingWorley(p, period * 4) * 0.125;
+	return TilingWorley(p, period) * kWorleyFbmWeights.x + TilingWorley(p, period * 2) * kWorleyFbmWeights.y +
+		TilingWorley(p, period * 4) * kWorleyFbmWeights.z;
 }
 
 float Remap(float value, float low, float high, float newLow, float newHigh) {
@@ -102,10 +109,10 @@ float Remap(float value, float low, float high, float newLow, float newHigh) {
 
 // Perlin ノイズの塊を、Worley ノイズの丸い粒で底上げする（Perlin-Worley）
 float PerlinWorley(float3 p) {
-	float perlin = TilingPerlinFbm(p, 4, 5);
+	float perlin = TilingPerlinFbm(p, kPerlinWorleyBasePeriod, kPerlinWorleyOctaves);
 	// 0.5 を境に折り返して、丸く盛り上がった塊の並び（billow）にする
 	perlin = abs(perlin * 2.0 - 1.0);
-	return saturate(Remap(perlin, 0.0, 1.0, TilingWorleyFbm(p, 4), 1.0));
+	return saturate(Remap(perlin, 0.0, 1.0, TilingWorleyFbm(p, kPerlinWorleyBasePeriod), 1.0));
 }
 
 [numthreads(4, 4, 4)]
@@ -117,9 +124,9 @@ void main(uint3 id : SV_DispatchThreadID) {
 
 	float4 value;
 	if (gParams.kind == kKindBase) {
-		value = float4(PerlinWorley(p), TilingWorleyFbm(p, 4), TilingWorleyFbm(p, 8), TilingWorleyFbm(p, 16));
+		value = float4(PerlinWorley(p), TilingWorleyFbm(p, kBaseNoisePeriods.x), TilingWorleyFbm(p, kBaseNoisePeriods.y), TilingWorleyFbm(p, kBaseNoisePeriods.z));
 	} else {
-		value = float4(TilingWorleyFbm(p, 2), TilingWorleyFbm(p, 4), TilingWorley(p, 8), 1.0);
+		value = float4(TilingWorleyFbm(p, kDetailNoisePeriods.x), TilingWorleyFbm(p, kDetailNoisePeriods.y), TilingWorley(p, kDetailNoisePeriods.z), 1.0);
 	}
 	gOutput[id] = value;
 }

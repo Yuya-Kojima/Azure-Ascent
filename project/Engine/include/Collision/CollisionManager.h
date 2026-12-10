@@ -1,7 +1,10 @@
 #pragma once
 #include <list>
 
+namespace Engine {
+
 class Collider;
+struct Ray;
 
 class CollisionManager {
 public:
@@ -18,7 +21,7 @@ public:
 
     // レイキャスト（視線などの線分との衝突判定）
     // mask: 対象とする属性のビットマスク。一致するものだけを判定対象とする
-    bool Raycast(const struct Ray& ray, uint32_t mask, Collider** outCollider, float* outDistance = nullptr);
+    bool Raycast(const Engine::Ray& ray, uint32_t mask, Collider** outCollider, float* outDistance = nullptr);
 
     // 当たり判定の線を描くか（DrawDebug と、弾が自分で描く線の両方が従う）
     void SetDebugDrawEnabled(bool enabled) { isDebugDrawEnabled_ = enabled; }
@@ -36,3 +39,5 @@ private:
     std::list<Collider*> colliders_;
     bool isDebugDrawEnabled_ = true;
 };
+
+} // namespace Engine

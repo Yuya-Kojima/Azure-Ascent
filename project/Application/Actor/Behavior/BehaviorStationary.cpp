@@ -8,12 +8,12 @@ void BehaviorStationary::Update(Enemy* enemy) {
     auto camera = enemy->GetCamera();
     if (camera) {
         // Enemy本体が保持している基準ベクトルを取得
-        const Vector3& cameraPos = enemy->GetBasePosition();
-        const Vector3& cameraRight = enemy->GetBaseRight();
-        const Vector3& cameraUp = enemy->GetBaseUp();
-        const Vector3& cameraForward = enemy->GetBaseForward();
+        const Engine::Vector3& cameraPos = enemy->GetBasePosition();
+        const Engine::Vector3& cameraRight = enemy->GetBaseRight();
+        const Engine::Vector3& cameraUp = enemy->GetBaseUp();
+        const Engine::Vector3& cameraForward = enemy->GetBaseForward();
 
-        const Vector3& spawnOffset = enemy->GetSpawnOffset();
+        const Engine::Vector3& spawnOffset = enemy->GetSpawnOffset();
 
         float currentXOffset = spawnOffset.x;
         float currentYOffset = spawnOffset.y;

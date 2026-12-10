@@ -1,6 +1,8 @@
 #pragma once
 #include "Particle/IParticleEmitter.h"
 
+namespace Engine {
+
 class BillboardParticleEmitter : public IParticleEmitter {
 public:
     BillboardParticleEmitter() = default;
@@ -14,8 +16,9 @@ public:
     void Initialize(const std::string& textureFilePath,
                     uint32_t maxParticles = kDefaultMaxParticles);
 
-    void Update(const Matrix4x4& viewMatrix, const Matrix4x4& projectionMatrix) override;
+    void Update(const Engine::Matrix4x4& viewMatrix, const Engine::Matrix4x4& projectionMatrix) override;
 
 private:
-    void CreateVertexData();
 };
+
+} // namespace Engine

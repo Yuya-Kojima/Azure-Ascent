@@ -6,11 +6,11 @@
 #include "StageSelectScene.h"
 #include "ZakoViewScene.h"
 
-std::unique_ptr<BaseScene>
+std::unique_ptr<Engine::BaseScene>
 SceneFactory::CreateScene(const std::string &sceneName) {
 
   // 次のシーンを生成
-  BaseScene *newScene = nullptr;
+  Engine::BaseScene *newScene = nullptr;
 
   if (sceneName == "TITLE") {
     return std::make_unique<TitleScene>();

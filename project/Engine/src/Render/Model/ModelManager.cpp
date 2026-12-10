@@ -6,6 +6,8 @@
 #include <cassert>
 #include <filesystem>
 
+namespace Engine {
+
 bool ModelManager::isFinalized_ = false;
 
 namespace fs = std::filesystem;
@@ -60,16 +62,16 @@ void ModelManager::Finalize() {
   }
 
   ModelManager *instance = GetInstance();
-  instance->modelRenderer.reset();
-  instance->models.clear();
+  instance->modelRenderer_.reset();
+  instance->models_.clear();
 
   isFinalized_ = true;
 }
 
-void ModelManager::Initialize(Dx12Core *dx12Core) {
+void ModelManager::Initialize(Engine::Dx12Core *dx12Core) {
 
-  modelRenderer = std::make_unique<ModelRenderer>();
-  modelRenderer->Initialize(dx12Core);
+  modelRenderer_ = std::make_unique<ModelRenderer>();
+  modelRenderer_->Initialize(dx12Core);
 
   CreateBuiltinPrimitives();
 }
@@ -77,24 +79,28 @@ void ModelManager::Initialize(Dx12Core *dx12Core) {
 void ModelManager::CreateBuiltinPrimitives() {
   auto registerPrimitive = [this](const std::string &name, const Model::ModelData &data) {
     auto model = std::make_unique<Model>();
-    model->InitializeFromModelData(modelRenderer.get(), data);
-    models[name] = std::move(model);
+    model->InitializeFromModelData(modelRenderer_.get(), data);
+    models_[name] = std::move(model);
   };
 
-  registerPrimitive("__builtin_cylinder", RC::MeshGenerator::GenerateCylinder(0.5f, 2.0f, 16));
-  registerPrimitive("__builtin_box", RC::MeshGenerator::GenerateBox(1.0f, 1.0f, 1.0f));
-  registerPrimitive("__builtin_sphere", RC::MeshGenerator::GenerateSphere(1.0f, 16, 16));
-  registerPrimitive("__builtin_capsule", RC::MeshGenerator::GenerateCapsule(0.5f, 2.0f, 16, 16));
-  registerPrimitive("__builtin_cone", RC::MeshGenerator::GenerateCone(0.5f, 1.0f, 16));
-  registerPrimitive("__builtin_plane", RC::MeshGenerator::GeneratePlane(1.0f, 1.0f, 1, 1));
-  registerPrimitive("__builtin_crystal", RC::MeshGenerator::GenerateCrystal(0.5f, 2.0f, 6));
+  constexpr uint32_t kDefaultPrimitiveSegments = 16;
+  constexpr uint32_t kCrystalSegments = 6;
+  constexpr float kDefaultHalfRadius = 0.5f;
+
+  registerPrimitive("__builtin_cylinder", MeshGenerator::GenerateCylinder(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_box", MeshGenerator::GenerateBox(1.0f, 1.0f, 1.0f));
+  registerPrimitive("__builtin_sphere", MeshGenerator::GenerateSphere(1.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_capsule", MeshGenerator::GenerateCapsule(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_cone", MeshGenerator::GenerateCone(kDefaultHalfRadius, 1.0f, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_plane", MeshGenerator::GeneratePlane(1.0f, 1.0f, 1, 1));
+  registerPrimitive("__builtin_crystal", MeshGenerator::GenerateCrystal(kDefaultHalfRadius, 2.0f, kCrystalSegments));
 }
 
 void ModelManager::LoadModel(const std::string &filePath) {
 
   const std::string resolved = ResolveModelPath(filePath);
 
-  if (models.contains(resolved) || failedModels_.contains(resolved)) {
+  if (models_.contains(resolved) || failedModels_.contains(resolved)) {
     // 読み込み済み、または前に失敗したパスなら早期リターン
     return;
   }
@@ -118,20 +124,20 @@ void ModelManager::LoadModel(const std::string &filePath) {
 
   std::unique_ptr<Model> model = std::make_unique<Model>();
   try {
-      model->Initialize(modelRenderer.get(), directoryPath, filename);
-      models.insert(std::make_pair(resolved, std::move(model)));
+      model->Initialize(modelRenderer_.get(), directoryPath, filename);
+      models_.insert(std::make_pair(resolved, std::move(model)));
   } catch (const std::exception& e) {
       // 失敗した場合はエラーログを出力し、マップには登録せず、失敗したパスとして覚える
-      Logger::Log(std::string("[ModelManager] Failed to load model: ") + resolved + " - " + e.what() + "\n");
+      Engine::Logger::Log(std::string("[ModelManager] Failed to load model: ") + resolved + " - " + e.what() + "\n");
       failedModels_.insert(resolved);
   }
 
   //// モデルの生成とファイル読み込み、初期化
   // std::unique_ptr<Model> model = std::make_unique<Model>();
-  // model->Initialize(modelRenderer, "resources", filePath);
+  // model->Initialize(modelRenderer_, "resources", filePath);
 
   //// モデルをmapコンテナに格納
-  // models.insert(std::make_pair(filePath, std::move(model)));
+  // models_.insert(std::make_pair(filePath, std::move(model)));
 }
 
 Model *ModelManager::FindModel(const std::string &filePath) {
@@ -139,11 +145,13 @@ Model *ModelManager::FindModel(const std::string &filePath) {
   const std::string resolved = ResolveModelPath(filePath);
 
   // 読み込み済みモデルを検索
-  if (models.contains(resolved)) {
+  if (models_.contains(resolved)) {
     // 読み込みモデルを戻り値としてリターン
-    return models.at(resolved).get();
+    return models_.at(resolved).get();
   }
 
   // ファイル名一致なし
   return nullptr;
 }
+
+} // namespace Engine

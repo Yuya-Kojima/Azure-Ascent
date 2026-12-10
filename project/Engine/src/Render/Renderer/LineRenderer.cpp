@@ -2,7 +2,9 @@
 #include "Debug/Logger.h"
 #include <cassert>
 
-void LineRenderer::Initialize(Dx12Core* dx12Core) {
+namespace Engine {
+
+void LineRenderer::Initialize(Engine::Dx12Core* dx12Core) {
     dx12Core_ = dx12Core;
 
     CreateRootSignature();
@@ -22,16 +24,16 @@ void LineRenderer::Finalize() {
     rootSignature_.Reset();
 }
 
-void LineRenderer::DrawLine(const Vector3& start, const Vector3& end, const Vector4& color) {
+void LineRenderer::DrawLine(const Engine::Vector3& start, const Engine::Vector3& end, const Engine::Vector4& color) {
     if (vertices_.size() + 2 > kMaxVertexCount) {
         return; // 上限超過時は追加しない
     }
 
-    vertices_.push_back({ Vector4(start.x, start.y, start.z, 1.0f), color });
-    vertices_.push_back({ Vector4(end.x, end.y, end.z, 1.0f), color });
+    vertices_.push_back({ Engine::Vector4(start.x, start.y, start.z, 1.0f), color });
+    vertices_.push_back({ Engine::Vector4(end.x, end.y, end.z, 1.0f), color });
 }
 
-void LineRenderer::Render(const Matrix4x4& viewProjectionMatrix) {
+void LineRenderer::Render(const Engine::Matrix4x4& viewProjectionMatrix) {
     if (vertices_.empty()) {
         return;
     }
@@ -56,7 +58,7 @@ void LineRenderer::Render(const Matrix4x4& viewProjectionMatrix) {
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
     
     // ルートパラメータの設定
-    commandList->SetGraphicsRootConstantBufferView(0, constBuffer_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(kRootTransform, constBuffer_->GetGPUVirtualAddress());
 
     // 描画
     commandList->DrawInstanced(static_cast<UINT>(vertices_.size()), 1, 0, 0);
@@ -66,43 +68,29 @@ void LineRenderer::Render(const Matrix4x4& viewProjectionMatrix) {
 }
 
 void LineRenderer::CreateRootSignature() {
-    auto device = dx12Core_->GetDevice();
-
-    D3D12_ROOT_PARAMETER rootParameters[1] = {};
-    rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-    rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-    rootParameters[0].Descriptor.ShaderRegister = 0; // b0
+    D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
+    rootParameters[kRootTransform].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    rootParameters[kRootTransform].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+    rootParameters[kRootTransform].Descriptor.ShaderRegister = 0; // b0
 
     D3D12_ROOT_SIGNATURE_DESC rootSignatureDesc{};
     rootSignatureDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
     rootSignatureDesc.pParameters = rootParameters;
     rootSignatureDesc.NumParameters = _countof(rootParameters);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-    HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-    if (FAILED(hr)) {
-        if (errorBlob) Logger::Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-        assert(false);
-    }
-
-    hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = dx12Core_->CreateRootSignature(rootSignatureDesc);
 }
 
 void LineRenderer::CreatePSO() {
     auto device = dx12Core_->GetDevice();
 
-    D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
-    inputElementDescs[0].SemanticName = "POSITION";
-    inputElementDescs[0].SemanticIndex = 0;
-    inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    inputElementDescs[0].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-    inputElementDescs[1].SemanticName = "COLOR";
-    inputElementDescs[1].SemanticIndex = 0;
-    inputElementDescs[1].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    inputElementDescs[1].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
+    // 頂点 1 つぶんの並び（意味の名前・番号・形式・置き場所は前の要素の直後）
+    const D3D12_INPUT_ELEMENT_DESC inputElementDescs[] = {
+        {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+         D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+        {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+         D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+    };
 
     D3D12_INPUT_LAYOUT_DESC inputLayoutDesc{};
     inputLayoutDesc.pInputElementDescs = inputElementDescs;
@@ -158,7 +146,9 @@ void LineRenderer::CreateBuffer() {
     vertexBufferView_.SizeInBytes = vertexBufferSize;
     vertexBufferView_.StrideInBytes = sizeof(VertexDataLine);
 
-    UINT constBufferSize = (sizeof(ConstBufferData) + 255) & ~255;
+    UINT constBufferSize = Engine::AlignConstantBufferSize(sizeof(ConstBufferData));
     constBuffer_ = dx12Core_->CreateBufferResource(constBufferSize);
     constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap_));
 }
+
+} // namespace Engine

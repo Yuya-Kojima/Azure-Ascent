@@ -1,19 +1,32 @@
 #include "LockOn.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Audio/SoundManager.h"
+#include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include "Framework/BaseActor.h"
 #include "Render/Object3d/Object3d.h"
 #include <cmath>
 #include <algorithm>
 
-void LockOn::Initialize(SpriteRenderer *spriteRenderer) {
+namespace {
+// ロックオンの調整値のファイル
+const char *const kLockOnConfigPath = "resources/config/LockOnConfig.json";
+constexpr float kInitialReticleSize = 64.0f;                // マーカーの作ったときの大きさ（px）
+const Engine::Vector4 kInitialReticleColor = {0.3f, 1.2f, 1.8f, 1.0f}; // マーカーの作ったときの色
+constexpr int kAxisCount = 3;                                // 陰の判定で調べる軸の数（x・y・z）
+} // namespace
+
+void LockOn::Initialize(Engine::SpriteRenderer *spriteRenderer) {
+  LoadConfigFile(kLockOnConfigPath, config_);
+
   // ロックオンマーカー用スプライトを生成・初期化（最大表示数分）
   for (size_t i = 0; i < kMaxDisplayReticles; ++i) {
-    reticles_[i] = std::make_unique<Sprite>();
+    reticles_[i] = std::make_unique<Engine::Sprite>();
     reticles_[i]->Initialize(spriteRenderer, "resources/lockon_marker.png");
     reticles_[i]->SetAnchorPoint({0.5f, 0.5f}); // 回転・拡大の中心をスプライト中央に設定
-    reticles_[i]->SetSize({64.0f, 64.0f});
-    reticles_[i]->SetColor({0.3f, 1.2f, 1.8f, 1.0f});
+    reticles_[i]->SetSize({kInitialReticleSize, kInitialReticleSize});
+    reticles_[i]->SetColor(kInitialReticleColor);
   }
 
   targetInfos_.clear();
@@ -45,7 +58,7 @@ void LockOn::OnHomingFired() {
   lockOnDelayTimer_ = 0;
 }
 
-void LockOn::RemoveTrackingTarget(BaseActor *target) {
+void LockOn::RemoveTrackingTarget(Engine::BaseActor *target) {
   if (!target)
     return;
 
@@ -58,11 +71,11 @@ void LockOn::RemoveTrackingTarget(BaseActor *target) {
   }
 }
 
-std::vector<BaseActor *> LockOn::GetTargets() const {
-  std::vector<BaseActor *> targets;
+std::vector<Engine::BaseActor *> LockOn::GetTargets() const {
+  std::vector<Engine::BaseActor *> targets;
   targets.reserve(targetInfos_.size());
   for (const auto &info : targetInfos_) {
-    BaseActor *actor = info.actor.Get();
+    Engine::BaseActor *actor = info.actor.Get();
     if (info.state == TargetState::Locking && actor && !actor->IsDead()) {
       targets.push_back(actor);
     }
@@ -76,21 +89,21 @@ size_t LockOn::GetLockingCount() const {
       [](const TargetInfo &info) { return info.state == TargetState::Locking; });
 }
 
-void LockOn::Update(const std::vector<BaseActor *> &inputTargets,
-                    const Matrix4x4 &viewProjectionMatrix,
-                    const Vector2 &reticlePos,
+void LockOn::Update(const std::vector<Engine::BaseActor *> &inputTargets,
+                    const Engine::Matrix4x4 &viewProjectionMatrix,
+                    Engine::Vector2 reticlePos,
                     bool isLockOnMode, float lockOnRadius,
-                    const Vector3 &eyePosition) {
+                    const Engine::Vector3 &eyePosition) {
 
   viewProjectionMatrix_ = viewProjectionMatrix; // 描画用にキャッシュ
 
   // 撃破などで消滅した敵をリストから除外
   for (auto it = targetInfos_.begin(); it != targetInfos_.end();) {
-    BaseActor *actor = it->actor.Get();
+    Engine::BaseActor *actor = it->actor.Get();
     if (!actor || actor->IsDead()) {
       it = targetInfos_.erase(it);
     } else {
-      it->lockTime += 1.0f / 60.0f; // ロックオン・追尾経過時間を加算
+      it->lockTime += Engine::kFixedDeltaTime; // ロックオン・追尾経過時間を加算
       ++it;
     }
   }
@@ -109,7 +122,7 @@ void LockOn::Update(const std::vector<BaseActor *> &inputTargets,
   // ロックオンモード（長押し中）かつ、1回の上限および総表示上限未満、ディレイ明けの場合のみ追加
   if (isLockOnMode && lockingCount < kMaxLockOnPerVolley &&
       targetInfos_.size() < kMaxDisplayReticles && lockOnDelayTimer_ <= 0) {
-    for (BaseActor *target : inputTargets) {
+    for (Engine::BaseActor *target : inputTargets) {
       if (!target || target->IsDead())
         continue;
 
@@ -124,9 +137,9 @@ void LockOn::Update(const std::vector<BaseActor *> &inputTargets,
       if (alreadyLocked)
         continue;
 
-      Vector3 worldPos = target->GetTransform().translate;
-      Vector2 screenPos =
-          WorldToScreen(worldPos, viewProjectionMatrix, 1280.0f, 720.0f);
+      Engine::Vector3 worldPos = target->GetTransform().translate;
+      Engine::Vector2 screenPos =
+          Engine::WorldToScreen(worldPos, viewProjectionMatrix, Engine::WindowSystem::kClientWidthF, Engine::WindowSystem::kClientHeightF);
 
       // 照準と敵の画面上の距離を計算
       float dx = screenPos.x - reticlePos.x;
@@ -148,32 +161,32 @@ void LockOn::Update(const std::vector<BaseActor *> &inputTargets,
         // ロックオン数に応じて音階を上げる（半音1つで周波数は 2^(1/12) 倍）
         // 1体目: ド 1.00, 2体目: レ 約1.12, 3体目: ミ 約1.26 ... 8体目: 高いド 2.00
         size_t scaleIndex = (std::min)(lockCount, kMaxLockOnPerVolley) - 1;
-        float semitones = static_cast<float>(kLockOnScaleSemitones[scaleIndex]);
+        float semitones = static_cast<float>(config_.scaleSemitones[scaleIndex]);
         float pitchRatio = std::pow(2.0f, semitones / kSemitonesPerOctave);
-        SoundManager::GetInstance()->PlaySE("lockon", 1.0f, pitchRatio);
+        Engine::SoundManager::GetInstance()->PlaySE("lockon", 1.0f, pitchRatio);
 
-        lockOnDelayTimer_ = kLockOnInterval; // ディレイを開始
+        lockOnDelayTimer_ = config_.lockOnIntervalFrames; // ディレイを開始
         break; // 1フレームに1体ずつロックオンする
       }
     }
   }
 }
 
-bool LockOn::IsHidden(const Vector3 &from, const Vector3 &to) const {
+bool LockOn::IsHidden(const Engine::Vector3 &from, const Engine::Vector3 &to) const {
   if (!occluders_) {
     return false;
   }
-  for (const Matrix4x4 &worldToBox : *occluders_) {
+  for (const Engine::Matrix4x4 &worldToBox : *occluders_) {
     // 線分を箱の中の座標へ移すと、箱は -1〜1 の立方体になる
-    const Vector3 a = TransformPoint(from, worldToBox);
-    const Vector3 b = TransformPoint(to, worldToBox);
-    const float start[3] = {a.x, a.y, a.z};
-    const float delta[3] = {b.x - a.x, b.y - a.y, b.z - a.z};
+    const Engine::Vector3 a = Engine::TransformPoint(from, worldToBox);
+    const Engine::Vector3 b = Engine::TransformPoint(to, worldToBox);
+    const float start[kAxisCount] = {a.x, a.y, a.z};
+    const float delta[kAxisCount] = {b.x - a.x, b.y - a.y, b.z - a.z};
 
     // 軸ごとに、線分が -1〜1 の幅に入っている範囲（線分上の割合 0〜1）を重ねていく
     float enter = 0.0f;
     float leave = 1.0f;
-    for (int axis = 0; axis < 3 && enter <= leave; ++axis) {
+    for (int axis = 0; axis < kAxisCount && enter <= leave; ++axis) {
       if (std::abs(delta[axis]) < kParallelEpsilon) {
         // この軸に平行な線分は、幅の外にあれば箱に当たらない
         if (std::abs(start[axis]) > 1.0f) {
@@ -196,71 +209,74 @@ bool LockOn::IsHidden(const Vector3 &from, const Vector3 &to) const {
   return false;
 }
 
+void LockOn::DrawConfigImGui() { ::DrawConfigImGui(kLockOnConfigPath, config_); }
+
 void LockOn::Draw() {
-  const float kBaseSize = 60.0f;         // 基本マーカーサイズ
-  const float kConvergeDuration = 0.4f; // 外側からの収束時間（秒）
+  const float baseSize = config_.markerSize;
+  const float convergeSeconds = config_.convergeSeconds;
+  const float flyInRatio = config_.flyInRatio;
 
   size_t drawCount = std::min(targetInfos_.size(), reticles_.size());
 
   for (size_t i = 0; i < drawCount; ++i) {
-    BaseActor *target = targetInfos_[i].actor.Get();
+    Engine::BaseActor *target = targetInfos_[i].actor.Get();
     if (!target)
       continue;
 
-    Vector3 targetPos = target->GetTransform().translate;
-    Vector2 screenPos =
-        WorldToScreen(targetPos, viewProjectionMatrix_, 1280.0f, 720.0f);
+    Engine::Vector3 targetPos = target->GetTransform().translate;
+    Engine::Vector2 screenPos =
+        Engine::WorldToScreen(targetPos, viewProjectionMatrix_, Engine::WindowSystem::kClientWidthF, Engine::WindowSystem::kClientHeightF);
 
     reticles_[i]->SetPosition(screenPos);
 
     float elapsed = targetInfos_[i].lockTime;
-    float currentSize = kBaseSize;
+    float currentSize = baseSize;
     float alpha = 1.0f;
     float rotation = 0.0f;
 
     if (targetInfos_[i].state == TargetState::Locking) {
       // --- 捕捉中（発射前）：画面手前から巨大マーカーが飛来し、激突（めり込み反発） ---
-      if (elapsed < kConvergeDuration) {
-        float t = elapsed / kConvergeDuration;
+      const Engine::Vector3 &lockingColor = config_.lockingColor;
+      if (elapsed < convergeSeconds) {
+        float t = elapsed / convergeSeconds;
 
-        if (t < 0.7f) {
-          // 前半 (0%〜70%の時間)：15.0倍の超巨大サイズから 0.5倍 まで猛スピードで飛んできて潰れる
-          float t1 = t / 0.7f;
+        if (t < flyInRatio) {
+          // 前半：巨大な大きさから潰れた大きさまで猛スピードで飛んできて潰れる
+          float t1 = t / flyInRatio;
           float easeIn = t1 * t1 * t1; // イージングイン（激突直前が最速）
-          currentSize = Lerp(kBaseSize * 15.0f, kBaseSize * 0.5f, easeIn);
-          alpha = Lerp(0.0f, 1.0f, easeIn);
+          currentSize = Engine::Lerp(baseSize * config_.flyInStartScale, baseSize * config_.squashScale, easeIn);
+          alpha = Engine::Lerp(0.0f, 1.0f, easeIn);
         } else {
-          // 後半 (70%〜100%の時間)：潰れた 0.5倍 から 1.0倍 に反発して戻る
-          float t2 = (t - 0.7f) / 0.3f;
-          float easeOut = 1.0f - std::pow(1.0f - t2, 2.0f);
-          currentSize = Lerp(kBaseSize * 0.5f, kBaseSize * 1.0f, easeOut);
+          // 後半：潰れた大きさから基本の大きさに反発して戻る
+          float t2 = (t - flyInRatio) / (1.0f - flyInRatio);
+          float easeOut = Engine::EaseOutQuad(t2);
+          currentSize = Engine::Lerp(baseSize * config_.squashScale, baseSize, easeOut);
           alpha = 1.0f;
         }
-        
-        rotation = (1.0f - t) * 3.0f; // 大きく回転しながら飛んでくる
-        reticles_[i]->SetColor({0.3f, 1.3f, 2.0f, alpha});
+
+        rotation = (1.0f - t) * config_.flyInSpin; // 大きく回転しながら飛んでくる
+        reticles_[i]->SetColor({lockingColor.x, lockingColor.y, lockingColor.z, alpha});
       } else {
         // --- 捕捉中（発射前）：収束完了後のループ（待機） ---
-        float loopTime = elapsed - kConvergeDuration;
-        rotation = loopTime * 0.8f;
-        float pulse = 1.0f + std::sin(loopTime * 8.0f) * 0.04f;
-        currentSize = kBaseSize * pulse;
+        float loopTime = elapsed - convergeSeconds;
+        rotation = loopTime * config_.lockingSpinSpeed;
+        float pulse = 1.0f + std::sin(loopTime * config_.lockingPulseSpeed) * config_.lockingPulseAmount;
+        currentSize = baseSize * pulse;
         alpha = 1.0f;
-        reticles_[i]->SetColor({0.3f, 1.3f, 2.0f, alpha});
+        reticles_[i]->SetColor({lockingColor.x, lockingColor.y, lockingColor.z, alpha});
       }
     } else {
-      // --- 追尾中（発射後）：オレンジレッドで敵に吸着・追尾中を明示 ---
-      float pulse = 1.0f + std::sin(elapsed * 10.0f) * 0.03f;
-      currentSize = (kBaseSize * 0.95f) * pulse; // ややシャープなサイズ
-      rotation = 0.785398f; // 45度固定（X字クロスロック形態）
-      alpha = 0.95f;
-      reticles_[i]->SetColor({2.2f, 0.65f, 0.15f, alpha});
+      // --- 追尾中（発射後）：敵に吸着・追尾中を明示 ---
+      float pulse = 1.0f + std::sin(elapsed * config_.trackingPulseSpeed) * config_.trackingPulseAmount;
+      currentSize = (baseSize * config_.trackingScale) * pulse;
+      rotation = config_.trackingAngle;
+      reticles_[i]->SetColor(config_.trackingColor);
     }
 
     reticles_[i]->SetSize({currentSize, currentSize});
     reticles_[i]->SetRotation(rotation);
 
-    Transform defaultUV;
+    Engine::Transform defaultUV;
     defaultUV.scale = {1.0f, 1.0f, 1.0f};
     defaultUV.rotate = {0.0f, 0.0f, 0.0f};
     defaultUV.translate = {0.0f, 0.0f, 0.0f};

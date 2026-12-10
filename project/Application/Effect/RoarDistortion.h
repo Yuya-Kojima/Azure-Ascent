@@ -3,8 +3,8 @@
 #include <optional>
 #include <vector>
 
-class ICamera;
-class PostProcess;
+namespace Engine { class ICamera; }
+namespace Engine { class PostProcess; }
 
 /// <summary>
 /// 咆哮の空間のゆがみ。吠え声からの秒に合わせて、頭を中心に広がる衝撃波の輪を EffectManager に渡し、
@@ -53,8 +53,8 @@ public:
   /// <param name="headWorldPos">頭のワールド座標（輪とぼかしの中心）</param>
   /// <param name="camera">今映しているカメラ</param>
   /// <param name="postProcess">ぼかしを設定する先</param>
-  void Update(std::optional<float> timeSinceRoar, const Vector3 &headWorldPos,
-              const ICamera *camera, PostProcess *postProcess);
+  void Update(std::optional<float> timeSinceRoar, const Engine::Vector3 &headWorldPos,
+              const Engine::ICamera *camera, Engine::PostProcess *postProcess);
 
   /// <summary>
   /// 調整用の ImGui（呼び出し側の窓の中に「Roar Distortion」の項目として描く）

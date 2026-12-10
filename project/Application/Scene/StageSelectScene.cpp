@@ -1,7 +1,9 @@
 #include "StageSelectScene.h"
+#include "Core/GameTime.h"
 #include "Actor/DragonModel.h"
 #include "Camera/GameCamera.h"
 #include "Debug/DebugCamera.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/GameManager.h"
 #include "Framework/MenuInput.h"
 #include "Framework/UIManager.h"
@@ -18,59 +20,79 @@
 #include "Scene/StageBriefing.h"
 #include "Scene/StageSelectReturn.h"
 #include "Scene/StageSelectReturnSky.h"
+#include "Scene/UiPlate.h"
 #include "Texture/TextureManager.h"
+#include <array>
 
 #ifdef USE_IMGUI
 #include "Debug/ImGuiManager.h"
 #endif
 
+namespace {
+// 拠点の調整値のファイル
+const char *const kStageSelectConfigPath = "resources/config/StageSelectConfig.json";
+
+// いつもの昼の空
+const Engine::Vector3 kDayZenithColor = {0.04f, 0.24f, 0.74f}; // 昼の空の天頂の色
+const Engine::Vector3 kDayHorizonColor = {0.36f, 0.62f, 0.96f}; // 昼の空の地平線の色
+constexpr float kDaySunIntensity = 0.70f; // 昼の空の太陽の強さ
+constexpr float kDayCloudAmount = 0.6f; // 昼の空の雲量
+// ライト
+const Engine::Vector3 kDayLightDirection = {0.55f, -0.45f, 0.65f}; // ライトの向き（正規化前）
+constexpr float kDayLightIntensity = 1.05f; // 昼の空のときのライトの強さ
+// フォグ
+constexpr float kFogNearDist = 40.0f; // フォグがかかり始める距離
+constexpr float kFogFarDist = 300.0f; // フォグで完全に溶ける距離
+// 跳ねた瞬間のカメラの揺れ
+constexpr float kLeapShakeFreqX = 53.0f; // 横の揺れの角周波数（ラジアン/秒）
+constexpr float kLeapShakeFreqY = 71.0f; // 縦の揺れの角周波数（ラジアン/秒）
+constexpr float kLeapShakePhaseY = 1.3f; // 縦の揺れの位相のずれ（ラジアン）
+} // namespace
+
 StageSelectScene::StageSelectScene() = default;
 StageSelectScene::~StageSelectScene() = default;
 
-void StageSelectScene::Initialize(EngineBase *engine) {
+void StageSelectScene::Initialize(Engine::EngineBase *engine) {
 
   // 基底クラスの初期化（PostProcessの生成など）
-  BaseScene::Initialize(engine);
+  Engine::BaseScene::Initialize(engine);
 
   // 参照をコピー
   engine_ = engine;
 
+  // 調整値の読み込み
+  LoadConfigFile(kStageSelectConfigPath, config_);
+
   // カメラの生成と初期化
-  camera_ = std::make_unique<GameCamera>();
+  camera_ = std::make_unique<Engine::GameCamera>();
 
   // デバッグカメラ
-  debugCamera_ = std::make_unique<DebugCamera>();
-  debugCamera_->Initialize(cameraPos_);
+  debugCamera_ = std::make_unique<Engine::DebugCamera>();
+  debugCamera_->Initialize(config_.cameraPos);
 
   //===========================
   // 拠点（地上から空を見上げる）
   //===========================
   // 空：タイトルと同じ手続き生成の空
-  TextureManager::GetInstance()->LoadTexture("resources/Skybox/Skybox.dds");
-  skybox_ = std::make_unique<Skybox>();
-  skybox_->Initialize(engine_->GetSkyboxRenderer());
-  skybox_->SetTexture("resources/Skybox/Skybox.dds");
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
-  skybox_->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-  skybox_->SetProceduralSky(true);
+  skybox_ = Engine::Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
 
-  ModelManager::GetInstance()->LoadModel("terrain.obj");
+  Engine::ModelManager::GetInstance()->LoadModel("terrain.obj");
 
   // 地面
-  groundObject_ = std::make_unique<Object3d>();
+  groundObject_ = std::make_unique<Engine::Object3d>();
   groundObject_->Initialize(engine_->GetObject3dRenderer());
   groundObject_->SetModel("terrain.obj");
   // 地面を大きく引き伸ばすと草のテクスチャがぼやけるので、繰り返し貼って細かさを保つ
   const float kGroundTextureRepeat = 40.0f;
   groundObject_->SetUVTransform(
-      MakeScaleMatrix({kGroundTextureRepeat, kGroundTextureRepeat, 1.0f}));
+      Engine::MakeScaleMatrix({kGroundTextureRepeat, kGroundTextureRepeat, 1.0f}));
 
   // ドラゴン（羽ばたくボーン付きモデル。見た目は DragonModel で設定）
   dragonModel_ = std::make_unique<DragonModel>();
   dragonModel_->Initialize(engine_->GetObject3dRenderer(),
                            engine_->GetSrvManager());
   dragonObject_ = dragonModel_->GetObject3d();
-  dragonModel_->SetWingStateImmediate(idleWing_);
+  dragonModel_->SetWingStateImmediate(config_.idleWing);
 
   ApplyBaseLayout();
 
@@ -78,16 +100,19 @@ void StageSelectScene::Initialize(EngineBase *engine) {
   engine_->GetObject3dRenderer()->SetDefaultCamera(camera_.get());
 
   // UIのクリアとこのシーン用のUIの準備
-  UIManager::GetInstance()->Load("resources/UI/StageSelectUI.json");
+  Engine::UIManager::GetInstance()->Load("resources/UI/StageSelectUI.json");
 
   // オーディオ読み込み
-  SoundManager::GetInstance()->Load("ui_decide",
-                                    "resources/Sounds/ui_decide.wav");
-  SoundManager::GetInstance()->Load("title_bgm",
-                                    "resources/Sounds/title_bgm.mp3");
+  static constexpr std::array<Engine::SoundManager::SoundAsset, 2> kSounds = {{
+      {"ui_decide", "resources/Sounds/ui_decide.wav"},
+      {"title_bgm", "resources/Sounds/title_bgm.mp3"},
+  }};
+  Engine::SoundManager::GetInstance()->Load(kSounds);
 
   // 出撃前の確認画面
   scoreConfig_.Load();
+  StageBriefing::LoadConfig();
+  UiPlate::LoadConfig();
   briefing_ = std::make_unique<StageBriefing>();
   briefing_->Initialize(engine_->GetSpriteRenderer());
 
@@ -102,11 +127,11 @@ void StageSelectScene::Initialize(EngineBase *engine) {
     gameManager->ClearGameOverReturn();
     gloom_ = 1.0f;
     isBgmPending_ = true;
-    returnSequence_->Start(dragonPos_, dragonRot_, cameraPos_, cameraRot_,
+    returnSequence_->Start(config_.dragonPos, config_.dragonRot, config_.cameraPos, config_.cameraRot,
                            gameManager->GetGameOverProgress());
-    UIManager::GetInstance()->SetGlobalAlpha(0.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(0.0f);
   } else {
-    SoundManager::GetInstance()->PlayBGM("title_bgm");
+    Engine::SoundManager::GetInstance()->PlayBGM("title_bgm");
   }
 }
 
@@ -118,15 +143,15 @@ void StageSelectScene::Finalize() {
 void StageSelectScene::Update() {
 
   // Sound更新
-  SoundManager::GetInstance()->Update();
+  Engine::SoundManager::GetInstance()->Update();
 
   // スプライト（UI）の更新。出撃演出中・確認画面・ゲームオーバーから戻ったときの演出中はメニューを操作させない
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode() &&
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode() &&
                          !isLaunching_ && !returnSequence_->IsActive() &&
                          !briefing_->IsActive()
                      ? engine_->GetInputManager()
                      : nullptr;
-  UIManager::GetInstance()->Update(input);
+  Engine::UIManager::GetInstance()->Update(input);
 
   // デバッグカメラ切り替え
   if (engine_->GetInputManager()->IsTriggerKey(DIK_P)) {
@@ -151,26 +176,26 @@ void StageSelectScene::Update() {
   if (GameManager::GetInstance()->IsGlobalPlayMode() && !isLaunching_ &&
       !returnSequence_->IsActive() && !briefing_->IsActive()) {
     if (MenuInput::IsDecideTriggered(engine_->GetInputManager())) {
-      SoundManager::GetInstance()->PlaySE("ui_decide");
-      std::string selectedName = UIManager::GetInstance()->GetFocusedNodeName();
+      Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
+      std::string selectedName = Engine::UIManager::GetInstance()->GetFocusedNodeName();
 
       // 雲を突き抜ける遷移
       // 雲の量の増え方はノイズの分布で緩急が付くので、イージングは Linear にする
       const float kCloudTransitionSec = 1.0f;
-      const Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
+      const Engine::Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
 
       // ステージを選ぶと、確認画面を出す（出撃を選ぶと、ドラゴンが飛び立つ演出のあとで雲のフェードに入る）
       if (selectedName == "Stage1Text") {
         GameManager::GetInstance()->SetCurrentLevel("level_editor.json");
         briefing_->Start(GameManager::GetInstance()->GetCurrentLevel(),
                          scoreConfig_);
-        UIManager::GetInstance()->SetGlobalAlpha(0.0f);
+        Engine::UIManager::GetInstance()->SetGlobalAlpha(0.0f);
       } else if (selectedName == "BackText") {
         // タイトルも雲の上にあるので、出撃と同じく雲を突き抜けて上昇する
-        SceneManager::GetInstance()->SetNextTransitionFade(
-            kCloudTransitionSec, Fade::FadeType::Cloud, kCloudColor,
-            Fade::EasingType::Linear);
-        SceneManager::GetInstance()->ChangeScene("TITLE");
+        Engine::SceneManager::GetInstance()->SetNextTransitionFade(
+            kCloudTransitionSec, Engine::Fade::FadeType::Cloud, kCloudColor,
+            Engine::Fade::EasingType::Linear);
+        Engine::SceneManager::GetInstance()->ChangeScene("TITLE");
       }
     }
   }
@@ -191,7 +216,7 @@ void StageSelectScene::Update() {
   //=======================
   // カメラの更新
   //=======================
-  const ICamera *activeCamera = nullptr;
+  const Engine::ICamera *activeCamera = nullptr;
 
   if (useDebugCamera_) {
     debugCamera_->Update(*engine_->GetInputManager());
@@ -214,11 +239,11 @@ void StageSelectScene::Update() {
   if (!isLaunching_ && returnSequence_->IsDrivingDragon()) {
     dragonModel_->SetWingState(returnSequence_->GetWingState());
   } else if (!isLaunching_) {
-    dragonModel_->SetWingState(idleWing_);
-  } else if (launchTimer_ < crouchSec_ + crouchHoldSec_) {
-    dragonModel_->SetWingState(crouchWing_);
+    dragonModel_->SetWingState(config_.idleWing);
+  } else if (launchTimer_ < config_.crouchSec + config_.crouchHoldSec) {
+    dragonModel_->SetWingState(config_.crouchWing);
   } else {
-    dragonModel_->SetWingState(leapWing_);
+    dragonModel_->SetWingState(config_.leapWing);
   }
   // 姿勢：出撃演出のかがみ。再出撃の直後は、伏せて見上げる姿勢が抜けきるまで重ねる
   DragonWingAnimator::Gesture gesture =
@@ -235,50 +260,50 @@ void StageSelectScene::Update() {
   if (gloom_ > 0.0f) {
     dragonModel_->SetGlow(returnSequence_->GetGlow());
   }
-  dragonModel_->Update(kWingDeltaTime_);
+  dragonModel_->Update(kWingDeltaTime);
 }
 
 void StageSelectScene::UpdateBriefing() {
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode()
                      ? engine_->GetInputManager()
                      : nullptr;
   briefing_->Update(input);
   switch (briefing_->ConsumeChoice()) {
   case StageBriefing::Choice::Sortie:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     StartLaunch(false);
     break;
   case StageBriefing::Choice::Back:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     break;
   case StageBriefing::Choice::None:
     break;
   }
   // 戻ると決めて板が消えきったら、いつものメニューを出す
   if (!briefing_->IsActive() && !isLaunching_) {
-    UIManager::GetInstance()->SetGlobalAlpha(1.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(1.0f);
   }
 }
 
 void StageSelectScene::UpdateReturn() {
-  Input *input = GameManager::GetInstance()->IsGlobalPlayMode() && !isLaunching_
+  Engine::Input *input = GameManager::GetInstance()->IsGlobalPlayMode() && !isLaunching_
                      ? engine_->GetInputManager()
                      : nullptr;
   returnSequence_->Update(input);
 
   if (isBgmPending_ && returnSequence_->IsMenuShown()) {
-    SoundManager::GetInstance()->PlayBGM("title_bgm");
+    Engine::SoundManager::GetInstance()->PlayBGM("title_bgm");
     isBgmPending_ = false;
   }
 
   switch (returnSequence_->ConsumeChoice()) {
   case StageSelectReturn::Choice::Retry:
     // 同じステージへ、いつもの出撃演出で飛び立つ
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     StartLaunch(true);
     break;
   case StageSelectReturn::Choice::Stay:
-    SoundManager::GetInstance()->PlaySE("ui_decide");
+    Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
     break;
   case StageSelectReturn::Choice::None:
     break;
@@ -286,42 +311,42 @@ void StageSelectScene::UpdateReturn() {
 
   // 拠点に残ると決めてカメラが戻りきったら、いつものメニューを出す
   if (!returnSequence_->IsActive() && !isLaunching_) {
-    UIManager::GetInstance()->SetGlobalAlpha(1.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(1.0f);
   }
 }
 
-void StageSelectScene::UpdateSky(const ICamera *activeCamera) {
+void StageSelectScene::UpdateSky(const Engine::ICamera *activeCamera) {
   // タイトルの「昼」と同じ空。頭上に雲がかかるよう雲量はタイトルより多め
   // gloom_ の分だけ、ゲームオーバーから戻ったときの暗い空へ寄せる
-  const Vector3 kZenith =
-      Lerp(Vector3{0.04f, 0.24f, 0.74f}, gloomZenith_, gloom_);
-  const Vector3 kHorizon =
-      Lerp(Vector3{0.36f, 0.62f, 0.96f}, gloomHorizon_, gloom_);
-  const Vector3 kSunDir = {-0.35f, 0.62f, 0.70f};
-  const Vector3 kSunColor = {1.00f, 0.97f, 0.90f};
-  const float kSunIntensity = Lerp(0.70f, gloomSunIntensity_, gloom_);
-  const float kCloudAmount = Lerp(0.6f, gloomCloudAmount_, gloom_);
-  const float kSkyTimeStep = 1.0f / 60.0f;
+  const Engine::Vector3 kZenith =
+      Engine::Lerp(kDayZenithColor, config_.gloomZenithColor, gloom_);
+  const Engine::Vector3 kHorizon =
+      Engine::Lerp(kDayHorizonColor, config_.gloomHorizonColor, gloom_);
+  const Engine::Vector3 kSunDir = {-0.35f, 0.62f, 0.70f};
+  const Engine::Vector3 kSunColor = {1.00f, 0.97f, 0.90f};
+  const float kSunIntensity = Engine::Lerp(kDaySunIntensity, config_.gloomSunIntensity, gloom_);
+  const float kCloudAmount = Engine::Lerp(kDayCloudAmount, config_.gloomCloudAmount, gloom_);
+  const float kSkyTimeStep = Engine::kFixedDeltaTime;
 
   skyTimer_ += kSkyTimeStep;
   skybox_->SetCamera(activeCamera);
   skybox_->SetSkyColors(kZenith, kHorizon);
-  skybox_->SetSun(Normalize(kSunDir), kSunColor, kSunIntensity, kCloudAmount);
+  skybox_->SetSun(Engine::Normalize(kSunDir), kSunColor, kSunIntensity, kCloudAmount);
   skybox_->SetSkyTime(skyTimer_);
   skybox_->Update();
 
   // ライト：ライトとフォグは全シーン共通の設定なので、このシーンの値で毎フレーム上書きする
   if (auto *dl = engine_->GetObject3dRenderer()->GetDirectionalLightData()) {
-    dl->direction = Normalize({0.55f, -0.45f, 0.65f});
+    dl->direction = Engine::Normalize(kDayLightDirection);
     dl->color = {1.0f, 1.0f, 1.0f, 1.0f};
-    dl->intensity = Lerp(1.05f, gloomLightIntensity_, gloom_);
+    dl->intensity = Engine::Lerp(kDayLightIntensity, config_.gloomLightIntensity, gloom_);
   }
 
   // フォグ：地面の端を地平線の色に溶かして、空との境目を消す
-  FogData fog;
-  fog.color = Vector4(kHorizon.x, kHorizon.y, kHorizon.z, 1.0f);
-  fog.nearDist = 40.0f;
-  fog.farDist = 300.0f;
+  Engine::FogData fog;
+  fog.color = Engine::Vector4(kHorizon.x, kHorizon.y, kHorizon.z, 1.0f);
+  fog.nearDist = kFogNearDist;
+  fog.farDist = kFogFarDist;
   fog.enabled = 1.0f;
   engine_->GetObject3dRenderer()->SetFog(fog);
 
@@ -335,11 +360,11 @@ void StageSelectScene::UpdateSky(const ICamera *activeCamera) {
     } else {
       lightningTime_ += kSkyTimeStep;
     }
-    returnSky_->Update(activeCamera, kSkyTimeStep, lightningTime_, dragonPos_,
-                       dragonRot_.y);
+    returnSky_->Update(activeCamera, kSkyTimeStep, lightningTime_, config_.dragonPos,
+                       config_.dragonRot.y);
     returnSky_->ApplyLighting(engine_->GetObject3dRenderer(), fog,
                               postProcess_.get(), baseExposure_,
-                              dragonRot_.y, gloom_);
+                              config_.dragonRot.y, gloom_);
   } else {
     postProcess_->SetExposure(baseExposure_);
     postProcess_->SetUseBloom(false);
@@ -347,15 +372,15 @@ void StageSelectScene::UpdateSky(const ICamera *activeCamera) {
 }
 
 void StageSelectScene::ApplyBaseLayout() {
-  camera_->SetTranslate(cameraPos_);
-  camera_->SetRotate(cameraRot_);
+  camera_->SetTranslate(config_.cameraPos);
+  camera_->SetRotate(config_.cameraRot);
 
-  groundObject_->SetTranslation(groundPos_);
-  groundObject_->SetScale(groundScale_);
+  groundObject_->SetTranslation(config_.groundPos);
+  groundObject_->SetScale(config_.groundScale);
 
-  dragonObject_->SetTranslation(dragonPos_);
-  dragonObject_->SetRotation(dragonRot_);
-  dragonObject_->SetScale({dragonScale_, dragonScale_, dragonScale_});
+  dragonObject_->SetTranslation(config_.dragonPos);
+  dragonObject_->SetRotation(config_.dragonRot);
+  dragonObject_->SetScale({config_.dragonScale, config_.dragonScale, config_.dragonScale});
 }
 
 void StageSelectScene::StartLaunch(bool isRetry) {
@@ -367,10 +392,10 @@ void StageSelectScene::StartLaunch(bool isRetry) {
   retryCameraPos_ = launchCameraPos_;
   retryCameraRot_ = launchCameraRot_;
   if (isRetry) {
-    const Vector3 viewForward = {std::sin(launchCameraRot_.y), 0.0f,
+    const Engine::Vector3 viewForward = {std::sin(launchCameraRot_.y), 0.0f,
                                  std::cos(launchCameraRot_.y)};
-    launchCameraPos_ += viewForward * -retryPullBack_ +
-                        Vector3{0.0f, retryRaise_, 0.0f};
+    launchCameraPos_ += viewForward * -config_.retryPullBack +
+                        Engine::Vector3{0.0f, config_.retryRaise, 0.0f};
   }
   launchGesture_ = {};
   isLaunching_ = true;
@@ -379,45 +404,45 @@ void StageSelectScene::StartLaunch(bool isRetry) {
 }
 
 void StageSelectScene::UpdateLaunch() {
-  const float kFrameSec = 1.0f / 60.0f;
+  const float kFrameSec = Engine::kFixedDeltaTime;
   launchTimer_ += kFrameSec;
 
   // メニュー：薄くして消す
-  float menuFade = (std::min)(launchTimer_ / menuFadeSec_, 1.0f);
+  float menuFade = (std::min)(launchTimer_ / config_.menuFadeSec, 1.0f);
   // 消えているメニューは出さない
-  UIManager::GetInstance()->SetGlobalAlpha(
-      (std::min)(UIManager::GetInstance()->GetGlobalAlpha(), 1.0f - menuFade));
+  Engine::UIManager::GetInstance()->SetGlobalAlpha(
+      (std::min)(Engine::UIManager::GetInstance()->GetGlobalAlpha(), 1.0f - menuFade));
 
   //===========================
   // S1 かがむ：沈み込みながら機首を下げ、少し止まってためる
   // カメラはその間にドラゴンへ少し寄る
   //===========================
-  float crouchEase = EaseOutQuad((std::min)(launchTimer_ / crouchSec_, 1.0f));
-  Vector3 crouchedPos = dragonPos_ - Vector3{0.0f, crouchDepth_, 0.0f};
-  Vector3 dragonPos = Lerp(dragonPos_, crouchedPos, crouchEase);
+  float crouchEase = Engine::EaseOutQuad((std::min)(launchTimer_ / config_.crouchSec, 1.0f));
+  Engine::Vector3 crouchedPos = config_.dragonPos - Engine::Vector3{0.0f, config_.crouchDepth, 0.0f};
+  Engine::Vector3 dragonPos = Engine::Lerp(config_.dragonPos, crouchedPos, crouchEase);
   // 再出撃の直後は、伏せて沈んでいた高さから起き上がる
   if (returnSequence_->IsActive()) {
     dragonPos.y = (std::min)(dragonPos.y,
                              returnSequence_->GetDragonPosition().y);
   }
   // 姿勢：伏せの姿勢を混ぜて脚を曲げ、頭を下げて翼をすぼめる。飛び立つと抜ける
-  float crouchTotalSec = crouchSec_ + crouchHoldSec_;
+  float crouchTotalSec = config_.crouchSec + config_.crouchHoldSec;
   const float crouchRelease =
-      1.0f - EaseOutQuad(std::clamp(
-                 (launchTimer_ - crouchTotalSec) / crouchReleaseSec_,
+      1.0f - Engine::EaseOutQuad(std::clamp(
+                 (launchTimer_ - crouchTotalSec) / config_.crouchReleaseSec,
                  0.0f, 1.0f));
   launchGesture_ = {};
-  launchGesture_.lie = crouchLie_ * crouchEase * crouchRelease;
-  launchGesture_.crouch = crouchGesture_ * crouchEase * crouchRelease;
-  Vector3 dragonRot = dragonRot_;
-  dragonRot.x += crouchPitch_ * crouchEase;
+  launchGesture_.lie = config_.crouchLie * crouchEase * crouchRelease;
+  launchGesture_.crouch = config_.crouchGesture * crouchEase * crouchRelease;
+  Engine::Vector3 dragonRot = config_.dragonRot;
+  dragonRot.x += config_.crouchPitch * crouchEase;
 
   float dollyEase =
-      EaseInOutQuad((std::min)(launchTimer_ / crouchTotalSec, 1.0f));
-  Vector3 toDragon = Normalize(dragonPos_ - launchCameraPos_);
-  Vector3 cameraPos =
-      launchCameraPos_ + toDragon * (dollyDistance_ * dollyEase);
-  Vector3 cameraRot = launchCameraRot_;
+      Engine::EaseInOutQuad((std::min)(launchTimer_ / crouchTotalSec, 1.0f));
+  Engine::Vector3 toDragon = Engine::Normalize(config_.dragonPos - launchCameraPos_);
+  Engine::Vector3 cameraPos =
+      launchCameraPos_ + toDragon * (config_.dollyDistance * dollyEase);
+  Engine::Vector3 cameraRot = launchCameraRot_;
 
   float flightTime = launchTimer_ - crouchTotalSec;
   if (flightTime > 0.0f) {
@@ -427,62 +452,62 @@ void StageSelectScene::UpdateLaunch() {
     // 速度は跳ねた瞬間の v0 から、時定数 τ で一定の速度 vc へなめらかに落ちる
     //===========================
     float height =
-        cruiseSpeed_ * flightTime +
-        (leapSpeed_ - cruiseSpeed_) * leapDecaySec_ *
-            (1.0f - std::exp(-flightTime / leapDecaySec_));
-    Vector3 heading = {std::sin(dragonRot_.y), 0.0f, std::cos(dragonRot_.y)};
-    dragonPos = crouchedPos + Vector3{0.0f, height, 0.0f} +
-                heading * (height * forwardRatio_);
+        config_.cruiseSpeed * flightTime +
+        (config_.leapSpeed - config_.cruiseSpeed) * config_.leapDecaySec *
+            (1.0f - std::exp(-flightTime / config_.leapDecaySec));
+    Engine::Vector3 heading = {std::sin(config_.dragonRot.y), 0.0f, std::cos(config_.dragonRot.y)};
+    dragonPos = crouchedPos + Engine::Vector3{0.0f, height, 0.0f} +
+                heading * (height * config_.forwardRatio);
 
     // 機首：かがんだ角度から上昇の角度へ
     float pitchEase =
-        EaseOutCubic((std::min)(flightTime / pitchUpSec_, 1.0f));
+        Engine::EaseOutCubic((std::min)(flightTime / config_.pitchUpSec, 1.0f));
     dragonRot.x =
-        Lerp(dragonRot_.x + crouchPitch_, flightPitch_, pitchEase);
+        Engine::Lerp(config_.dragonRot.x + config_.crouchPitch, config_.flightPitch, pitchEase);
 
     // カメラ：ドラゴンの移動量の一部だけついて行き（クレーン）、ドラゴンより少し下を見る
-    cameraPos += (dragonPos - crouchedPos) * craneFollow_;
+    cameraPos += (dragonPos - crouchedPos) * config_.craneFollow;
     float turnEase =
-        EaseInOutQuad((std::min)(flightTime / cameraTurnSec_, 1.0f));
-    Vector3 lookTarget =
-        dragonPos - Vector3{0.0f, lookBelowDragon_ * turnEase, 0.0f};
-    Vector3 lookRot = LookRotation(cameraPos, lookTarget);
-    cameraRot.x = LerpAngle(launchCameraRot_.x, lookRot.x, turnEase);
-    cameraRot.y = LerpAngle(launchCameraRot_.y, lookRot.y, turnEase);
+        Engine::EaseInOutQuad((std::min)(flightTime / config_.cameraTurnSec, 1.0f));
+    Engine::Vector3 lookTarget =
+        dragonPos - Engine::Vector3{0.0f, config_.lookBelowDragon * turnEase, 0.0f};
+    Engine::Vector3 lookRot = Engine::LookRotation(cameraPos, lookTarget);
+    cameraRot.x = Engine::LerpAngle(launchCameraRot_.x, lookRot.x, turnEase);
+    cameraRot.y = Engine::LerpAngle(launchCameraRot_.y, lookRot.y, turnEase);
 
     // 跳ねた瞬間の揺れ：2つの周波数のsinでずらし、残り時間の2乗で弱める
     float shakeRemain =
-        1.0f - (std::min)(flightTime / leapShakeSec_, 1.0f);
-    float shakePower = leapShake_ * shakeRemain * shakeRemain;
-    cameraPos += Vector3{std::sin(flightTime * 53.0f),
-                         std::sin(flightTime * 71.0f + 1.3f), 0.0f} *
+        1.0f - (std::min)(flightTime / config_.leapShakeSec, 1.0f);
+    float shakePower = config_.leapShake * shakeRemain * shakeRemain;
+    cameraPos += Engine::Vector3{std::sin(flightTime * kLeapShakeFreqX),
+                         std::sin(flightTime * kLeapShakeFreqY + kLeapShakePhaseY), 0.0f} *
                  shakePower;
 
     //===========================
     // S3 雲のフェード：雲が画面の上から覆う。空が暗いとき（ゲームオーバーから戻ったとき）は暗い雲
     //===========================
-    if (!hasRequestedSceneChange_ && flightTime >= flightSec_) {
+    if (!hasRequestedSceneChange_ && flightTime >= config_.flightSec) {
       if (gloom_ > 0.0f) {
-        DarkCloudTransition::SetNext(cloudFadeSec_, Fade::FadeType::Cloud);
+        DarkCloudTransition::SetNext(config_.cloudFadeSec, Engine::Fade::FadeType::Cloud);
       } else {
-        const Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        SceneManager::GetInstance()->SetNextTransitionFade(
-            cloudFadeSec_, Fade::FadeType::Cloud, kCloudColor,
-            Fade::EasingType::Linear);
+        const Engine::Vector4 kCloudColor = {1.0f, 1.0f, 1.0f, 1.0f};
+        Engine::SceneManager::GetInstance()->SetNextTransitionFade(
+            config_.cloudFadeSec, Engine::Fade::FadeType::Cloud, kCloudColor,
+            Engine::Fade::EasingType::Linear);
       }
-      SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
+      Engine::SceneManager::GetInstance()->ChangeScene("GAMEPLAY");
       hasRequestedSceneChange_ = true;
     }
   }
 
   // 再出撃のときは、選んだ瞬間のカメラから、かがみ終わるまでに出撃演出のカメラへ寄せる
   if (isRetryLaunch_) {
-    const float retryBlend = EaseInOutCubic(
+    const float retryBlend = Engine::EaseInOutCubic(
         (std::min)(launchTimer_ / crouchTotalSec, 1.0f));
-    cameraPos = Lerp(retryCameraPos_, cameraPos, retryBlend);
-    cameraRot = {LerpAngle(retryCameraRot_.x, cameraRot.x, retryBlend),
-                 LerpAngle(retryCameraRot_.y, cameraRot.y, retryBlend),
-                 LerpAngle(retryCameraRot_.z, cameraRot.z, retryBlend)};
+    cameraPos = Engine::Lerp(retryCameraPos_, cameraPos, retryBlend);
+    cameraRot = {Engine::LerpAngle(retryCameraRot_.x, cameraRot.x, retryBlend),
+                 Engine::LerpAngle(retryCameraRot_.y, cameraRot.y, retryBlend),
+                 Engine::LerpAngle(retryCameraRot_.z, cameraRot.z, retryBlend)};
   }
 
   dragonObject_->SetTranslation(dragonPos);
@@ -514,7 +539,7 @@ void StageSelectScene::Draw3D() {
 
 void StageSelectScene::Draw2D() {
   // ここから下で2DオブジェクトのDrawを呼ぶ
-  UIManager::GetInstance()->Draw();
+  Engine::UIManager::GetInstance()->Draw();
   briefing_->Draw();
   returnSequence_->Draw();
 }
@@ -522,66 +547,66 @@ void StageSelectScene::Draw2D() {
 void StageSelectScene::DrawEditorUI() {
 #ifdef USE_IMGUI
   ImGui::Begin("Stage Select Base");
-  ImGui::DragFloat3("Camera Pos", &cameraPos_.x, 0.05f);
-  ImGui::DragFloat3("Camera Rot", &cameraRot_.x, 0.005f);
-  ImGui::DragFloat3("Dragon Pos", &dragonPos_.x, 0.05f);
-  ImGui::DragFloat3("Dragon Rot", &dragonRot_.x, 0.01f);
-  ImGui::DragFloat("Dragon Scale", &dragonScale_, 0.01f);
-  ImGui::DragFloat4("Idle Wing", &idleWing_.strength, 0.01f, -1.0f, 4.0f);
-  ImGui::DragFloat4("Crouch Wing", &crouchWing_.strength, 0.01f, -1.0f, 4.0f);
-  ImGui::DragFloat4("Leap Wing", &leapWing_.strength, 0.01f, -1.0f, 4.0f);
-  ImGui::SliderFloat("Leap Wing Pose", &leapWing_.pose, 0.0f, 1.0f);
-  ImGui::SliderFloat("Leap Wing Hover", &leapWing_.hover, 0.0f, 1.0f);
-  ImGui::DragFloat3("Ground Pos", &groundPos_.x, 0.1f);
-  ImGui::DragFloat3("Ground Scale", &groundScale_.x, 0.1f);
+  ImGui::DragFloat3("Camera Pos", &config_.cameraPos.x, 0.05f);
+  ImGui::DragFloat3("Camera Rot", &config_.cameraRot.x, 0.005f);
+  ImGui::DragFloat3("Dragon Pos", &config_.dragonPos.x, 0.05f);
+  ImGui::DragFloat3("Dragon Rot", &config_.dragonRot.x, 0.01f);
+  ImGui::DragFloat("Dragon Scale", &config_.dragonScale, 0.01f);
+  ImGui::DragFloat4("Idle Wing", &config_.idleWing.strength, 0.01f, -1.0f, 4.0f);
+  ImGui::DragFloat4("Crouch Wing", &config_.crouchWing.strength, 0.01f, -1.0f, 4.0f);
+  ImGui::DragFloat4("Leap Wing", &config_.leapWing.strength, 0.01f, -1.0f, 4.0f);
+  ImGui::SliderFloat("Leap Wing Pose", &config_.leapWing.pose, 0.0f, 1.0f);
+  ImGui::SliderFloat("Leap Wing Hover", &config_.leapWing.hover, 0.0f, 1.0f);
+  ImGui::DragFloat3("Ground Pos", &config_.groundPos.x, 0.1f);
+  ImGui::DragFloat3("Ground Scale", &config_.groundScale.x, 0.1f);
 
   ImGui::SeparatorText("Launch");
   if (ImGui::Button("Reset Launch")) {
     isLaunching_ = false;
-    UIManager::GetInstance()->SetGlobalAlpha(1.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(1.0f);
   }
   ImGui::Text("Time %.2f", launchTimer_);
-  ImGui::DragFloat("Menu Fade Sec", &menuFadeSec_, 0.01f, 0.01f, 2.0f);
-  ImGui::DragFloat("Crouch Sec", &crouchSec_, 0.01f, 0.01f, 2.0f);
-  ImGui::DragFloat("Crouch Hold Sec", &crouchHoldSec_, 0.01f, 0.0f, 2.0f);
-  ImGui::DragFloat("Crouch Depth", &crouchDepth_, 0.01f);
-  ImGui::SliderFloat("Crouch Lie", &crouchLie_, 0.0f, 1.0f);
-  ImGui::SliderFloat("Crouch Gesture", &crouchGesture_, 0.0f, 1.0f);
-  ImGui::DragFloat("Crouch Release Sec", &crouchReleaseSec_, 0.01f, 0.01f, 1.0f);
-  ImGui::DragFloat("Retry Pull Back", &retryPullBack_, 0.05f, 0.0f, 20.0f);
-  ImGui::DragFloat("Retry Raise", &retryRaise_, 0.05f, -2.0f, 5.0f);
-  ImGui::DragFloat("Crouch Pitch", &crouchPitch_, 0.01f);
-  ImGui::DragFloat("Dolly Distance", &dollyDistance_, 0.05f);
-  ImGui::DragFloat("Flight Sec", &flightSec_, 0.05f, 0.1f, 5.0f);
-  ImGui::DragFloat("Leap Speed", &leapSpeed_, 0.1f);
-  ImGui::DragFloat("Cruise Speed", &cruiseSpeed_, 0.1f);
-  ImGui::DragFloat("Leap Decay Sec", &leapDecaySec_, 0.01f, 0.01f, 1.0f);
-  ImGui::DragFloat("Forward Ratio", &forwardRatio_, 0.01f);
-  ImGui::SliderFloat("Flight Pitch", &flightPitch_, -1.5f, 0.0f);
-  ImGui::DragFloat("Pitch Up Sec", &pitchUpSec_, 0.01f, 0.01f, 2.0f);
-  ImGui::SliderFloat("Crane Follow", &craneFollow_, 0.0f, 1.0f);
-  ImGui::DragFloat("Camera Turn Sec", &cameraTurnSec_, 0.01f, 0.01f, 2.0f);
-  ImGui::DragFloat("Look Below Dragon", &lookBelowDragon_, 0.05f);
-  ImGui::DragFloat("Leap Shake", &leapShake_, 0.01f);
-  ImGui::DragFloat("Leap Shake Sec", &leapShakeSec_, 0.01f, 0.01f, 2.0f);
-  ImGui::DragFloat("Cloud Fade Sec", &cloudFadeSec_, 0.05f, 0.1f, 3.0f);
+  ImGui::DragFloat("Menu Fade Sec", &config_.menuFadeSec, 0.01f, 0.01f, 2.0f);
+  ImGui::DragFloat("Crouch Sec", &config_.crouchSec, 0.01f, 0.01f, 2.0f);
+  ImGui::DragFloat("Crouch Hold Sec", &config_.crouchHoldSec, 0.01f, 0.0f, 2.0f);
+  ImGui::DragFloat("Crouch Depth", &config_.crouchDepth, 0.01f);
+  ImGui::SliderFloat("Crouch Lie", &config_.crouchLie, 0.0f, 1.0f);
+  ImGui::SliderFloat("Crouch Gesture", &config_.crouchGesture, 0.0f, 1.0f);
+  ImGui::DragFloat("Crouch Release Sec", &config_.crouchReleaseSec, 0.01f, 0.01f, 1.0f);
+  ImGui::DragFloat("Retry Pull Back", &config_.retryPullBack, 0.05f, 0.0f, 20.0f);
+  ImGui::DragFloat("Retry Raise", &config_.retryRaise, 0.05f, -2.0f, 5.0f);
+  ImGui::DragFloat("Crouch Pitch", &config_.crouchPitch, 0.01f);
+  ImGui::DragFloat("Dolly Distance", &config_.dollyDistance, 0.05f);
+  ImGui::DragFloat("Flight Sec", &config_.flightSec, 0.05f, 0.1f, 5.0f);
+  ImGui::DragFloat("Leap Speed", &config_.leapSpeed, 0.1f);
+  ImGui::DragFloat("Cruise Speed", &config_.cruiseSpeed, 0.1f);
+  ImGui::DragFloat("Leap Decay Sec", &config_.leapDecaySec, 0.01f, 0.01f, 1.0f);
+  ImGui::DragFloat("Forward Ratio", &config_.forwardRatio, 0.01f);
+  ImGui::SliderFloat("Flight Pitch", &config_.flightPitch, -1.5f, 0.0f);
+  ImGui::DragFloat("Pitch Up Sec", &config_.pitchUpSec, 0.01f, 0.01f, 2.0f);
+  ImGui::SliderFloat("Crane Follow", &config_.craneFollow, 0.0f, 1.0f);
+  ImGui::DragFloat("Camera Turn Sec", &config_.cameraTurnSec, 0.01f, 0.01f, 2.0f);
+  ImGui::DragFloat("Look Below Dragon", &config_.lookBelowDragon, 0.05f);
+  ImGui::DragFloat("Leap Shake", &config_.leapShake, 0.01f);
+  ImGui::DragFloat("Leap Shake Sec", &config_.leapShakeSec, 0.01f, 0.01f, 2.0f);
+  ImGui::DragFloat("Cloud Fade Sec", &config_.cloudFadeSec, 0.05f, 0.1f, 3.0f);
 
   ImGui::SeparatorText("Game Over Return");
   if (ImGui::Button("Replay Return") && !isLaunching_) {
     const float kPreviewProgress = 0.62f;
     gloom_ = 1.0f;
-    returnSequence_->Start(dragonPos_, dragonRot_, cameraPos_, cameraRot_,
+    returnSequence_->Start(config_.dragonPos, config_.dragonRot, config_.cameraPos, config_.cameraRot,
                            kPreviewProgress);
-    UIManager::GetInstance()->SetGlobalAlpha(0.0f);
+    Engine::UIManager::GetInstance()->SetGlobalAlpha(0.0f);
   }
   ImGui::SliderFloat("Gloom", &gloom_, 0.0f, 1.0f);
-  ImGui::ColorEdit3("Gloom Zenith", &gloomZenith_.x);
-  ImGui::ColorEdit3("Gloom Horizon", &gloomHorizon_.x);
-  ImGui::DragFloat("Gloom Sun Intensity", &gloomSunIntensity_, 0.01f, 0.0f,
+  ImGui::ColorEdit3("Gloom Zenith", &config_.gloomZenithColor.x);
+  ImGui::ColorEdit3("Gloom Horizon", &config_.gloomHorizonColor.x);
+  ImGui::DragFloat("Gloom Sun Intensity", &config_.gloomSunIntensity, 0.01f, 0.0f,
                    2.0f);
-  ImGui::DragFloat("Gloom Cloud Amount", &gloomCloudAmount_, 0.01f, 0.0f,
+  ImGui::DragFloat("Gloom Cloud Amount", &config_.gloomCloudAmount, 0.01f, 0.0f,
                    1.0f);
-  ImGui::DragFloat("Gloom Light Intensity", &gloomLightIntensity_, 0.01f,
+  ImGui::DragFloat("Gloom Light Intensity", &config_.gloomLightIntensity, 0.01f,
                    0.0f, 2.0f);
   returnSequence_->DrawImGui();
   if (ImGui::CollapsingHeader("Return Sky And Light")) {
@@ -589,6 +614,12 @@ void StageSelectScene::DrawEditorUI() {
   }
   if (ImGui::CollapsingHeader("Dragon Wing Config")) {
     dragonModel_->GetWingAnimator().DrawImGui();
+  }
+  if (ImGui::CollapsingHeader("Stage Select Config")) {
+    DrawConfigImGui(kStageSelectConfigPath, config_);
+  }
+  if (ImGui::CollapsingHeader("Briefing Config")) {
+    StageBriefing::DrawConfigImGui();
   }
   ImGui::End();
 #endif

@@ -1,6 +1,8 @@
 #include "Render/Primitive/Ring.h"
 #include <cassert>
 
+namespace Engine {
+
 void Ring::Build(uint32_t divide, float outerRadius, float innerRadius) {
 	divide_ = divide;
 	outerRadius_ = outerRadius;
@@ -52,3 +54,5 @@ void Ring::Build(uint32_t divide, float outerRadius, float innerRadius) {
 		vertices_.push_back(v4);
 	}
 }
+
+} // namespace Engine

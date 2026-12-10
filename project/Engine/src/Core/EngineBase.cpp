@@ -9,6 +9,8 @@
 #include <cassert>
 #include <xaudio2.h>
 
+namespace Engine {
+
 EngineBase::~EngineBase() = default;
 
 void EngineBase::Initialize() {
@@ -127,26 +129,6 @@ void EngineBase::Finalize() {
   LineRenderer::GetInstance()->Finalize();
   TrailRenderer::GetInstance()->Finalize();
 
-  // delete input_;
-  // input_ = nullptr;
-
-  // delete srvManager_;
-  // srvManager_ = nullptr;
-
-  // delete object3dRenderer_;
-  // object3dRenderer_ = nullptr;
-
-  // delete spriteRenderer_;
-  // spriteRenderer_ = nullptr;
-
-  // delete dx12Core_;
-  // dx12Core_ = nullptr;
-
-  // windowSystem_->Finalize();
-
-  // delete windowSystem_;
-  // windowSystem_ = nullptr;
-
   input_.reset();
   object3dRenderer_.reset();
   tiledLightCuller_.reset();
@@ -165,8 +147,6 @@ void EngineBase::Finalize() {
   }
 
 #ifdef _DEBUG
-  // delete leakChecker_;
-  // leakChecker_ = nullptr;
   leakChecker_.reset();
 #endif
 }
@@ -231,3 +211,5 @@ void EngineBase::Run() {
 
   Finalize();
 }
+
+} // namespace Engine

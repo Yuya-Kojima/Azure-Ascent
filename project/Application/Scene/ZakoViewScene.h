@@ -6,11 +6,13 @@
 #include <string>
 #include <vector>
 
+namespace Engine {
 class DebugCamera;
+}
 class Enemy;
-class GameCamera;
-class Object3d;
-class Skybox;
+namespace Engine { class GameCamera; }
+namespace Engine { class Object3d; }
+namespace Engine { class Skybox; }
 class StageLighting;
 
 /// <summary>
@@ -18,14 +20,14 @@ class StageLighting;
 /// ゲームと同じ画角・光・空の前に、プレハブから作った敵を画面での大きさを決めて並べる
 /// 体・光・ふちの光の色と強さをその場で変え、プレハブに保存できる
 /// </summary>
-class ZakoViewScene : public BaseScene {
+class ZakoViewScene : public Engine::BaseScene {
 
 public: // メンバ関数
   // unique_ptr<Enemy> などを前方宣言のまま持つため、コンストラクタとデストラクタは .cpp で定義する
   ZakoViewScene();
   ~ZakoViewScene() override;
 
-  void Initialize(EngineBase *engine) override;
+  void Initialize(Engine::EngineBase *engine) override;
   void Finalize() override;
   void Update() override;
   void Draw() override;
@@ -51,11 +53,11 @@ private: // 型
 
   // 体・光・ふちの光の見た目（A と B で共通）
   struct Look {
-    Vector3 bodyColor = {0.12f, 0.14f, 0.18f};
-    Vector3 rimColor = {0.485f, 0.565f, 0.672f};
+    Engine::Vector3 bodyColor = {0.12f, 0.14f, 0.18f};
+    Engine::Vector3 rimColor = {0.485f, 0.565f, 0.672f};
     float rimIntensity = 1.0f;
     float rimPower = 2.5f;
-    Vector3 lightColor = {1.0f, 0.102f, 0.023f};
+    Engine::Vector3 lightColor = {1.0f, 0.102f, 0.023f};
     float lightIntensity = 3.0f;
     bool whiteHitFlash = false; // 被弾の色を白にするか（false で赤）
   };
@@ -63,7 +65,7 @@ private: // 型
   // 並べた敵1体分
   struct Placed {
     std::unique_ptr<Enemy> enemy = nullptr;
-    Vector3 offset = {0.0f, 0.0f, 0.0f}; // 並べ方の中心からの位置
+    Engine::Vector3 offset = {0.0f, 0.0f, 0.0f}; // 並べ方の中心からの位置
     bool isArrow = false;                // B くさびか
   };
 
@@ -100,21 +102,21 @@ private: // メンバ関数
 
 private: // メンバ変数
   // ゲームと同じ画角のカメラ（原点から +Z を見る）
-  std::unique_ptr<GameCamera> camera_ = nullptr;
+  std::unique_ptr<Engine::GameCamera> camera_ = nullptr;
 
   // まわりを見るための自由カメラ（右ドラッグで回転、WASDで移動。画角はゲームと違う）
-  std::unique_ptr<DebugCamera> debugCamera_ = nullptr;
+  std::unique_ptr<Engine::DebugCamera> debugCamera_ = nullptr;
   bool useDebugCamera_ = false;
 
   // 空と、空・光・霧・ポストエフェクトの設定（ゲームと同じ設定ファイルを読む）
-  std::unique_ptr<Skybox> skybox_ = nullptr;
+  std::unique_ptr<Engine::Skybox> skybox_ = nullptr;
   std::unique_ptr<StageLighting> lighting_ = nullptr;
   float skyTime_ = 0.0f;
 
   // 敵の後ろに置く背景の板（ライティングなしで色をそのまま出す）
-  std::unique_ptr<Object3d> backdrop_ = nullptr;
+  std::unique_ptr<Engine::Object3d> backdrop_ = nullptr;
   bool showBackdrop_ = true;
-  Vector3 backdropColor_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 backdropColor_ = {0.0f, 0.0f, 0.0f};
 
   // 並べた敵
   std::vector<Placed> placed_;
@@ -145,5 +147,5 @@ private:
   /*ポインタ参照
   ------------------*/
   // エンジン
-  EngineBase *engine_ = nullptr;
+  Engine::EngineBase *engine_ = nullptr;
 };

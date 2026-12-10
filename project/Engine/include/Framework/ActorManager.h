@@ -9,6 +9,8 @@
 #include <string>
 #include <functional>
 
+namespace Engine {
+
 /// <summary>
 /// すべてのActorを一括管理するマネージャークラス（シングルトン）
 /// </summary>
@@ -49,7 +51,7 @@ public:
     /// <summary>
     /// 条件に一致するActorを削除フラグ(Destroy)を立てる
     /// </summary>
-    void ClearActorsIf(std::function<bool(BaseActor*)> condition);
+    void ClearActorsIf(const std::function<bool(BaseActor*)> &condition);
 
     /// <summary>
     /// 指定したタグを持つ最初のActorを取得する
@@ -78,3 +80,5 @@ private:
     // 型ごとの、使い終わった Actor をしまう入れ物
     std::unordered_map<std::type_index, std::unique_ptr<IActorPool>> pools_;
 };
+
+} // namespace Engine

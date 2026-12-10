@@ -1,26 +1,29 @@
 #include "BehaviorMeteor.h"
+#include "Core/GameTime.h"
 #include "Actor/Enemy.h"
 #include "Actor/Player.h"
 #include "Camera/RailCamera.h"
+#include "Math/MathUtil.h"
 #include <cmath>
 
 BehaviorMeteor::BehaviorMeteor() : stateTimer_(0.0f) {}
+BehaviorMeteor::BehaviorMeteor(Config config) : config_(config), stateTimer_(0.0f) {}
 
 void BehaviorMeteor::Update(Enemy* enemy) {
   if (!enemy) return;
 
-  stateTimer_ += 1.0f / 60.0f;
+  stateTimer_ += Engine::kFixedDeltaTime;
 
   auto camera = enemy->GetCamera();
   auto player = enemy->GetPlayer();
   if (!camera || !player) return;
 
-  Vector3 currentCameraPos = camera->GetTranslate();
+  Engine::Vector3 currentCameraPos = camera->GetTranslate();
   if (isFirstFrame_) {
     previousCameraPos_ = currentCameraPos;
     isFirstFrame_ = false;
   }
-  Vector3 cameraDelta = {
+  Engine::Vector3 cameraDelta = {
       currentCameraPos.x - previousCameraPos_.x,
       currentCameraPos.y - previousCameraPos_.y,
       currentCameraPos.z - previousCameraPos_.z
@@ -29,42 +32,28 @@ void BehaviorMeteor::Update(Enemy* enemy) {
 
   if (state_ == State::Wait) {
     // 待機中はカメラ相対位置を維持
-    const Vector3& cameraPos = enemy->GetBasePosition();
-    const Vector3& cameraRight = enemy->GetBaseRight();
-    const Vector3& cameraUp = enemy->GetBaseUp();
-    const Vector3& cameraForward = enemy->GetBaseForward();
-    const Vector3& spawnOffset = enemy->GetSpawnOffset();
-
-    enemy->GetTransform().translate =
-        cameraPos +
-        Vector3{cameraRight.x * spawnOffset.x, cameraRight.y * spawnOffset.x, cameraRight.z * spawnOffset.x} +
-        Vector3{cameraUp.x * spawnOffset.y, cameraUp.y * spawnOffset.y, cameraUp.z * spawnOffset.y} +
-        Vector3{cameraForward.x * spawnOffset.z, cameraForward.y * spawnOffset.z, cameraForward.z * spawnOffset.z};
+    enemy->GetTransform().translate = enemy->BaseToWorld(enemy->GetSpawnOffset());
 
     // プレイヤーの方を向く
-    Vector3 playerPos = player->GetTransform().translate;
-    Vector3 myPos = enemy->GetTransform().translate;
-    Vector3 dirToPlayer = {
+    Engine::Vector3 playerPos = player->GetTransform().translate;
+    Engine::Vector3 myPos = enemy->GetTransform().translate;
+    Engine::Vector3 dirToPlayer = {
         playerPos.x - myPos.x,
         playerPos.y - myPos.y,
         playerPos.z - myPos.z
     };
     enemy->GetTransform().rotate.y = std::atan2(dirToPlayer.x, dirToPlayer.z);
 
-    // 1秒後に突撃開始
-    if (stateTimer_ >= 1.0f) {
+    // waitSeconds 後に突撃開始
+    if (stateTimer_ >= config_.waitSeconds) {
       state_ = State::Charge;
       stateTimer_ = 0.0f;
       
       // 突撃速度の計算
-      float dist = std::sqrt(dirToPlayer.x * dirToPlayer.x + dirToPlayer.y * dirToPlayer.y + dirToPlayer.z * dirToPlayer.z);
-      if (dist > 0.001f) {
-        float chargeSpeed = enemy->GetSpeed() * 5.0f; // かなり速い
-        chargeVelocity_ = {
-            (dirToPlayer.x / dist) * chargeSpeed,
-            (dirToPlayer.y / dist) * chargeSpeed,
-            (dirToPlayer.z / dist) * chargeSpeed
-        };
+      constexpr float kMinDirectionLength = 0.001f; // 向きとして扱える最小の長さ
+      if (Length(dirToPlayer) > kMinDirectionLength) {
+        float chargeSpeed = enemy->GetSpeed() * config_.chargeSpeedScale;
+        chargeVelocity_ = Normalize(dirToPlayer) * chargeSpeed;
       }
     }
   } else if (state_ == State::Charge) {

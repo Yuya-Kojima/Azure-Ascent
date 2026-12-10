@@ -4,7 +4,9 @@
 #include "Core/SrvManager.h"
 #include <algorithm>
 
-SkinCluster CreateSkinCluster(Dx12Core* dx12Core, SrvManager* srvManager, const Skeleton& skeleton, Model* model) {
+namespace Engine {
+
+SkinCluster CreateSkinCluster(Engine::Dx12Core* dx12Core, Engine::SrvManager* srvManager, const Skeleton& skeleton, Model* model) {
     SkinCluster skinCluster;
     const Model::ModelData& modelData = model->GetModelData();
 
@@ -37,7 +39,7 @@ SkinCluster CreateSkinCluster(Dx12Core* dx12Core, SrvManager* srvManager, const 
 
     // 5. InverseBindPoseMatrixの保存領域を作成して、単位行列で埋める
     skinCluster.inverseBindPoseMatrices.resize(skeleton.joints.size());
-    std::generate(skinCluster.inverseBindPoseMatrices.begin(), skinCluster.inverseBindPoseMatrices.end(), MakeIdentity4x4);
+    std::generate(skinCluster.inverseBindPoseMatrices.begin(), skinCluster.inverseBindPoseMatrices.end(), Engine::MakeIdentity4x4);
 
     // 6. ModelDataのSkinCluster情報を解析してInfluenceの中身を埋める
     for (const auto& jointWeight : modelData.skinClusterData) {
@@ -84,7 +86,7 @@ SkinCluster CreateSkinCluster(Dx12Core* dx12Core, SrvManager* srvManager, const 
     skinCluster.skinnedVertexBufferView.StrideInBytes = sizeof(Model::VertexData);
 
     // 11. SkinningInformation (CBV) を作成 (256バイトアラインメント)
-    UINT cbvSize = (sizeof(SkinningInformation) + 255) & ~255;
+    UINT cbvSize = Engine::AlignConstantBufferSize(sizeof(SkinningInformation));
     skinCluster.skinningInformationResource = dx12Core->CreateBufferResource(cbvSize);
     SkinningInformation* mappedInfo = nullptr;
     skinCluster.skinningInformationResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfo));
@@ -100,10 +102,12 @@ void Update(SkinCluster& skinCluster, const Skeleton& skeleton) {
         
         // パレットの位置用行列を計算： 初期姿勢の逆行列 * 現在のアニメーション姿勢行列
         skinCluster.mappedPalette[jointIndex].skeletonSpaceMatrix =
-            Multiply(skinCluster.inverseBindPoseMatrices[jointIndex], skeleton.joints[jointIndex].skeletonSpaceMatrix);
+            Engine::Multiply(skinCluster.inverseBindPoseMatrices[jointIndex], skeleton.joints[jointIndex].skeletonSpaceMatrix);
         
         // パレットの法線用行列を計算： 位置用行列の逆転置行列
         skinCluster.mappedPalette[jointIndex].skeletonSpaceInverseTransposeMatrix =
-            Transpose(Inverse(skinCluster.mappedPalette[jointIndex].skeletonSpaceMatrix));
+            Engine::Transpose(Engine::Inverse(skinCluster.mappedPalette[jointIndex].skeletonSpaceMatrix));
     }
 }
+
+} // namespace Engine

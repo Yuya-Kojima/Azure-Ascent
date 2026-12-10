@@ -5,6 +5,8 @@
 #pragma comment(lib, "dinput8.lib")
 #pragma comment(lib, "dxguid.lib")
 
+namespace Engine {
+
 void InputKeyState::Initialize(WindowSystem *windowSystem) {
 
   this->windowSystem_ = windowSystem;
@@ -66,3 +68,5 @@ bool InputKeyState::IsTriggerKey(BYTE dik) const {
 bool InputKeyState::IsReleaseKey(BYTE dik) const {
   return !key_[dik] && preKey_[dik];
 }
+
+} // namespace Engine

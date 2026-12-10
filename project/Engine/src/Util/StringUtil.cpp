@@ -1,6 +1,8 @@
 #include "Util/StringUtil.h"
 #include <Windows.h>
 
+namespace Engine {
+
 namespace StringUtil {
 std::wstring ConvertString(const std::string &str) {
   if (str.empty()) {
@@ -38,3 +40,5 @@ std::string ConvertString(const std::wstring &str) {
   return result;
 }
 } // namespace StringUtil
+
+} // namespace Engine

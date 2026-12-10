@@ -5,10 +5,12 @@
 #include <cstdint>
 #include <vector>
 
+namespace Engine {
+
 class Ring {
 
 public:
-	const std::vector<VertexData>& GetVertices() const { return vertices_; }
+	const std::vector<Engine::VertexData>& GetVertices() const { return vertices_; }
 	uint32_t GetVertexCount() const { return static_cast<uint32_t>(vertices_.size()); }
 
 	uint32_t GetDivide() const { return divide_; }
@@ -22,6 +24,7 @@ private:
 	float outerRadius_ = 1.0f;
 	float innerRadius_ = 0.5f;
 
-	std::vector<VertexData> vertices_;
+	std::vector<Engine::VertexData> vertices_;
 };
 
+} // namespace Engine

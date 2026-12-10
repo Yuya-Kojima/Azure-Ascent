@@ -1,10 +1,12 @@
 #include "Render/Model/Skeleton.h"
 
-int32_t CreateJoint(const Model::Node& node, const std::optional<int32_t>& parent, std::vector<Joint>& joints) {
+namespace Engine {
+
+int32_t CreateJoint(const Model::Node& node, std::optional<int32_t> parent, std::vector<Joint>& joints) {
     Joint joint;
     joint.name = node.name;
     joint.localMatrix = node.localMatrix;
-    joint.skeletonSpaceMatrix = MakeIdentity4x4();
+    joint.skeletonSpaceMatrix = Engine::MakeIdentity4x4();
     joint.transform = node.transform;
     joint.index = int32_t(joints.size()); // 現在登録されている数をIndexに
     joint.parent = parent;
@@ -35,9 +37,9 @@ Skeleton CreateSkeleton(const Model::Node& rootNode) {
 void Update(Skeleton& skeleton) {
     // すべてのJointを更新。親が若いので通常ループで処理可能になっている
     for (Joint& joint : skeleton.joints) {
-        joint.localMatrix = MakeAffineMatrix(joint.transform.scale, joint.transform.rotate, joint.transform.translate);
+        joint.localMatrix = Engine::MakeAffineMatrix(joint.transform.scale, joint.transform.rotate, joint.transform.translate);
         if (joint.parent) { // 親がいれば親の行列を掛ける
-            joint.skeletonSpaceMatrix = Multiply(joint.localMatrix, skeleton.joints[*joint.parent].skeletonSpaceMatrix);
+            joint.skeletonSpaceMatrix = Engine::Multiply(joint.localMatrix, skeleton.joints[*joint.parent].skeletonSpaceMatrix);
         } else { // 親がいないのでlocalMatrixとskeletonSpaceMatrixは一致する
             joint.skeletonSpaceMatrix = joint.localMatrix;
         }
@@ -54,3 +56,5 @@ void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float animat
         }
     }
 }
+
+} // namespace Engine

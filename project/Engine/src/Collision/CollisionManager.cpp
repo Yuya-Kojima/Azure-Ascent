@@ -4,6 +4,8 @@
 #include "Math/CollisionMath.h"
 #include "Math/MathUtil.h"
 
+namespace Engine {
+
 CollisionManager *CollisionManager::GetInstance() {
   static CollisionManager instance;
   return &instance;
@@ -69,30 +71,30 @@ void CollisionManager::CheckAllCollisions() {
         SphereCollider *sphereA = static_cast<SphereCollider *>(colliderA);
         SphereCollider *sphereB = static_cast<SphereCollider *>(colliderB);
 
-        const Vector3& velA = sphereA->GetVelocity();
-        const Vector3& velB = sphereB->GetVelocity();
+        const Engine::Vector3& velA = sphereA->GetVelocity();
+        const Engine::Vector3& velB = sphereB->GetVelocity();
 
-          if (LengthSq(velA) > 0.0f || LengthSq(velB) > 0.0f) {
+          if (Engine::LengthSq(velA) > 0.0f || Engine::LengthSq(velB) > 0.0f) {
               // 双方が速度を持つ場合を考慮して、相対速度でSwept Sphere判定を行う
               // Aを基準点（静止）とし、Bが相対速度で移動したとみなす
-              Vector3 relativeVel = Subtract(velB, velA);
+              Engine::Vector3 relativeVel = Engine::Subtract(velB, velA);
               
-              Segment seg;
-              Vector3 currentPosB = sphereB->GetWorldSphere().center;
+              Engine::Segment seg;
+              Engine::Vector3 currentPosB = sphereB->GetWorldSphere().center;
               
               // 1フレーム前の位置から今の位置までの線分
-              seg.origin = Subtract(currentPosB, relativeVel);
+              seg.origin = Engine::Subtract(currentPosB, relativeVel);
               seg.diff = relativeVel;
   
-              Sphere expandedSphereA = sphereA->GetWorldSphere();
+              Engine::Sphere expandedSphereA = sphereA->GetWorldSphere();
               // 移動する球(B)の半径を加算して太さを考慮する
               expandedSphereA.radius += sphereB->GetWorldSphere().radius;
   
-              isHit = CollisionMath::IsCollision(seg, expandedSphereA);
+              isHit = Engine::CollisionMath::IsCollision(seg, expandedSphereA);
           } else {
             // 静的（離散的）な球×球判定
-            isHit = CollisionMath::IsCollision(sphereA->GetWorldSphere(),
-                                               sphereB->GetWorldSphere());
+            isHit = Engine::CollisionMath::IsCollision(sphereA->GetWorldSphere(),
+                                                       sphereB->GetWorldSphere());
         }
       }
       // ※新しくAABB やOBBなどのコライダーが増えたら、ここに分岐を追加する
@@ -106,7 +108,7 @@ void CollisionManager::CheckAllCollisions() {
   }
 }
 
-bool CollisionManager::Raycast(const Ray& ray, uint32_t mask, Collider** outCollider, float* outDistance) {
+bool CollisionManager::Raycast(const Engine::Ray& ray, uint32_t mask, Collider** outCollider, float* outDistance) {
   bool hit = false;
   float closestDist = 1e20f;
   Collider* closestCollider = nullptr;
@@ -122,7 +124,7 @@ bool CollisionManager::Raycast(const Ray& ray, uint32_t mask, Collider** outColl
     if (collider->GetShapeType() == Collider::ShapeType::Sphere) {
       SphereCollider* sphere = static_cast<SphereCollider*>(collider);
       float dist = 0.0f;
-      if (IsCollision(ray, sphere->GetWorldSphere(), &dist)) {
+      if (Engine::IsCollision(ray, sphere->GetWorldSphere(), &dist)) {
         if (dist < closestDist) {
           closestDist = dist;
           closestCollider = collider;
@@ -140,3 +142,5 @@ bool CollisionManager::Raycast(const Ray& ray, uint32_t mask, Collider** outColl
 
   return false;
 }
+
+} // namespace Engine

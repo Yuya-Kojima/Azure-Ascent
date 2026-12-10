@@ -1,4 +1,5 @@
 #include "Actor/Enemy.h"
+#include "Core/WindowSystem.h"
 #include "Actor/EnemyLights.h"
 #include "Actor/Player.h"
 #include "Audio/SoundManager.h"
@@ -24,23 +25,34 @@
 #include <numbers>
 #include <vector>
 
+namespace {
+constexpr float kDefaultColliderRadius = 0.8f;   // 敵の当たり判定の半径（モデルの大きさに対する割合）
+constexpr float kDespawnScreenMargin = 80.0f;    // 自動消滅で画面内とみなす余白（ピクセル）
+constexpr float kDespawnMinAliveTime = 2.0f;     // 自動消滅できるまでの出現からの時間（秒）
+constexpr float kDespawnBehindDistance = -10.0f; // 自動消滅するカメラ前方向の距離（m、負は後ろ）
+constexpr float kMinFaceDistance = 0.001f;       // 自機へ向きを合わせる最小の距離
+constexpr float kPopInSeconds = 0.25f;           // 出現時に拡大して現れる時間（秒）
+constexpr int kSelfDestructDamage = 999;         // 自機に体当たりしたときに自分が受けるダメージ
+constexpr float kBehindCameraScreenPos = -5000.0f; // カメラ後方とみなすスクリーン座標のしきい値（ピクセル）
+} // namespace
+
 Enemy::Enemy() = default;
 
 Enemy::~Enemy() {
   if (collider_) {
-    CollisionManager::GetInstance()->Remove(collider_.get());
+    Engine::CollisionManager::GetInstance()->Remove(collider_.get());
   }
 }
 
 void Enemy::Initialize() {
   // 敵のコライダーの初期化
-  collider_ = std::make_unique<SphereCollider>(this);
+  collider_ = std::make_unique<Engine::SphereCollider>(this);
   collider_->SetRadius(
-      0.8f); // 敵の当たり判定の大きさをモデルより少し小さめに設定
-  collider_->SetAttribute(kCollisionAttributeEnemy); // 自機から見て「敵」
-  collider_->SetMask(kCollisionAttributePlayer |
-                     kCollisionAttributePlayerBullet); // 自機や自機の弾と当たる
-  CollisionManager::GetInstance()->Register(collider_.get());
+      kDefaultColliderRadius); // 敵の当たり判定の大きさをモデルより少し小さめに設定
+  collider_->SetAttribute(Engine::kCollisionAttributeEnemy); // 自機から見て「敵」
+  collider_->SetMask(Engine::kCollisionAttributePlayer |
+                     Engine::kCollisionAttributePlayerBullet); // 自機や自機の弾と当たる
+  Engine::CollisionManager::GetInstance()->Register(collider_.get());
 }
 
 void Enemy::Update() {
@@ -63,14 +75,14 @@ void Enemy::Update() {
   // 完全に画面外に出て、かつカメラ後方に取り残された場合のみ自動消滅（ボスは除く）
   if (CanDespawnBehindCamera() && camera_) {
     // 画面内に映っている間は絶対に消さない（視界内での急な消滅を防止）
-    if (!IsInScreen(80.0f)) {
-      Vector3 diff = {transform_.translate.x - basePos_.x,
+    if (!IsInScreen(kDespawnScreenMargin)) {
+      Engine::Vector3 diff = {transform_.translate.x - basePos_.x,
                       transform_.translate.y - basePos_.y,
                       transform_.translate.z - basePos_.z};
       float forwardDist = diff.x * baseForward_.x + diff.y * baseForward_.y +
                           diff.z * baseForward_.z;
       // 画面外かつカメラの後方（-10m以上後ろ）で、出現から2秒以上経過していれば安全にデスポーン
-      if (aliveTime_ > 2.0f && forwardDist < -10.0f) {
+      if (aliveTime_ > kDespawnMinAliveTime && forwardDist < kDespawnBehindDistance) {
         if (collider_) {
           collider_->SetEnable(false);
         }
@@ -83,8 +95,8 @@ void Enemy::Update() {
   AdvanceAliveTime();
 
   // 画面の外に続けている時間を数える（画面に戻ったら 0 に戻す）
-  if (camera_ && !IsInScreen(kLeaveScreenMargin_)) {
-    offScreenTime_ += 1.0f / 60.0f;
+  if (camera_ && !IsInScreen(kLeaveScreenMargin)) {
+    offScreenTime_ += Engine::kFixedDeltaTime;
   } else {
     offScreenTime_ = 0.0f;
   }
@@ -122,13 +134,13 @@ void Enemy::FacePlayer() {
     return;
   }
   // 自機への向き
-  const Vector3 &playerPos = player_->GetTransform().translate;
-  Vector3 toPlayer = {playerPos.x - transform_.translate.x,
+  const Engine::Vector3 &playerPos = player_->GetTransform().translate;
+  Engine::Vector3 toPlayer = {playerPos.x - transform_.translate.x,
                       playerPos.y - transform_.translate.y,
                       playerPos.z - transform_.translate.z};
   float distance = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y +
                              toPlayer.z * toPlayer.z);
-  if (distance < 0.001f) {
+  if (distance < kMinFaceDistance) {
     return;
   }
   // 左右は Y 軸の回転、上下は X 軸の回転（X 軸の回転は正で前が下を向くので、上へ向けるときは負）
@@ -143,10 +155,10 @@ void Enemy::UpdateTransform() {
     model_->SetRotation(transform_.rotate);
 
     // 出現時ポップイン演出（スポーン直後の0.25秒間で 0.0 -> 1.0 へ拡大実体化）
-    Vector3 finalScale = transform_.scale;
-    if (aliveTime_ < 0.25f) {
-      float t = aliveTime_ / 0.25f;
-      float scaleFactor = std::sin(t * (std::numbers::pi_v<float> * 0.5f));
+    Engine::Vector3 finalScale = transform_.scale;
+    if (aliveTime_ < kPopInSeconds) {
+      float t = aliveTime_ / kPopInSeconds;
+      float scaleFactor = std::sin(t * Engine::kHalfPi);
       finalScale = {transform_.scale.x * scaleFactor,
                     transform_.scale.y * scaleFactor,
                     transform_.scale.z * scaleFactor};
@@ -172,7 +184,7 @@ void Enemy::Draw3D() {
   }
 }
 
-void Enemy::SetRimLight(const Vector3 &color, float intensity, float power) {
+void Enemy::SetRimLight(const Engine::Vector3 &color, float intensity, float power) {
   rimColor_ = color;
   rimIntensity_ = intensity;
   rimPower_ = power;
@@ -193,8 +205,8 @@ void Enemy::SetLights(std::unique_ptr<EnemyLights> lights) {
 }
 
 void Enemy::OnHitPlayer() {
-  Logger::Log("Enemy Self-Destruct into Player!\n");
-  TakeDamage(999, true); // true を渡して自爆であることを知らせる
+  Engine::Logger::Log("Enemy Self-Destruct into Player!\n");
+  TakeDamage(kSelfDestructDamage, true); // true を渡して自爆であることを知らせる
 }
 
 void Enemy::TakeDamage(int damage, bool isSelfDestruct) {
@@ -205,21 +217,21 @@ void Enemy::TakeDamage(int damage, bool isSelfDestruct) {
   ApplyDamage(damage);
 
   if (hp_ <= 0) {
-    Logger::Log("Enemy Destroyed!\n");
+    Engine::Logger::Log("Enemy Destroyed!\n");
 
     // 自爆でない場合、自律的に爆発する
     if (!isSelfDestruct) {
-      SoundManager::GetInstance()->PlaySE("enemy_destroy");
+      Engine::SoundManager::GetInstance()->PlaySE("enemy_destroy");
       // 死亡時エフェクト
       // 光る部品があれば、部品の場所から光の色ではじけさせる（部品は敵と一緒に消える）
       // 場所の指定がない部品なら、敵の中心から光の色ではじけさせる
       if (lights_) {
-        const Vector4 burstColor = lights_->GetBurstColor();
-        std::vector<Vector3> positions = lights_->GetBurstPositions();
+        const Engine::Vector4 burstColor = lights_->GetBurstColor();
+        std::vector<Engine::Vector3> positions = lights_->GetBurstPositions();
         if (positions.empty()) {
           positions.push_back(transform_.translate);
         }
-        for (const Vector3 &position : positions) {
+        for (const Engine::Vector3 &position : positions) {
           EffectManager::GetInstance()->PlayEnemyDeathSimpleEffect(position,
                                                                    burstColor);
         }
@@ -247,14 +259,14 @@ void Enemy::TakeDamage(int damage, bool isSelfDestruct) {
           auto debris = std::make_unique<FractureDebris>(
               renderer, *pieceSet, transform_.translate, transform_.rotate,
               transform_.scale, look,
-              frameMovement_ * (1.0f / kFixedDeltaTime),
+              frameMovement_ * (1.0f / Engine::kFixedDeltaTime),
               FractureCache::GetInstance()->GetDebrisParams());
-          ActorManager::GetInstance()->AddActor(std::move(debris));
+          Engine::ActorManager::GetInstance()->AddActor(std::move(debris));
         } else {
           // なければ旧演出の箱破片にフォールバック
           auto debris = std::make_unique<EnemyDebris>(
               renderer, transform_.translate, transform_.scale, baseColor_);
-          ActorManager::GetInstance()->AddActor(std::move(debris));
+          Engine::ActorManager::GetInstance()->AddActor(std::move(debris));
         }
       }
     }
@@ -262,13 +274,13 @@ void Enemy::TakeDamage(int damage, bool isSelfDestruct) {
     NotifyDestroyed(isSelfDestruct);
     Destroy();
   } else {
-    SoundManager::GetInstance()->PlaySE_Once("enemy_hit");
+    Engine::SoundManager::GetInstance()->PlaySEOnce("enemy_hit");
   }
 }
 
 void Enemy::ApplyDamage(int damage) {
   hp_ -= damage;
-  StartHitFlash(kHitFlashFrames_);
+  StartHitFlash(kHitFlashFrames);
 }
 
 bool Enemy::TickHitFlash() {
@@ -279,7 +291,7 @@ bool Enemy::TickHitFlash() {
   return true;
 }
 
-void Enemy::AdvanceAliveTime() { aliveTime_ += kFixedDeltaTime; }
+void Enemy::AdvanceAliveTime() { aliveTime_ += Engine::kFixedDeltaTime; }
 
 void Enemy::SetColliderRadius(float radius) {
   if (collider_) {
@@ -303,16 +315,16 @@ bool Enemy::IsInScreen(float margin) const {
   if (!camera_) {
     return false;
   }
-  Vector2 screenPos =
-      WorldToScreen(transform_.translate, camera_->GetViewProjectionMatrix(),
-                    1280.0f, 720.0f);
+  Engine::Vector2 screenPos =
+      Engine::WorldToScreen(transform_.translate, camera_->GetViewProjectionMatrix(),
+                    Engine::WindowSystem::kClientWidthF, Engine::WindowSystem::kClientHeightF);
   // カメラの後方にいる場合（透視投影除算のw <= 0）は画面外
-  if (screenPos.x < -5000.0f || screenPos.y < -5000.0f) {
+  if (screenPos.x < kBehindCameraScreenPos || screenPos.y < kBehindCameraScreenPos) {
     return false;
   }
   // 画面枠（マージン付き）に入っているか判定
-  if (screenPos.x >= -margin && screenPos.x <= 1280.0f + margin &&
-      screenPos.y >= -margin && screenPos.y <= 720.0f + margin) {
+  if (screenPos.x >= -margin && screenPos.x <= Engine::WindowSystem::kClientWidthF + margin &&
+      screenPos.y >= -margin && screenPos.y <= Engine::WindowSystem::kClientHeightF + margin) {
     return true;
   }
   return false;

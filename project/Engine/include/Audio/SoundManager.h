@@ -2,9 +2,13 @@
 #include <cassert>
 #include <cstring>
 #include <fstream>
+#include <span>
+#include <string>
 #include <unordered_map>
 #include <vector>
 #include <xaudio2.h>
+
+namespace Engine {
 
 class SoundManager {
 
@@ -32,6 +36,12 @@ public:
     }
   };
 
+  // 読み込む音 1 つぶん
+  struct SoundAsset {
+    const char *key;  // 鳴らすときに使う名前
+    const char *path; // 音のファイル
+  };
+
   /// <summary>
   /// インスタンス取得
   /// </summary>
@@ -53,10 +63,14 @@ public:
   void Update();
 
   void Load(const std::string &key, const std::string &filename);
+  /// <summary>
+  /// 表の音を順に読み込む（読み込み済みの名前は飛ばす）
+  /// </summary>
+  void Load(const std::span<const SoundAsset> &assets);
   void Unload(const std::string &key);
 
   void PlaySE(const std::string &key, float volume = 1.0f, float pitchRatio = 1.0f);
-  void PlaySE_Once(const std::string &key);
+  void PlaySEOnce(const std::string &key);
 
   void PlayBGM(const std::string &key);
   void StopBGM();
@@ -72,31 +86,6 @@ public:
 
   void StopAllSE();
 
-  // ↓ここからは旧サウンド用関数
-
-  ///// <summary>
-  ///// waveファイルを読み込む
-  ///// </summary>
-  ///// <param name="filename">ファイル名</param>
-  ///// <returns></returns>
-  // SoundData SoundLoadFile(const std::string &filename);
-
-  ///// <summary>
-  ///// 音声データの解放
-  ///// </summary>
-  ///// <param name="soundData"></param>
-  // void SoundUnload(SoundData *soundData);
-
-  ///// <summary>
-  ///// サウンド再生
-  ///// </summary>
-  ///// <param name="xAudio2">再生するためのxAudio2</param>
-  ///// <param
-  ///// name="soundData">音声データ(波形データ、サイズ、フォーマット)</param>
-  // void SoundPlayWave(IXAudio2 *xAudio2, const SoundData &soundData);
-
-  // void SoundPlayWave(const SoundData &soundData);
-
 private:
   SoundManager() = default;
   ~SoundManager() = default;
@@ -105,8 +94,6 @@ private:
 
 private:
   IXAudio2 *xAudio2_ = nullptr;
-
-  // std::vector<IXAudio2SourceVoice *> activeVoices_;
 
   std::unordered_map<std::string, SoundData> sounds_;
 
@@ -119,3 +106,5 @@ private:
   std::vector<IXAudio2SourceVoice *> seVoices_;
   std::unordered_map<IXAudio2SourceVoice *, std::string> seVoiceKeys_;
 };
+
+} // namespace Engine

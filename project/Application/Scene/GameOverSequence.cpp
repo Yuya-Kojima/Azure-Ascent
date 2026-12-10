@@ -1,4 +1,7 @@
 #include "GameOverSequence.h"
+#include "Core/GameTime.h"
+#include "Framework/JsonFile.h"
+#include "Math/MathUtil.h"
 #include "CaptionCard.h"
 #include "Camera/GameCamera.h"
 #include "Camera/RailCamera.h"
@@ -24,65 +27,21 @@ const char *const kConfigPath = "resources/config/GameOverConfig.json";
 const char *const kBeatCountKey = "beatCount";
 
 // 1フレームの時間（秒）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = Engine::kFixedDeltaTime;
 // 真上
-const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
-// 抜けたあとのぐらつきの 1秒あたりの回数と、揺れの位置（IrregularWave の offset、ラジアン）
-const float kWobbleRollFrequency = 0.7f;
-const float kWobbleYawFrequency = 0.5f;
-const float kWobbleRollOffset = 0.0f;
-const float kWobbleYawOffset = 1.0f;
+const Engine::Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // UV は画像全体をそのまま使う
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 
 /// <summary>
-/// 「GAME OVER」のカードの時刻と置き場所（時刻は被弾からの秒）
-/// ドラゴンが雲海へ沈む頃に出て、黒い幕が下りたあとも黒の上に出たまま読ませる
-/// 縦の位置は、雲海へ沈むドラゴン（画面の高さの 0.45〜0.5）より上
+/// 「GAME OVER」のカードの画像（時刻・置き場所・線の色は GameOverSequence の調整値で入れる）
 /// </summary>
 CaptionCard::Settings MakeGameOverCardSettings() {
   CaptionCard::Settings settings;
   settings.upperPath = "resources/UI/GameOver/gameover_title.png";
   settings.lowerPath = "resources/UI/GameOver/gameover_result.png";
-  settings.cardInTime = 3.1f;
-  settings.cardOutTime = 5.9f;
-  settings.lineY = 240.0f;
-  settings.lineWidth = 590.0f;
-  settings.upperY = 186.0f;
-  settings.lowerY = 280.0f;
-  // 横線は下の言葉と同じ、くすんだ金色
-  settings.lineColor = {0.71f, 0.65f, 0.51f, 1.0f};
   return settings;
-}
-
-/// <summary>
-/// 時刻 time が start から sec かけて進む割合（0〜1）
-/// </summary>
-float Progress(float time, float start, float sec) {
-  if (sec <= 0.0f) {
-    return time >= start ? 1.0f : 0.0f;
-  }
-  return std::clamp((time - start) / sec, 0.0f, 1.0f);
-}
-
-/// <summary>
-/// 羽ばたきの状態を割合 t で混ぜる
-/// </summary>
-DragonWingAnimator::State LerpWing(const DragonWingAnimator::State &a,
-                                   const DragonWingAnimator::State &b,
-                                   float t) {
-  DragonWingAnimator::State result;
-  result.strength = Lerp(a.strength, b.strength, t);
-  result.frequency = Lerp(a.frequency, b.frequency, t);
-  result.fold = Lerp(a.fold, b.fold, t);
-  result.asymmetry = Lerp(a.asymmetry, b.asymmetry, t);
-  result.pose = Lerp(a.pose, b.pose, t);
-  result.hover = Lerp(a.hover, b.hover, t);
-  result.sideLag = Lerp(a.sideLag, b.sideLag, t);
-  result.buckle = Lerp(a.buckle, b.buckle, t);
-  result.flail = Lerp(a.flail, b.flail, t);
-  return result;
 }
 
 /// <summary>
@@ -104,22 +63,47 @@ float UnitFallDistance(float motionTime, float accelSec) {
 } // namespace
 
 GameOverSequence::GameOverSequence()
-    : camera_(std::make_unique<GameCamera>()) {}
+    : camera_(std::make_unique<Engine::GameCamera>()) {}
 
 GameOverSequence::~GameOverSequence() = default;
 
-void GameOverSequence::Initialize(SpriteRenderer *spriteRenderer) {
-  curtain_ = std::make_unique<Sprite>();
+void GameOverSequence::Initialize(Engine::SpriteRenderer *spriteRenderer) {
+  curtain_ = std::make_unique<Engine::Sprite>();
   curtain_->Initialize(spriteRenderer, "resources/white1x1.png");
   curtain_->SetAnchorPoint({0.0f, 0.0f});
   curtain_->SetPosition({0.0f, 0.0f});
-  curtain_->SetSize({static_cast<float>(WindowSystem::kClientWidth),
-                     static_cast<float>(WindowSystem::kClientHeight)});
-
-  card_ = std::make_unique<CaptionCard>();
-  card_->Initialize(spriteRenderer, MakeGameOverCardSettings());
+  curtain_->SetSize({static_cast<float>(Engine::WindowSystem::kClientWidth),
+                     static_cast<float>(Engine::WindowSystem::kClientHeight)});
 
   LoadConfig();
+
+  // カードは調整値の時刻・置き場所・線の色で作る
+  CaptionCard::Settings settings = MakeGameOverCardSettings();
+  settings.cardInTime = cardInTime_;
+  settings.cardOutTime = cardOutTime_;
+  settings.lineY = cardLineY_;
+  settings.lineWidth = cardLineWidth_;
+  settings.upperY = cardUpperY_;
+  settings.lowerY = cardLowerY_;
+  settings.lineColor = cardLineColor_;
+  card_ = std::make_unique<CaptionCard>();
+  card_->Initialize(spriteRenderer, settings);
+}
+
+void GameOverSequence::ApplyCardConfig() {
+  if (!card_) {
+    return;
+  }
+  CaptionCard::Timing timing;
+  timing.cardInTime = cardInTime_;
+  timing.cardOutTime = cardOutTime_;
+  card_->SetTiming(timing);
+  CaptionCard::Layout layout;
+  layout.lineY = cardLineY_;
+  layout.lineWidth = cardLineWidth_;
+  layout.upperY = cardUpperY_;
+  layout.lowerY = cardLowerY_;
+  card_->SetLayout(layout);
 }
 
 void GameOverSequence::VisitConfigValues(
@@ -169,7 +153,7 @@ void GameOverSequence::VisitConfigValues(
   visit("limpHover", limpWing_.hover);
   visit("hitRiseSec", hitRiseSec_);
   visit("hitUpAngle", hitUpAngle_);
-  for (size_t i = 0; i < kMaxBeatCount_; ++i) {
+  for (size_t i = 0; i < kMaxBeatCount; ++i) {
     StruggleBeat &beat = beats_[i];
     const std::string prefix = "beat" + std::to_string(i + 1) + ".";
     visit(prefix + "time", beat.time);
@@ -216,11 +200,15 @@ void GameOverSequence::VisitConfigValues(
   visit("windRiseSec", windRiseSec_);
   visit("wobbleRoll", wobbleRoll_);
   visit("wobbleYaw", wobbleYaw_);
+  visit("wobbleRollFrequency", wobbleRollFrequency_);
+  visit("wobbleYawFrequency", wobbleYawFrequency_);
+  visit("wobbleRollOffset", wobbleRollOffset_);
+  visit("wobbleYawOffset", wobbleYawOffset_);
 
   // カメラ
   visit("sideMoveStartTime", sideMoveStartTime_);
   visit("sideMoveSec", sideMoveSec_);
-  auto visitVector = [&](const std::string &key, Vector3 &value) {
+  auto visitVector = [&](const std::string &key, Engine::Vector3 &value) {
     visit(key + ".x", value.x);
     visit(key + ".y", value.y);
     visit(key + ".z", value.z);
@@ -250,22 +238,27 @@ void GameOverSequence::VisitConfigValues(
   visit("glow.offSec", glowOffSec_);
   visit("glow.woundOpenSec", woundOpenSec_);
   visit("glow.woundHitGlow", woundHitGlow_);
-  for (size_t i = 0; i < kMaxBeatCount_; ++i) {
+  for (size_t i = 0; i < kMaxBeatCount; ++i) {
     visit("glow.woundBeat" + std::to_string(i + 1), woundBeatGlow_[i]);
   }
   visit("glow.woundRestRatio", woundRestRatio_);
   visit("glow.woundGlowScale", woundGlowScale_);
+
+  // 「GAME OVER」のカード
+  visit("card.inTime", cardInTime_);
+  visit("card.outTime", cardOutTime_);
+  visit("card.lineY", cardLineY_);
+  visit("card.lineWidth", cardLineWidth_);
+  visit("card.upperY", cardUpperY_);
+  visit("card.lowerY", cardLowerY_);
+  visit("card.lineColor.r", cardLineColor_.x);
+  visit("card.lineColor.g", cardLineColor_.y);
+  visit("card.lineColor.b", cardLineColor_.z);
 }
 
 void GameOverSequence::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -277,25 +270,20 @@ void GameOverSequence::LoadConfig() {
   if (root.contains(kBeatCountKey) && root[kBeatCountKey].is_number_integer()) {
     beatCount_ = root[kBeatCountKey].get<int>();
   }
+  ApplyCardConfig();
 }
 
 void GameOverSequence::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues(
-      [&](const std::string &key, float &value) { root[key] = value; });
+      [&](const std::string &key, float value) { root[key] = value; });
   root[kBeatCountKey] = beatCount_;
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void GameOverSequence::Start(const RailCamera &railCamera,
-                             const Vector3 &dragonPos,
-                             const Vector3 &dragonRot, float seaHeight) {
+                             const Engine::Vector3 &dragonPos,
+                             const Engine::Vector3 &dragonRot, float seaHeight) {
   isActive_ = true;
   isTransitionCued_ = false;
   isCueReady_ = false;
@@ -308,18 +296,14 @@ void GameOverSequence::Start(const RailCamera &railCamera,
   dragonRot_ = dragonRot;
 
   // レールの右・前を水平にする
-  Vector3 forward = railCamera.GetRailForward();
-  railForward_ = Normalize(Vector3{forward.x, 0.0f, forward.z});
-  railRight_ = Normalize(Cross(kWorldUp, railForward_));
+  Engine::Vector3 forward = railCamera.GetRailForward();
+  railForward_ = Engine::Normalize(Engine::Vector3{forward.x, 0.0f, forward.z});
+  railRight_ = Engine::Normalize(Engine::Cross(kWorldUp, railForward_));
 
   // レールカメラの位置・画角と、見ている点
-  // ビュー行列の逆行列（カメラのワールド行列）の3行目がカメラの正面方向、4行目が位置
-  const float kRailLookDistance = 10.0f;
-  Matrix4x4 railWorld = Inverse(railCamera.GetViewMatrix());
-  Vector3 railLookDir = {railWorld.m[2][0], railWorld.m[2][1],
-                         railWorld.m[2][2]};
-  railCameraPos_ = {railWorld.m[3][0], railWorld.m[3][1], railWorld.m[3][2]};
-  railLookPos_ = railCameraPos_ + Normalize(railLookDir) * kRailLookDistance;
+  const Engine::ICamera::WorldAxes railAxes = railCamera.GetWorldAxes();
+  railCameraPos_ = railAxes.position;
+  railLookPos_ = railCameraPos_ + Engine::Normalize(railAxes.forward) * RailCamera::GetLookDistance();
   railCameraFov_ = railCamera.GetFov();
 
   // sinkTime_ に、雲海の面から sinkDepth_ だけ沈んでいるように、落ちる速さの上限を決める
@@ -390,7 +374,7 @@ void GameOverSequence::UpdateScreen() {
   // 黒い幕：カードが出たあと、その後ろで場面が暗くなっていき、真っ黒のまま
   //===========================
   curtainAlpha_ =
-      EaseInOutQuad(Progress(timer_, darkenStartTime_, darkenSec_));
+      Engine::EaseInOutQuad(Engine::Progress(timer_, darkenStartTime_, darkenSec_));
   curtain_->SetColor({0.0f, 0.0f, 0.0f, curtainAlpha_});
   curtain_->Update(kUvTransform);
 
@@ -422,7 +406,7 @@ float GameOverSequence::GetTimeScale() const {
   }
   // slowSec_ の終わりの slowRecoverSec_ の間に、ゆっくりから普通の速さへ戻す
   const float recoverStart = slowSec_ - slowRecoverSec_;
-  return Lerp(slowScale_, 1.0f, Progress(timer_, recoverStart, slowRecoverSec_));
+  return Engine::Lerp(slowScale_, 1.0f, Engine::Progress(timer_, recoverStart, slowRecoverSec_));
 }
 
 float GameOverSequence::MotionTimeAt(float time) const {
@@ -436,7 +420,7 @@ float GameOverSequence::MotionTimeAt(float time) const {
   if (time <= slowSec_ && recoverSec > 0.0f) {
     // 速さは slowScale_ から 1 へ一定の割合で上がるので、台形の面積になる
     float elapsed = time - recoverStart;
-    float scaleNow = Lerp(slowScale_, 1.0f, elapsed / recoverSec);
+    float scaleNow = Engine::Lerp(slowScale_, 1.0f, elapsed / recoverSec);
     return motion + 0.5f * (slowScale_ + scaleNow) * elapsed;
   }
   motion += 0.5f * (slowScale_ + 1.0f) * recoverSec;
@@ -447,22 +431,22 @@ float GameOverSequence::GetHudAlpha() const {
   if (!isActive_) {
     return 1.0f;
   }
-  return 1.0f - Progress(timer_, 0.0f, hudFadeSec_);
+  return 1.0f - Engine::Progress(timer_, 0.0f, hudFadeSec_);
 }
 
-const ICamera *GameOverSequence::GetCamera() const { return camera_.get(); }
+const Engine::ICamera *GameOverSequence::GetCamera() const { return camera_.get(); }
 
-Vector3 GameOverSequence::ToWorld(const Vector3 &base,
-                                  const Vector3 &offset) const {
+Engine::Vector3 GameOverSequence::ToWorld(const Engine::Vector3 &base,
+                                  const Engine::Vector3 &offset) const {
   return base + railRight_ * offset.x + kWorldUp * offset.y +
          railForward_ * offset.z;
 }
 
-Vector3 GameOverSequence::DragonPositionAt(float motionTime) const {
+Engine::Vector3 GameOverSequence::DragonPositionAt(float motionTime) const {
   // 右へ弾かれて少し浮き、前へ進む勢いが落ちながら、速さを上げて落ちる
-  const float push = EaseOutCubic(Progress(motionTime, 0.0f, hitPushSec_));
+  const float push = Engine::EaseOutCubic(Engine::Progress(motionTime, 0.0f, hitPushSec_));
   // 浮き上がりは弾かれる時間の2倍で、上がって戻る（sin の半周）
-  const float liftPhase = Progress(motionTime, 0.0f, hitPushSec_ * 2.0f);
+  const float liftPhase = Engine::Progress(motionTime, 0.0f, hitPushSec_ * 2.0f);
   const float lift = hitLift_ * std::sin(std::numbers::pi_v<float> * liftPhase);
   const float drift = driftSpeed_ * driftDecaySec_ *
                       (1.0f - std::exp(-motionTime / driftDecaySec_));
@@ -473,23 +457,23 @@ Vector3 GameOverSequence::DragonPositionAt(float motionTime) const {
 float GameOverSequence::CameraMotionTimeAt(float time, float motionTime) const {
   return motionTime -
          cameraLagSec_ *
-             EaseInOutQuad(Progress(time, releaseTime_, cameraLagRiseSec_));
+             Engine::EaseInOutQuad(Engine::Progress(time, releaseTime_, cameraLagRiseSec_));
 }
 
 float GameOverSequence::WindAt(float time) const {
-  return EaseInQuad(Progress(time, releaseTime_, windRiseSec_));
+  return Engine::EaseInQuad(Engine::Progress(time, releaseTime_, windRiseSec_));
 }
 
 float GameOverSequence::GlowRemainAt(float time) const {
-  return 1.0f - EaseOutCubic(Progress(time, releaseTime_, glowOffSec_));
+  return 1.0f - Engine::EaseOutCubic(Engine::Progress(time, releaseTime_, glowOffSec_));
 }
 
 float GameOverSequence::WoundPulseAt(float time) const {
   // 被弾：あふれた光が、最初の一打ちまでに、一打ち目の休みの強さへ下がる
   const float firstRest = woundBeatGlow_.front() * woundRestRatio_;
   if (time < beats_.front().time) {
-    return Lerp(woundHitGlow_, firstRest,
-                EaseOutQuad(Progress(time, 0.0f, beats_.front().time)));
+    return Engine::Lerp(woundHitGlow_, firstRest,
+                Engine::EaseOutQuad(Engine::Progress(time, 0.0f, beats_.front().time)));
   }
 
   // 一打ち：前の一打ちの休みの強さから、打ち下ろしで山へ強まり、打ち上げで休みの強さへ弱まる
@@ -501,11 +485,11 @@ float GameOverSequence::WoundPulseAt(float time) const {
       (index == 0) ? firstRest : woundBeatGlow_[index - 1] * woundRestRatio_;
   const float downEnd = beat.time + beat.downSec;
   if (time < downEnd) {
-    return Lerp(previousRest, peak,
-                EaseOutQuad(Progress(time, beat.time, beat.downSec)));
+    return Engine::Lerp(previousRest, peak,
+                Engine::EaseOutQuad(Engine::Progress(time, beat.time, beat.downSec)));
   }
-  return Lerp(peak, rest,
-              EaseInOutQuad(Progress(time, downEnd, beat.upSec)));
+  return Engine::Lerp(peak, rest,
+              Engine::EaseInOutQuad(Engine::Progress(time, downEnd, beat.upSec)));
 }
 
 float GameOverSequence::WoundGlowAt(float time) const {
@@ -521,7 +505,7 @@ DragonModel::Glow GameOverSequence::GetDragonGlow() const {
   }
   // 模様と傷の光は抜ける時刻に一緒に消え、穴とひびは暗いまま残る
   glow.pattern = glowLook_.pattern * GlowRemainAt(timer_);
-  glow.woundOpen = EaseOutCubic(Progress(timer_, 0.0f, woundOpenSec_));
+  glow.woundOpen = Engine::EaseOutCubic(Engine::Progress(timer_, 0.0f, woundOpenSec_));
   glow.woundGlow = woundGlowScale_ * WoundGlowAt(timer_);
   return glow;
 }
@@ -536,22 +520,22 @@ void GameOverSequence::UpdateDragon() {
   //===========================
   dragonPos_ = DragonPositionAt(motionTime_) + kWorldUp * lift_;
   const float hitPush =
-      EaseOutCubic(Progress(motionTime_, 0.0f, hitPushSec_));
+      Engine::EaseOutCubic(Engine::Progress(motionTime_, 0.0f, hitPushSec_));
 
   //===========================
   // 向き：弾かれて傾き機首が上がる → もがく間は機首を上げたまま
   // → 抜けて少し遅れてから、機首がゆっくり落ち始めて加速する → limpPitch_ からはその速さのまま緩めて sinkPitch_ で止まる
   //===========================
   const float struggleStartTime = beats_.front().time;
-  const float struggleToLimp = EaseInOutQuad(
-      Progress(timer_, struggleStartTime, limpEndTime_ - struggleStartTime));
+  const float struggleToLimp = Engine::EaseInOutQuad(
+      Engine::Progress(timer_, struggleStartTime, limpEndTime_ - struggleStartTime));
   const float fallEnd = releaseTime_ + bodyFallDelay_ + bodyFallSec_;
 
   float roll = hitRoll_ * hitPush;
-  float pitch = Lerp(startRot_.x, hitPitch_, hitPush);
+  float pitch = Engine::Lerp(startRot_.x, hitPitch_, hitPush);
   if (timer_ >= struggleStartTime) {
-    roll = Lerp(hitRoll_, limpRoll_, struggleToLimp);
-    pitch = Lerp(hitPitch_, limpPitch_, BodyFallAt(timer_));
+    roll = Engine::Lerp(hitRoll_, limpRoll_, struggleToLimp);
+    pitch = Engine::Lerp(hitPitch_, limpPitch_, BodyFallAt(timer_));
   }
   if (timer_ >= fallEnd) {
     // 倒れる曲線（t²）の終わりの速さは 2 × 角度 / 時間、緩める曲線（EaseOutQuad）の始めの速さも 2 × 角度 / 時間
@@ -563,14 +547,14 @@ void GameOverSequence::UpdateDragon() {
             ? (std::max)(bodyFallSec_ * (sinkPitch_ - limpPitch_) / fallAngle,
                          0.0f)
             : 0.0f;
-    pitch = Lerp(limpPitch_, sinkPitch_,
-                 EaseOutQuad(Progress(timer_, fallEnd, settleSec)));
+    pitch = Engine::Lerp(limpPitch_, sinkPitch_,
+                 Engine::EaseOutQuad(Engine::Progress(timer_, fallEnd, settleSec)));
   }
 
   // もがく間：左右の打ち下ろしの差で体が傾き、打ち下ろしで機首が上がる。力が抜けると止まる
   if (timer_ >= struggleStartTime) {
     const float active =
-        1.0f - Progress(timer_, limpStartTime_, limpEndTime_ - limpStartTime_);
+        1.0f - Engine::Progress(timer_, limpStartTime_, limpEndTime_ - limpStartTime_);
     const float push = 0.5f * (leftPush_ + rightPush_);
     roll += struggleRoll_ * (leftPush_ - rightPush_) * active;
     pitch -= heavePitch_ * CurrentBeat().lift * push * active;
@@ -579,9 +563,9 @@ void GameOverSequence::UpdateDragon() {
   // 抜けたあと：風にあおられて、左右とひねりに小さく不規則にぐらつく
   const float wind = WindAt(timer_);
   roll += wobbleRoll_ * wind *
-          IrregularWave(timer_, kWobbleRollFrequency, kWobbleRollOffset);
+          Engine::IrregularWave(timer_, wobbleRollFrequency_, wobbleRollOffset_);
   const float yaw = wobbleYaw_ * wind *
-                    IrregularWave(timer_, kWobbleYawFrequency, kWobbleYawOffset);
+                    Engine::IrregularWave(timer_, wobbleYawFrequency_, wobbleYawOffset_);
 
   dragonRot_ = {pitch, startRot_.y + yaw, startRot_.z + roll};
 }
@@ -605,7 +589,7 @@ void GameOverSequence::RecordWingAngle(float left, float right) {
 
 size_t GameOverSequence::UsedBeatCount() const {
   return static_cast<size_t>(
-      std::clamp(beatCount_, 1, static_cast<int>(kMaxBeatCount_)));
+      std::clamp(beatCount_, 1, static_cast<int>(kMaxBeatCount)));
 }
 
 const GameOverSequence::StruggleBeat &
@@ -634,9 +618,9 @@ float GameOverSequence::RootAngleAt(bool isRight, float time) const {
     return StruggleRootAngleAt(isRight, time);
   }
   // 畳まれる：もがき終わった角度から、畳まれたときの角度へ（最初が速い）
-  const float limp = EaseOutQuad(
-      Progress(time, limpStartTime_, limpEndTime_ - limpStartTime_));
-  return Lerp(StruggleRootAngleAt(isRight, limpStartTime_), foldRootAngle_,
+  const float limp = Engine::EaseOutQuad(
+      Engine::Progress(time, limpStartTime_, limpEndTime_ - limpStartTime_));
+  return Engine::Lerp(StruggleRootAngleAt(isRight, limpStartTime_), foldRootAngle_,
               limp);
 }
 
@@ -644,8 +628,8 @@ float GameOverSequence::StruggleRootAngleAt(bool isRight, float time) const {
   // 被弾：弾かれて上げきりまで跳ね上がる。速く出て、最初の一打ちの始まりで上げきる（被弾の前は被弾した瞬間の角度）
   if (time < beats_.front().time) {
     const float startAngle = isRight ? startRightRoot_ : startLeftRoot_;
-    return Lerp(startAngle, hitUpAngle_,
-                EaseOutQuad(Progress(time, 0.0f, hitRiseSec_)));
+    return Engine::Lerp(startAngle, hitUpAngle_,
+                Engine::EaseOutQuad(Engine::Progress(time, 0.0f, hitRiseSec_)));
   }
 
   // 一打ち：前の一打ちの上げきりから下ろしきりへ打ち下ろし、上げきりへ打ち上げて止まる
@@ -659,11 +643,11 @@ float GameOverSequence::StruggleRootAngleAt(bool isRight, float time) const {
       (index == 0) ? hitUpAngle_ : upAngleOf(beats_[index - 1]);
   const float downEnd = beat.time + beat.downSec;
   if (time < downEnd) {
-    return Lerp(topAngle, beat.downAngle,
-                EaseInOutQuad(Progress(time, beat.time, beat.downSec)));
+    return Engine::Lerp(topAngle, beat.downAngle,
+                Engine::EaseInOutQuad(Engine::Progress(time, beat.time, beat.downSec)));
   }
-  return Lerp(beat.downAngle, upAngleOf(beat),
-              EaseInOutQuad(Progress(time, downEnd, beat.upSec)));
+  return Engine::Lerp(beat.downAngle, upAngleOf(beat),
+              Engine::EaseInOutQuad(Engine::Progress(time, downEnd, beat.upSec)));
 }
 
 void GameOverSequence::UpdateWing() {
@@ -672,18 +656,18 @@ void GameOverSequence::UpdateWing() {
   // 被弾 → 一打ちごとに折れ・振り回されが変わる → 畳まれて体の力が抜ける
   //===========================
   const StruggleBeat &beat = CurrentBeat();
-  const float limp = EaseOutQuad(
-      Progress(timer_, limpStartTime_, limpEndTime_ - limpStartTime_));
+  const float limp = Engine::EaseOutQuad(
+      Engine::Progress(timer_, limpStartTime_, limpEndTime_ - limpStartTime_));
   DragonWingAnimator::State struggle = hitWing_;
   if (timer_ >= beats_.front().time) {
     struggle = struggleWing_;
     struggle.buckle = beat.buckle;
     struggle.flail = beat.flail;
   }
-  wingState_ = LerpWing(struggle, limpWing_, limp);
+  wingState_ = DragonWingAnimator::LerpState(struggle, limpWing_, limp);
   wingState_.response = struggleResponse_;
   // 翼は畳まれても体を起こした姿勢は保ち、体が倒れるのに合わせて滑空の姿勢へ寝かせる
-  wingState_.hover = Lerp(struggle.hover, limpWing_.hover, BodyFallAt(timer_));
+  wingState_.hover = Engine::Lerp(struggle.hover, limpWing_.hover, BodyFallAt(timer_));
   wingState_.foldToGlide = 0.0f;
 
   // 顔は、被弾から最初の一打ちまでに空の方へ向け、体の傾きによらず抜ける時刻まで同じ向きに保つ
@@ -692,13 +676,13 @@ void GameOverSequence::UpdateWing() {
   gesture_ = {};
   const float headShake = HeadShakeAt(timer_);
   const float headRelease = ReleaseAt(timer_, releaseHeadSec_);
-  gesture_.faceUp = EaseOutQuad(Progress(timer_, 0.0f, beats_.front().time)) *
-                    Lerp(1.0f, struggleFaceUpScale_, headShake) *
+  gesture_.faceUp = Engine::EaseOutQuad(Engine::Progress(timer_, 0.0f, beats_.front().time)) *
+                    Engine::Lerp(1.0f, struggleFaceUpScale_, headShake) *
                     (1.0f - headRelease);
   gesture_.faceUpAngle = faceUpAngle_;
-  gesture_.headFollow = Lerp(headFollow_ * headShake, 1.0f, headRelease);
+  gesture_.headFollow = Engine::Lerp(headFollow_ * headShake, 1.0f, headRelease);
   gesture_.headDrop = HeadDropAt(timer_);
-  gesture_.hang = EaseOutQuad(Progress(timer_, hangStartTime_, hangSec_));
+  gesture_.hang = Engine::EaseOutQuad(Engine::Progress(timer_, hangStartTime_, hangSec_));
   gesture_.paddle = PaddleStrengthAt(timer_);
   gesture_.paddlePhase = PaddlePhaseAt(timer_);
   gesture_.wind = WindAt(timer_);
@@ -706,7 +690,7 @@ void GameOverSequence::UpdateWing() {
   // 打ち上げの間は指と首が震え、上げ始めと上げきりで 0、真ん中で一番強い。畳まれ始めたら弱めて 0 にする
   if (timer_ >= beats_.front().time) {
     const float upProgress =
-        Progress(timer_, beat.time + beat.downSec, beat.upSec);
+        Engine::Progress(timer_, beat.time + beat.downSec, beat.upSec);
     gesture_.tremble = beat.tremble *
                        std::sin(std::numbers::pi_v<float> * upProgress) *
                        (1.0f - limp);
@@ -719,12 +703,12 @@ float GameOverSequence::PaddleStrengthAt(float time) const {
   const float riseEnd = paddleStartTime_ + paddleRiseSec_;
   float strength =
       time < riseEnd
-          ? EaseOutQuad(Progress(time, paddleStartTime_, paddleRiseSec_))
-          : Lerp(1.0f, paddleTiredStrength_,
-                 EaseInQuad(Progress(time, riseEnd, paddleTiredTime_ - riseEnd)));
+          ? Engine::EaseOutQuad(Engine::Progress(time, paddleStartTime_, paddleRiseSec_))
+          : Engine::Lerp(1.0f, paddleTiredStrength_,
+                 Engine::EaseInQuad(Engine::Progress(time, riseEnd, paddleTiredTime_ - riseEnd)));
   // 最後の打ち下ろしで paddleSurgeStrength_ へ上げ直し、抜ける時刻から 0 へ
-  strength = Lerp(strength, paddleSurgeStrength_,
-                  EaseOutQuad(Progress(time, paddleSurgeTime_, paddleSurgeSec_)));
+  strength = Engine::Lerp(strength, paddleSurgeStrength_,
+                  Engine::EaseOutQuad(Engine::Progress(time, paddleSurgeTime_, paddleSurgeSec_)));
   return strength * (1.0f - ReleaseAt(time, paddleReleaseSec_));
 }
 
@@ -765,25 +749,25 @@ float GameOverSequence::PaddlePhaseAt(float time) const {
 
 float GameOverSequence::HeadShakeAt(float time) const {
   // 掻き始めから強さが 1 になるまでに 0 → 1
-  return EaseOutQuad(Progress(time, paddleStartTime_, paddleRiseSec_));
+  return Engine::EaseOutQuad(Engine::Progress(time, paddleStartTime_, paddleRiseSec_));
 }
 
 float GameOverSequence::ReleaseAt(float time, float releaseSec) const {
-  return EaseOutQuad(Progress(time, releaseTime_, releaseSec));
+  return Engine::EaseOutQuad(Engine::Progress(time, releaseTime_, releaseSec));
 }
 
 float GameOverSequence::BodyFallAt(float time) const {
-  return EaseInQuad(
-      Progress(time, releaseTime_ + bodyFallDelay_, bodyFallSec_));
+  return Engine::EaseInQuad(
+      Engine::Progress(time, releaseTime_ + bodyFallDelay_, bodyFallSec_));
 }
 
 float GameOverSequence::HeadDropAt(float time) const {
   // 抜ける時刻から releaseHeadDropSec_ で下げきり、releaseHeadBackTime_ までに releaseHeadRest_ の割合まで跳ね返る
   const float drop = ReleaseAt(time, releaseHeadDropSec_);
   const float backStart = releaseTime_ + releaseHeadDropSec_;
-  const float back = EaseInOutQuad(
-      Progress(time, backStart, releaseHeadBackTime_ - releaseHeadDropSec_));
-  return releaseHeadDrop_ * drop * Lerp(1.0f, releaseHeadRest_, back);
+  const float back = Engine::EaseInOutQuad(
+      Engine::Progress(time, backStart, releaseHeadBackTime_ - releaseHeadDropSec_));
+  return releaseHeadDrop_ * drop * Engine::Lerp(1.0f, releaseHeadRest_, back);
 }
 
 void GameOverSequence::UpdateCamera() {
@@ -792,31 +776,31 @@ void GameOverSequence::UpdateCamera() {
   //===========================
   // 落ちる道筋を追い、打ち下ろしで浮いた高さは追わない。抜けたあとは道筋を遅れて追い、ドラゴンが画面の中で下へずれる
   const float cameraMotionTime = CameraMotionTimeAt(timer_, motionTime_);
-  const Vector3 pathPos = DragonPositionAt(cameraMotionTime);
-  const Vector3 sideCameraPos = ToWorld(pathPos, sideCameraOffset_);
-  const Vector3 sideLookPos = ToWorld(pathPos, sideLookOffset_);
+  const Engine::Vector3 pathPos = DragonPositionAt(cameraMotionTime);
+  const Engine::Vector3 sideCameraPos = ToWorld(pathPos, sideCameraOffset_);
+  const Engine::Vector3 sideLookPos = ToWorld(pathPos, sideLookOffset_);
   const float sideEase =
-      EaseInOutCubic(Progress(timer_, sideMoveStartTime_, sideMoveSec_));
+      Engine::EaseInOutCubic(Engine::Progress(timer_, sideMoveStartTime_, sideMoveSec_));
   // 見る点は回り込みの半分の時間でドラゴンへ向けきる
-  const float lookEase = EaseOutCubic(
-      Progress(timer_, 0.0f, sideMoveStartTime_ + sideMoveSec_ * 0.5f));
+  const float lookEase = Engine::EaseOutCubic(
+      Engine::Progress(timer_, 0.0f, sideMoveStartTime_ + sideMoveSec_ * 0.5f));
 
-  Vector3 cameraPos = Lerp(railCameraPos_, sideCameraPos, sideEase);
-  Vector3 lookPos = Lerp(railLookPos_, sideLookPos, lookEase);
+  Engine::Vector3 cameraPos = Engine::Lerp(railCameraPos_, sideCameraPos, sideEase);
+  Engine::Vector3 lookPos = Engine::Lerp(railLookPos_, sideLookPos, lookEase);
 
   //===========================
   // 見送る：カメラは落ちるのを pullBrakeSec_ で緩めて止まり、pullSec_ かけて上がりながら、落ちていくドラゴンへ下を向く
   //===========================
   if (timer_ >= pullStartTime_) {
     // 追う速さを 1 から 0 へ一定の割合で下げるので、追う道筋の動きの時間は pullBrakeSec_ ×（b − b² / 2）だけ進む
-    const float brake = Progress(timer_, pullStartTime_, pullBrakeSec_);
+    const float brake = Engine::Progress(timer_, pullStartTime_, pullBrakeSec_);
     const float anchorMotionTime =
         CameraMotionTimeAt(pullStartTime_, MotionTimeAt(pullStartTime_)) +
         pullBrakeSec_ * (brake - 0.5f * brake * brake);
     const float pullEase =
-        EaseInOutCubic(Progress(timer_, pullStartTime_, pullSec_));
-    const Vector3 pullOffset =
-        Lerp(sideCameraOffset_, pullCameraOffset_, pullEase);
+        Engine::EaseInOutCubic(Engine::Progress(timer_, pullStartTime_, pullSec_));
+    const Engine::Vector3 pullOffset =
+        Engine::Lerp(sideCameraOffset_, pullCameraOffset_, pullEase);
     cameraPos = ToWorld(DragonPositionAt(anchorMotionTime), pullOffset);
     // 見る点は、横から見ていたずらしを外しながら、浮いた高さを含むドラゴンへ移す
     // 沈みきったあとは、沈みきった所を見たまま止める（雲海の下へ落ち続けるのを追わない）
@@ -831,14 +815,11 @@ void GameOverSequence::UpdateCamera() {
   if (timer_ < hitShakeSec_) {
     const float remain = 1.0f - timer_ / hitShakeSec_;
     const float power = hitShake_ * remain * remain;
-    cameraPos += Vector3{std::sin(timer_ * 53.0f),
-                         std::sin(timer_ * 71.0f + 1.3f),
-                         std::sin(timer_ * 37.0f + 0.7f)} *
-                 power;
+    cameraPos += Engine::IrregularShake3D(timer_) * power;
   }
 
   camera_->SetTranslate(cameraPos);
-  camera_->SetRotate(LookRotation(cameraPos, lookPos));
+  camera_->SetRotate(Engine::LookRotation(cameraPos, lookPos));
   camera_->SetFovY(railCameraFov_);
   camera_->Update();
 }
@@ -910,7 +891,7 @@ void GameOverSequence::DrawImGui() {
   ImGui::DragFloat("Hit Rise Sec", &hitRiseSec_, 0.01f, 0.01f, 1.0f);
   ImGui::DragFloat("Hit Up Angle", &hitUpAngle_, 0.5f, -90.0f, 90.0f);
   ImGui::SliderInt("Beat Count", &beatCount_, 1,
-                   static_cast<int>(kMaxBeatCount_));
+                   static_cast<int>(kMaxBeatCount));
   for (size_t i = 0; i < UsedBeatCount(); ++i) {
     StruggleBeat &beat = beats_[i];
     ImGui::PushID(static_cast<int>(i));
@@ -945,6 +926,10 @@ void GameOverSequence::DrawImGui() {
   ImGui::DragFloat("Wind Rise Sec", &windRiseSec_, 0.01f, 0.0f, 3.0f);
   ImGui::SliderAngle("Wobble Roll", &wobbleRoll_, 0.0f, 30.0f);
   ImGui::SliderAngle("Wobble Yaw", &wobbleYaw_, 0.0f, 30.0f);
+  ImGui::DragFloat("Wobble Roll Frequency", &wobbleRollFrequency_, 0.01f, 0.0f, 5.0f);
+  ImGui::DragFloat("Wobble Yaw Frequency", &wobbleYawFrequency_, 0.01f, 0.0f, 5.0f);
+  ImGui::DragFloat("Wobble Roll Offset", &wobbleRollOffset_, 0.01f, 0.0f, 6.3f);
+  ImGui::DragFloat("Wobble Yaw Offset", &wobbleYawOffset_, 0.01f, 0.0f, 6.3f);
   ImGui::DragFloat("Hang Start", &hangStartTime_, 0.01f, 0.0f, 3.0f);
   ImGui::DragFloat("Hang Sec", &hangSec_, 0.01f, 0.0f, 3.0f);
   // 脚で掻く強さ・一掻きの長さ（時刻は被弾からの秒）
@@ -1017,6 +1002,17 @@ void GameOverSequence::DrawImGui() {
   }
   ImGui::SliderFloat("Wound Rest Ratio", &woundRestRatio_, 0.0f, 1.0f);
   ImGui::SeparatorText("Game Over Card");
+  bool isCardChanged = false;
+  isCardChanged |= ImGui::DragFloat("Card In Time", &cardInTime_, 0.01f, 0.0f, 20.0f);
+  isCardChanged |= ImGui::DragFloat("Card Out Time", &cardOutTime_, 0.01f, 0.0f, 20.0f);
+  isCardChanged |= ImGui::DragFloat("Card Line Y", &cardLineY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  isCardChanged |= ImGui::DragFloat("Card Line Width", &cardLineWidth_, 1.0f, 0.0f, Engine::WindowSystem::kClientWidthF);
+  isCardChanged |= ImGui::DragFloat("Card Upper Y", &cardUpperY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  isCardChanged |= ImGui::DragFloat("Card Lower Y", &cardLowerY_, 1.0f, 0.0f, Engine::WindowSystem::kClientHeightF);
+  ImGui::ColorEdit3("Card Line Color (applies on Initialize)", &cardLineColor_.x);
+  if (isCardChanged) {
+    ApplyCardConfig();
+  }
   card_->DrawImGui();
 #endif
 }

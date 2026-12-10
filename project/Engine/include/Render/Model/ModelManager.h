@@ -4,6 +4,8 @@
 #include <set>
 #include <string>
 
+namespace Engine {
+
 class Model;
 
 class ModelRenderer;
@@ -17,24 +19,24 @@ public:
 
   static void Finalize();
 
-  void Initialize(Dx12Core *dx12Core);
+  void Initialize(Engine::Dx12Core *dx12Core);
 
 private:
   static bool isFinalized_;
 
   ModelManager() = default;
   ~ModelManager() = default;
-  ModelManager(ModelManager &) = delete;
-  ModelManager &operator=(ModelManager) = delete;
+  ModelManager(const ModelManager &) = delete;
+  ModelManager &operator=(const ModelManager &) = delete;
 
 private:
   // モデルデータ
-  std::map<std::string, std::unique_ptr<Model>> models;
+  std::map<std::string, std::unique_ptr<Model>> models_;
 
   // 読み込みに失敗したモデルのパス（同じパスを読み直さず、ログも 1 回だけにする）
   std::set<std::string> failedModels_;
 
-  std::unique_ptr<ModelRenderer> modelRenderer = nullptr;
+  std::unique_ptr<ModelRenderer> modelRenderer_ = nullptr;
 
   void CreateBuiltinPrimitives();
 
@@ -51,7 +53,9 @@ public:
   /// <param name="filePath"></param>
   Model *FindModel(const std::string &filePath);
 
-  ModelRenderer *GetModelRenderer() const { return modelRenderer.get(); }
+  ModelRenderer *GetModelRenderer() const { return modelRenderer_.get(); }
 
   static std::string ResolveModelPath(const std::string &input);
 };
+
+} // namespace Engine

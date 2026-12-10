@@ -1,5 +1,6 @@
 #pragma once
 #include "Actor/DragonWingAnimator.h"
+#include "Actor/PlayerConfig.h"
 #include "Framework/ActorRef.h"
 #include "Framework/BaseActor.h"
 #include "Math/Matrix4x4.h"
@@ -12,19 +13,25 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 class LockOn;
-class SpriteRenderer;
+namespace Engine { class SpriteRenderer; }
 class RailCamera;
-class Object3d;
+namespace Engine { class Object3d; }
 class DragonModel;
-class Sprite;
+namespace Engine { class Sprite; }
+namespace Engine {
+class Collider;
 class Input;
+class Object3dRenderer;
+class SphereCollider;
+}
 class Enemy;
 class ScoreKeeper;
 
-class Player : public BaseActor {
+class Player : public Engine::BaseActor {
 public:
   Player(const RailCamera *camera);
   ~Player() override;
@@ -40,33 +47,33 @@ public:
   /// <summary>
   /// 位置は transform_ のまま、見た目の向きを orientation にする（演出が向きをクォータニオンで決めるとき。UseExternalTransform の代わりに呼ぶ）
   /// </summary>
-  void UseExternalOrientation(const Quaternion &orientation);
+  void UseExternalOrientation(const Engine::Quaternion &orientation);
   /// <summary>
   /// 見た目の向きを、角度 rotate の向きから飛ぶ向きへ ratio（0〜1）だけ混ぜた向きにする（このフレームだけ）
   /// </summary>
-  void BlendOrientationFrom(const Vector3 &rotate, float ratio);
+  void BlendOrientationFrom(const Engine::Vector3 &rotate, float ratio);
   void TakeDamage(int damage);
   // 無敵時間を無視して HP を 0 にする
   void Kill();
   void Draw3D() override;
   void Draw2D() override;
-  void OnCollision(class Collider *other) override;
+  void OnCollision(Engine::Collider *other) override;
 
   bool IsLockOnMode() const;
 
   // シーンから情報を渡すためのセッター
-  void SetSpriteRenderer(SpriteRenderer *renderer) {
+  void SetSpriteRenderer(Engine::SpriteRenderer *renderer) {
     spriteRenderer_ = renderer;
   }
-  void SetObject3dRenderer(class Object3dRenderer *renderer) {
+  void SetObject3dRenderer(Engine::Object3dRenderer *renderer) {
     object3dRenderer_ = renderer;
   }
   void SetCamera(const RailCamera *camera) {
     assert(camera);
     camera_ = camera;
   }
-  void SetInput(class Input *input) { input_ = input; }
-  void SetModel(std::unique_ptr<Object3d> model) {
+  void SetInput(Engine::Input *input) { input_ = input; }
+  void SetModel(std::unique_ptr<Engine::Object3d> model) {
     object3d_ = std::move(model);
   }
   // 羽ばたく自機ドラゴンを使う（SetModel の Object3d より優先して描く）
@@ -77,7 +84,7 @@ public:
   /// <summary>
   /// 頭のワールド座標（ドラゴンのモデルがなければ自機の位置）
   /// </summary>
-  Vector3 GetHeadPosition() const;
+  Engine::Vector3 GetHeadPosition() const;
 
   /// <summary>
   /// 羽ばたきを進める（1フレームに1回）。deltaTime 0 で止めたまま更新する
@@ -133,24 +140,24 @@ public:
   float GetFaceAngle() const;
   // 被弾して体力が減ったときに呼ぶ関数を渡す
   void SetOnDamagedCallback(std::function<void()> callback) {
-    onDamagedCallback_ = callback;
+    onDamagedCallback_ = std::move(callback);
   }
 
   // ロックオン可能な対象リストを外部から受け取る
-  void SetLockOnTargets(const std::vector<BaseActor *> &targets) {
+  void SetLockOnTargets(const std::vector<Engine::BaseActor *> &targets) {
     lockOnTargets_ = targets;
   }
   // ロックオンはできず、通常ショットの狙いの助けだけが効く対象リストを外部から受け取る
-  void SetShotTargets(const std::vector<BaseActor *> &targets) {
+  void SetShotTargets(const std::vector<Engine::BaseActor *> &targets) {
     shotTargets_ = targets;
   }
   // 敵を隠す箱を LockOn に渡す（LockOn::SetOccluders）
-  void SetLockOnOccluders(const std::vector<Matrix4x4> *worldToBoxes);
+  void SetLockOnOccluders(const std::vector<Engine::Matrix4x4> *worldToBoxes);
   // カメラから pos への線が、敵を隠す箱のどれかを通るか
-  bool IsHiddenFromCamera(const Vector3 &pos) const;
+  bool IsHiddenFromCamera(const Engine::Vector3 &pos) const;
 
   int GetHp() const { return hp_; }
-  int GetMaxHp() const { return kMaxHp; }
+  int GetMaxHp() const { return config_.maxHp; }
 
   // ロックオンの一斉射撃を数える係（nullptr なら数えない）
   void SetScoreKeeper(ScoreKeeper *scoreKeeper) { scoreKeeper_ = scoreKeeper; }
@@ -159,7 +166,7 @@ public:
   int GetLockingCount() const;
 
   // 照準の画面上の位置（1280x720 の px）
-  Vector2 GetReticlePosition() const;
+  Engine::Vector2 GetReticlePosition() const;
 
   bool IsDead() const { return isDead_; }
 
@@ -220,12 +227,17 @@ public:
   float GetRailTurnRate() const { return railTurnRate_; }
   float GetRailClimb() const { return railClimb_; }
   // 構図の中の自機の位置（右・上、m。レールの曲がりの流れは含まない）
-  const Vector2 &GetFramingOffset() const { return framingOffset_; }
+  const Engine::Vector2 &GetFramingOffset() const { return framingOffset_; }
 
   /// <summary>
   /// 操作・軌道の調整値の ImGui（保存ボタンつき。未保存の変更があればボタンをオレンジにする）
   /// </summary>
   void DrawActionConfigImGui();
+
+  /// <summary>
+  /// 自機・自分の弾・ロックオンの調整値の ImGui（保存・読み直しのボタンつき）
+  /// </summary>
+  void DrawConfigImGui();
 
   // 初期化時に設定ファイルをロードするか制御するフラグのセッター
   void SetLoadConfigOnInitialize(bool load) { loadConfigOnInitialize_ = load; }
@@ -235,75 +247,72 @@ private:
   void LoadActionConfig();
 
   ActionConfig actionConfig_;
+  PlayerConfig config_; // HP・撃ち方・見た目・自分の弾の調整値
   bool isActionConfigDirty_ = false;
   bool loadConfigOnInitialize_ = true;
 
-  // HP
-  static constexpr int kMaxHp = 10;
-  int hp_ = kMaxHp;
+  // HP（Initialize で config_.maxHp を入れる）
+  int hp_ = 0;
 
-  std::unique_ptr<class SphereCollider> collider_;
+  std::unique_ptr<Engine::SphereCollider> collider_;
   std::unique_ptr<LockOn> lockOn_;
   std::shared_ptr<bool> isAliveToken_ = std::make_shared<bool>(true);
 
-  SpriteRenderer *spriteRenderer_ = nullptr;
-  class Object3dRenderer *object3dRenderer_ = nullptr;
+  Engine::SpriteRenderer *spriteRenderer_ = nullptr;
+  Engine::Object3dRenderer *object3dRenderer_ = nullptr;
   const RailCamera *camera_ = nullptr;
-  class Input *input_ = nullptr;
-  std::vector<BaseActor *> lockOnTargets_;
-  std::vector<BaseActor *> shotTargets_;
+  Engine::Input *input_ = nullptr;
+  std::vector<Engine::BaseActor *> lockOnTargets_;
+  std::vector<Engine::BaseActor *> shotTargets_;
   ScoreKeeper *scoreKeeper_ = nullptr;
 
   void FireHomingShot();
   void FireNormalShot(); // 追加
 
+  // レティクルの画面の位置を -1〜1（右・上が正）にしたもの。レティクルがなければ中央
+  Engine::Vector2 GetReticleNdc() const;
+  // レティクルの位置 ndc から、構図の中で自機が向かう位置（右・上）を決める（中央付近は動かない）
+  Engine::Vector2 CalcTargetFramingOffset(Engine::Vector2 ndc) const;
+  // カメラから見てレティクル ndc の延長線上、カメラの前へ distance 進んだ所の点
+  Engine::Vector3 CalcReticleAimPoint(Engine::Vector2 ndc, float distance) const;
+
   // 3D視線トンネル照準
   std::unique_ptr<ReticleTunnel> reticleTunnel_;
 
-  // 通常弾の狙い：レティクルに重なる敵がいればその敵、いなければこの距離の点を狙う
-  static constexpr float kAimAssistScreenRadius_ = 40.0f;   // レティクルに重なっているとみなす画面上の半径（ピクセル、1280x720基準）
-  static constexpr float kAimConvergenceDistance_ = 150.0f; // 敵がいないときに弾がレティクルと重なる距離（カメラから）
-
   float flashIntensity_ = 0.0f;             // 画面フラッシュ強度
-  Vector3 flashColor_ = {1.0f, 0.0f, 0.0f}; // 画面フラッシュカラー
+  Engine::Vector3 flashColor_ = {1.0f, 0.0f, 0.0f}; // 画面フラッシュカラー
 
   int invincibleTimer_ = 0; // 無敵時間のタイマー
-  static constexpr int kContactDamage_ = 1; // 敵や敵の弾にぶつかったときに受けるダメージ
 
   std::function<void()> onDamagedCallback_ = nullptr; // 被弾して体力が減ったときに呼ぶ関数
 
 
 
   // 自機の3Dモデル（dragonModel_ があればそちらを使う）
-  std::unique_ptr<Object3d> object3d_;
+  std::unique_ptr<Engine::Object3d> object3d_;
   std::unique_ptr<DragonModel> dragonModel_;
   // 位置・向きを設定して描く Object3d
-  Object3d *GetBodyObject() const;
+  Engine::Object3d *GetBodyObject() const;
 
-  static constexpr Vector4 kThreatBodyColor_ = {2.0f, 0.35f, 0.3f, 1.0f}; // 狙われている光がいちばん強いときの体の色
-  static constexpr Vector3 kThreatRimColor_ = {1.0f, 0.1f, 0.05f};        // 狙われている間の体のふちの光の色
-  static constexpr float kThreatBodyMix_ = 0.7f;                          // 体の色を kThreatBodyColor_ へ寄せる最大の割合
-  static constexpr float kThreatRimIntensity_ = 2.0f;                     // 体のふちの光のいちばん強い明るさ
-  static constexpr float kThreatRimPower_ = 2.5f;                         // 体のふちの光の広がり（大きいほど細い）
 
   // 飛んでいる間の見た目の向き（前はレールの前で、照準が首の届く角度の外ならその分だけ照準の方へ。上はレールの上。動きの傾きは自機の軸のまわり）
-  Quaternion flightOrientation_{0.0f, 0.0f, 0.0f, 1.0f};
+  Engine::Quaternion flightOrientation_{0.0f, 0.0f, 0.0f, 1.0f};
   bool useFlightOrientation_ = false; // true の間は flightOrientation_ で描く（false なら transform_.rotate）
   // 開始演出から操作へ移る間に描く向き（BlendOrientationFrom で決め、次の Update で消す）
-  std::optional<Quaternion> blendedOrientation_;
+  std::optional<Engine::Quaternion> blendedOrientation_;
   // 構図の中の自機の位置（右・上、m）。構図が動いても、この位置のまま一緒に運ばれる
-  Vector2 framingOffset_ = {0.0f, 0.0f};
+  Engine::Vector2 framingOffset_ = {0.0f, 0.0f};
   bool hasFramingOffset_ = false; // false なら次の Update で今の位置から測り直す
-  Vector2 framingVelocity2D_ = {0.0f, 0.0f}; // 構図の中の自機の速さ（右・上、m/秒）
+  Engine::Vector2 framingVelocity2D_ = {0.0f, 0.0f}; // 構図の中の自機の速さ（右・上、m/秒）
   // ばねの固有角振動数 = この値 / playerFollowTime（減衰 0.7 のとき、目標の 9 割に着く秒が playerFollowTime になる）
-  static constexpr float kFollowSettleFactor_ = 2.6f;
+  static constexpr float kFollowSettleFactor = 2.6f;
   // レールの曲がる速さ（度/秒、右が正）と登りの角度（度、上が正）。どちらもなめらかにした値
   float railTurnRate_ = 0.0f;
   float railClimb_ = 0.0f;
-  Vector3 prevRailForward_ = {0.0f, 0.0f, 1.0f};
+  Engine::Vector3 prevRailForward_ = {0.0f, 0.0f, 1.0f};
   bool hasPrevRailForward_ = false;
   // 1 フレームで測る曲がる速さの上限（度/秒）。t を飛ばしたときの向きの跳びを数えない
-  static constexpr float kMaxRailTurnRate_ = 30.0f;
+  static constexpr float kMaxRailTurnRate = 30.0f;
 
   // 自機の動きから決めた羽ばたきの状態と、外から決める状態
   DragonWingAnimator::State flightWingState_;
@@ -320,21 +329,20 @@ private:
 
   // ホーミング弾シーケンシャル発射キュー
   struct HomingQueueItem {
-    ActorRef<BaseActor> target;
+    Engine::ActorRef<Engine::BaseActor> target;
     int index = 0;
     int totalCount = 0;
     VolleyTicket ticket; // この弾の射撃のチケット（弾を出さずに列ごと壊れたときも返る）
   };
   std::vector<HomingQueueItem> homingQueue_;
   int homingFireTimer_ = 0;
-  static constexpr int kHomingFireInterval = 3; // 3フレーム（約0.05秒）間隔で連続射出
 
   // カメラの構図が 1 フレームに進んだ量（m）。ロックオン弾のカメラから見た初速に使う
-  Vector3 prevFramingPos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 framingVelocity_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 prevFramingPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 framingVelocity_ = {0.0f, 0.0f, 0.0f};
   bool hasPrevFramingPos_ = false;
 
   void UpdateHomingQueue();
-  void SpawnHomingBullet(BaseActor *target, int index, int totalCount,
+  void SpawnHomingBullet(Engine::BaseActor *target, int index, int totalCount,
                          VolleyTicket ticket);
 };

@@ -1,7 +1,9 @@
 #include "Renderer/SpriteRenderer.h"
 #include "Debug/Logger.h"
 
-void SpriteRenderer::Initialize(Dx12Core *dx12Core) {
+namespace Engine {
+
+void SpriteRenderer::Initialize(Engine::Dx12Core *dx12Core) {
 
   dx12Core_ = dx12Core;
 
@@ -12,25 +14,23 @@ void SpriteRenderer::Initialize(Dx12Core *dx12Core) {
 
 void SpriteRenderer::CreateSpriteRootSignature() {
 
-  HRESULT hr;
-
   // RootSignatureを作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
       D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
   // Object3d用のRootParameterを作成
-  D3D12_ROOT_PARAMETER rootParameter[4] = {};
+  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount] = {};
   
   // Material (b0)
-  rootParameter[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[0].Descriptor.ShaderRegister = 0;
+  rootParameter[kRootMaterial].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootMaterial].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootMaterial].Descriptor.ShaderRegister = 0;
 
   // Transform (b0 in VS)
-  rootParameter[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-  rootParameter[1].Descriptor.ShaderRegister = 0;
+  rootParameter[kRootTransform].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootTransform].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  rootParameter[kRootTransform].Descriptor.ShaderRegister = 0;
 
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
   descriptorRange[0].BaseShaderRegister = 0;
@@ -39,15 +39,15 @@ void SpriteRenderer::CreateSpriteRootSignature() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
   // Texture (t0)
-  rootParameter[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[2].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameter[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
+  rootParameter[kRootTexture].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootTexture].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootTexture].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameter[kRootTexture].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
 
   // UIEffectParams (b1)
-  rootParameter[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[3].Descriptor.ShaderRegister = 1;
+  rootParameter[kRootUIEffectParams].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootUIEffectParams].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootUIEffectParams].Descriptor.ShaderRegister = 1;
 
   D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
   staticSamplers[0].Filter =
@@ -70,25 +70,7 @@ void SpriteRenderer::CreateSpriteRootSignature() {
   descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
   // シリアライズしてバイナリにする
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  // バイナリを元に生成
-  rootSignature_ = nullptr;
-  hr = device_->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                    signatureBlob->GetBufferSize(),
-                                    IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void SpriteRenderer::CreateSpritePSO() {
@@ -98,16 +80,13 @@ void SpriteRenderer::CreateSpritePSO() {
   CreateSpriteRootSignature();
 
   // inputLayout
-  D3D12_INPUT_ELEMENT_DESC inputElementDescs[2] = {};
-  inputElementDescs[0].SemanticName = "POSITION";
-  inputElementDescs[0].SemanticIndex = 0;
-  inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-  inputElementDescs[0].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-  inputElementDescs[1].SemanticName = "TEXCOORD";
-  inputElementDescs[1].SemanticIndex = 0;
-  inputElementDescs[1].Format = DXGI_FORMAT_R32G32_FLOAT;
-  inputElementDescs[1].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
+  // 頂点 1 つぶんの並び（意味の名前・番号・形式・置き場所は前の要素の直後）
+  const D3D12_INPUT_ELEMENT_DESC inputElementDescs[] = {
+      {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+  };
 
   D3D12_INPUT_LAYOUT_DESC inputLayoutDesc{};
   inputLayoutDesc.pInputElementDescs = inputElementDescs;
@@ -148,15 +127,15 @@ void SpriteRenderer::CreateSpritePSO() {
   rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
   // shaderをcompileする
-  IDxcBlob *vertexShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Sprite.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *pixelShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/Sprite.PS.hlsl", L"ps_6_0");
   assert(pixelShaderBlob != nullptr);
 
-  IDxcBlob *uiEffectPixelShaderBlob =
+  Microsoft::WRL::ComPtr<IDxcBlob> uiEffectPixelShaderBlob =
       dx12Core_->CompileShader(L"resources/shaders/UIEffect.PS.hlsl", L"ps_6_0");
   assert(uiEffectPixelShaderBlob != nullptr);
 
@@ -231,3 +210,5 @@ void SpriteRenderer::BeginUIEffect() {
   commandList->SetPipelineState(uiEffectPipeLineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
+
+} // namespace Engine

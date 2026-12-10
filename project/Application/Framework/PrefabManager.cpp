@@ -1,4 +1,5 @@
 #include "PrefabManager.h"
+#include "Framework/JsonFile.h"
 #include "Actor/Enemy.h"
 #include "Actor/EnemyLights.h"
 #include "Actor/Boss.h"
@@ -16,14 +17,22 @@
 #include "../../externals/nlohmann/json.hpp"
 
 namespace {
+// プレハブに色の指定がないときのデフォルト体色（ボス: 灰青、通常敵: 赤）
+const Engine::Vector4 kDefaultBossColor = {0.3f, 0.3f, 0.45f, 1.0f};
+const Engine::Vector4 kDefaultEnemyColor = {1.0f, 0.2f, 0.2f, 1.0f};
+// RGBA 色の成分数
+constexpr size_t kRgbaComponentCount = 4;
+// ふちの光のデフォルト鋭さ
+constexpr float kDefaultRimPower = 3.0f;
+
 // プレハブにモデルの指定がないときに使うモデル
 std::string GetDefaultModelPath(const std::string& prefabName) {
     return (prefabName == "Boss") ? "__builtin_crystal" : "resources/suzanne.obj";
 }
 
 // プレハブに色の指定がないときの体の色
-Vector4 GetDefaultColor(const std::string& prefabName) {
-    return (prefabName == "Boss") ? Vector4{0.3f, 0.3f, 0.45f, 1.0f} : Vector4{1.0f, 0.2f, 0.2f, 1.0f};
+Engine::Vector4 GetDefaultColor(const std::string& prefabName) {
+    return (prefabName == "Boss") ? kDefaultBossColor : kDefaultEnemyColor;
 }
 
 std::string GetPrefabFilePath(const std::string& prefabName) {
@@ -45,13 +54,13 @@ bool LoadPrefabJson(const std::string& prefabName, nlohmann::json& root) {
 }
 
 // [x, y, z] を読む
-Vector3 ReadVector3(const nlohmann::json& value) {
+Engine::Vector3 ReadVector3(const nlohmann::json& value) {
     return {value[0].get<float>(), value[1].get<float>(), value[2].get<float>()};
 }
 
 // [r, g, b] または [r, g, b, a] を読む（a がなければ 1）
-Vector4 ReadColor(const nlohmann::json& value) {
-    float a = (value.size() >= 4) ? value[3].get<float>() : 1.0f;
+Engine::Vector4 ReadColor(const nlohmann::json& value) {
+    float a = (value.size() >= kRgbaComponentCount) ? value[3].get<float>() : 1.0f;
     return {value[0].get<float>(), value[1].get<float>(), value[2].get<float>(), a};
 }
 
@@ -96,7 +105,7 @@ PrefabManager* PrefabManager::GetInstance() {
     return &instance;
 }
 
-void PrefabManager::Initialize(Object3dRenderer* renderer) {
+void PrefabManager::Initialize(Engine::Object3dRenderer* renderer) {
     object3dRenderer_ = renderer;
     // prefabs フォルダがなければ作成
     if (!std::filesystem::exists("resources/prefabs")) {
@@ -114,28 +123,23 @@ bool PrefabManager::SavePrefab(const std::string& prefabName, Enemy* enemy) {
     }
 
     // 基本パラメータ
-    root["tag"] = ActorTagToString(enemy->GetTag());
+    root["tag"] = Engine::ActorTagToString(enemy->GetTag());
     if (enemy->GetModel()) {
         root["modelPath"] = enemy->GetModel()->GetModelPath();
     }
     
     // Transform情報 (スケールのみ保存。位置と回転は出現時に決まることが多いため)
-    const Transform& t = enemy->GetTransform();
+    const Engine::Transform& t = enemy->GetTransform();
     root["scale"] = {t.scale.x, t.scale.y, t.scale.z};
     
     // トラッキング対象のAI・ステータスパラメータ
     root["hp"] = enemy->GetHP();
     root["speed"] = enemy->GetSpeed();
     
-    Vector3 md = enemy->GetMoveDirection();
+    Engine::Vector3 md = enemy->GetMoveDirection();
     root["moveDirection"] = {md.x, md.y, md.z};
 
-    std::ofstream file(GetPrefabFilePath(prefabName));
-    if (file.is_open()) {
-        file << std::setw(4) << root << std::endl;
-        return true;
-    }
-    return false;
+    return SaveJsonFile(GetPrefabFilePath(prefabName), root);
 }
 
 std::string PrefabManager::GetModelPath(const std::string& prefabName) const {
@@ -155,11 +159,11 @@ void PrefabManager::PreloadLightModels(const std::string& prefabName) const {
         return;
     }
     for (const EnemyLights::Part& part : ReadLightParts(root)) {
-        ModelManager::GetInstance()->LoadModel(part.modelPath);
+        Engine::ModelManager::GetInstance()->LoadModel(part.modelPath);
     }
 }
 
-std::unique_ptr<Enemy> PrefabManager::InstantiateEnemy(const std::string& prefabName, const Transform& transform) {
+std::unique_ptr<Enemy> PrefabManager::InstantiateEnemy(const std::string& prefabName, const Engine::Transform& transform) {
     // 生成して初期化
     std::unique_ptr<Enemy> newEnemy;
     if (prefabName == "Boss") {
@@ -171,7 +175,7 @@ std::unique_ptr<Enemy> PrefabManager::InstantiateEnemy(const std::string& prefab
     return newEnemy;
 }
 
-void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName, const Transform& transform) {
+void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName, const Engine::Transform& transform) {
     nlohmann::json root;
     const bool hasPrefab = LoadPrefabJson(prefabName, root);
 
@@ -182,7 +186,7 @@ void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName,
     if (hasPrefab) {
         // タグの復元
         if (root.contains("tag")) {
-            enemy.SetTag(StringToActorTag(root["tag"]));
+            enemy.SetTag(Engine::StringToActorTag(root["tag"]));
         }
         
         // モデルパスの復元
@@ -192,7 +196,7 @@ void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName,
         
         // スケールの復元
         if (root.contains("scale")) {
-            Vector3 s = {root["scale"][0], root["scale"][1], root["scale"][2]};
+            Engine::Vector3 s = {root["scale"][0], root["scale"][1], root["scale"][2]};
             enemy.GetTransform().scale = s;
         }
 
@@ -204,7 +208,7 @@ void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName,
             enemy.SetSpeed(root["speed"]);
         }
         if (root.contains("moveDirection")) {
-            Vector3 md = {root["moveDirection"][0], root["moveDirection"][1], root["moveDirection"][2]};
+            Engine::Vector3 md = {root["moveDirection"][0], root["moveDirection"][1], root["moveDirection"][2]};
             enemy.SetMoveDirection(md);
         }
         
@@ -217,13 +221,13 @@ void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName,
     }
 
     // 体の色（プレハブに色がなければ、ボスは灰青・それ以外は赤）
-    Vector4 bodyColor = GetDefaultColor(prefabName);
+    Engine::Vector4 bodyColor = GetDefaultColor(prefabName);
     if (hasPrefab && root.contains("color")) {
         bodyColor = ReadColor(root["color"]);
     }
 
     // モデルを持たせる
-    auto dummyModel = std::make_unique<Object3d>();
+    auto dummyModel = std::make_unique<Engine::Object3d>();
     dummyModel->Initialize(object3dRenderer_);
     dummyModel->SetModel(modelPath);
     dummyModel->SetColor(bodyColor);
@@ -247,12 +251,12 @@ void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName,
         // ふちの光
         if (root.contains("rimLight")) {
             const nlohmann::json& rim = root["rimLight"];
-            Vector3 rimColor = {1.0f, 1.0f, 1.0f};
+            Engine::Vector3 rimColor = {1.0f, 1.0f, 1.0f};
             if (rim.contains("color")) {
                 rimColor = ReadVector3(rim["color"]);
             }
             float intensity = rim.value("intensity", 0.0f);
-            float power = rim.value("power", 3.0f);
+            float power = rim.value("power", kDefaultRimPower);
             enemy.SetRimLight(rimColor, intensity, power);
         }
 

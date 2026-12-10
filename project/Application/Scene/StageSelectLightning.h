@@ -4,10 +4,10 @@
 #include <string>
 #include <vector>
 
-class CloudSea;
-class ICamera;
-class Object3dRenderer;
-class PostProcess;
+namespace Engine { class CloudSea; }
+namespace Engine { class ICamera; }
+namespace Engine { class Object3dRenderer; }
+namespace Engine { class PostProcess; }
 
 /// <summary>
 /// ゲームオーバーで拠点へ戻ったときの、雲の天井の赤い雷
@@ -30,30 +30,30 @@ public:
   /// <param name="dragonPos">拠点で立っているときのドラゴンの位置</param>
   /// <param name="dragonYaw">拠点のドラゴンの向き（Y 軸まわりの角度）</param>
   /// <param name="ceilingBottom">雲の天井の底の高さ（ワールドの Y）</param>
-  void Update(float time, const Vector3 &dragonPos, float dragonYaw,
+  void Update(float time, const Engine::Vector3 &dragonPos, float dragonYaw,
               float ceilingBottom);
 
   /// <summary>
   /// 雲の中の光を雲海へ渡す
   /// </summary>
-  void ApplyGlows(CloudSea *cloudSea) const;
+  void ApplyGlows(Engine::CloudSea *cloudSea) const;
 
   /// <summary>
   /// 雷の明るさで、ドラゴンの縁の光を赤く強め、上から赤い点の光で照らす
   /// いつもの光と縁の光を設定したあとに呼ぶ
   /// </summary>
   /// <param name="weight">0: 雷なし 〜 1: 戻ったとき</param>
-  void ApplyLight(Object3dRenderer *renderer, float weight) const;
+  void ApplyLight(Engine::Object3dRenderer *renderer, float weight) const;
 
   /// <summary>
   /// 稲妻をにじませる Bloom の設定
   /// </summary>
-  void ApplyPostProcess(PostProcess *postProcess) const;
+  void ApplyPostProcess(Engine::PostProcess *postProcess) const;
 
   /// <summary>
   /// 稲妻の描画（雲の天井を描いたあとに呼ぶ）
   /// </summary>
-  void Draw(const ICamera *camera);
+  void Draw(const Engine::ICamera *camera);
 
   /// <summary>
   /// 調整値の ImGui
@@ -73,7 +73,7 @@ public:
 private:
   // 稲妻の 1 本（幹か枝）。点は稲妻の中心からの（幹の向き, 上, 横）の位置
   struct BoltPath {
-    std::vector<Vector3> points;
+    std::vector<Engine::Vector3> points;
     float width = 1.0f;      // 幹に対する太さの割合
     float brightness = 1.0f; // 幹に対する明るさの割合
     bool isBranch = false;   // 枝は根元から先へ細くなる。幹は両端が細い
@@ -81,16 +81,16 @@ private:
 
   // 雲の中の光 1 つ
   struct Glow {
-    Vector3 position{};
+    Engine::Vector3 position{};
     float radius = 1.0f;
-    Vector3 color{};
+    Engine::Vector3 color{};
   };
 
   // 稲妻の置き場所と明るさ（ワールド）
   struct BoltPlacement {
-    Vector3 center{};      // 稲妻の中心
-    Vector3 axis{};        // 幹の向き（水平）
-    Vector3 side{};        // 幹の横の向き（水平）
+    Engine::Vector3 center{};      // 稲妻の中心
+    Engine::Vector3 axis{};        // 幹の向き（水平）
+    Engine::Vector3 side{};        // 幹の横の向き（水平）
     float brightness = 0.0f; // 線の明るさ（0〜1）
     float width = 1.0f;      // 大きな雷に対する太さの割合
   };
@@ -103,10 +103,10 @@ private:
   // 稲妻 1 つを帯にして TrailRenderer へ登録する
   void AddBoltTrails(const std::vector<BoltPath> &paths,
                      const BoltPlacement &placement,
-                     const Vector3 &cameraPos) const;
+                     const Engine::Vector3 &cameraPos) const;
 
   // ドラゴンの位置から、水平な右・前で offset（x: 右, y: 前）だけ動かした XZ と、高さ y の位置
-  Vector3 ToWorld(const Vector2 &offset, float y) const;
+  Engine::Vector3 ToWorld(Engine::Vector2 offset, float y) const;
 
   //---- 時刻 ----
   float strikeTime_ = 3.8f;     // 大きな雷の時刻（秒、拠点に入ってから。カメラが止まったあと）
@@ -121,7 +121,7 @@ private:
   float weakFadeSec_ = 0.7f;    // 弱い光が消えきるまでの時間（秒）
 
   //---- 場所（ドラゴンの右・前、雲の天井の底からの高さ）----
-  Vector2 strikeOffset_ = {-12.0f, 75.0f}; // 大きな雷の中心（ドラゴンの視線の先、画面の右上）
+  Engine::Vector2 strikeOffset_ = {-12.0f, 75.0f}; // 大きな雷の中心（ドラゴンの視線の先、画面の右上）
   float glowDepth_ = 3.0f;    // 雲の中の光の中心を、雲の底からどれだけ上に置くか
   float boltLift_ = 1.0f;     // 稲妻を、雲の底からどれだけ上に置くか
   float weakAzimuthMin_ = -36.0f; // 弱い光の向きの範囲（度、ドラゴンの前から右が正）
@@ -131,7 +131,7 @@ private:
   float weakMinSeparation_ = 10.0f; // 続く 2 回の弱い光の向きの差の最小（度）
 
   //---- 雲の中の光 ----
-  Vector3 glowColor_ = {1.0f, 0.1f, 0.2f}; // 雷の赤（ボスの核と同じ系統）
+  Engine::Vector3 glowColor_ = {1.0f, 0.1f, 0.2f}; // 雷の赤（ボスの核と同じ系統）
   float strikeGlowIntensity_ = 3.0f;
   float strikeGlowRadius_ = 28.0f;
   float weakGlowIntensity_ = 0.9f;
@@ -149,6 +149,11 @@ private:
   float branchAngleMax_ = 50.0f;
   float branchWidth_ = 0.5f;      // 枝の太さ（幹に対する割合）
   float branchBrightness_ = 0.6f; // 枝の明るさ（幹に対する割合）
+  float branchRootMin_ = 0.15f;   // 枝の根元を置く、幹の上の範囲の始まり（幹の長さに対する割合）
+  float branchRootMax_ = 0.75f;   // 枝の根元を置く、幹の上の範囲の終わり（幹の長さに対する割合）
+  float trunkEndWidth_ = 0.3f;    // 幹の両端の太さ（真ん中に対する割合）
+  float branchTipWidth_ = 0.15f;  // 枝の先の太さ（根元に対する割合）
+  float bandFalloff_ = 4.0f;      // 帯の横の端での不透明度が exp(-bandFalloff) になる
   float seed_ = 7.0f;             // 形を決める種
 
   //---- 弱い光の稲妻 ----
@@ -159,7 +164,7 @@ private:
   float weakBoltYawJitter_ = 20.0f;  // 幹の向きのばらつき（度、ドラゴンから見て横向きが基準）
 
   //---- 稲妻の見た目（露出前の明るさ）----
-  Vector3 coreColor_ = {1.0f, 0.9f, 0.92f}; // 芯の色（白に近い）
+  Engine::Vector3 coreColor_ = {1.0f, 0.9f, 0.92f}; // 芯の色（白に近い）
   float coreIntensity_ = 10.0f;
   float coreWidth_ = 0.25f;
   float haloIntensity_ = 3.0f; // まわりのにじみ（雷の赤）の強さ
@@ -168,7 +173,7 @@ private:
   //---- ドラゴンへの光 ----
   float rimIntensity_ = 1.5f;   // 縁の光に足す赤の強さ（雷の明るさ 1 のとき）
   float dragonLightIntensity_ = 2.0f; // 上から照らす赤い点の光の強さ
-  Vector3 dragonLightOffset_ = {-2.0f, 9.0f, 6.0f}; // 点の光の位置（ドラゴンの右・上・前）
+  Engine::Vector3 dragonLightOffset_ = {-2.0f, 9.0f, 6.0f}; // 点の光の位置（ドラゴンの右・上・前）
   float dragonLightRadius_ = 20.0f; // 点の光が届く距離
   float dragonLightDecay_ = 1.0f;   // 点の光の弱まり方
   float weakDragonLight_ = 0.25f;   // 弱い光がドラゴンに届く割合（大きな雷を 1 として）
@@ -179,9 +184,9 @@ private:
   float bloomSigma_ = 4.0f;
 
   //---- 今の状態 ----
-  Vector3 dragonPos_{};
-  Vector3 forward_ = {0.0f, 0.0f, 1.0f};
-  Vector3 right_ = {1.0f, 0.0f, 0.0f};
+  Engine::Vector3 dragonPos_{};
+  Engine::Vector3 forward_ = {0.0f, 0.0f, 1.0f};
+  Engine::Vector3 right_ = {1.0f, 0.0f, 0.0f};
   std::vector<BoltPath> strikeBoltPaths_;
   std::vector<BoltPath> weakBoltPaths_;
   uint32_t weakBoltIndex_ = UINT32_MAX; // weakBoltPaths_ が何回目の弱い光の形か
@@ -193,11 +198,11 @@ private:
 
 template <class Visitor>
 void StageSelectLightning::VisitConfigValues(Visitor &&visit) {
-  auto visitVector2 = [&](const std::string &key, Vector2 &v) {
+  auto visitVector2 = [&](const std::string &key, Engine::Vector2 &v) {
     visit(key + ".x", v.x);
     visit(key + ".y", v.y);
   };
-  auto visitVector3 = [&](const std::string &key, Vector3 &v) {
+  auto visitVector3 = [&](const std::string &key, Engine::Vector3 &v) {
     visit(key + ".x", v.x);
     visit(key + ".y", v.y);
     visit(key + ".z", v.z);
@@ -239,6 +244,11 @@ void StageSelectLightning::VisitConfigValues(Visitor &&visit) {
   visit("bolt.branchAngleMax", branchAngleMax_);
   visit("bolt.branchWidth", branchWidth_);
   visit("bolt.branchBrightness", branchBrightness_);
+  visit("bolt.branchRootMin", branchRootMin_);
+  visit("bolt.branchRootMax", branchRootMax_);
+  visit("bolt.trunkEndWidth", trunkEndWidth_);
+  visit("bolt.branchTipWidth", branchTipWidth_);
+  visit("bolt.bandFalloff", bandFalloff_);
   visit("bolt.seed", seed_);
   visitVector3("bolt.coreColor", coreColor_);
   visit("bolt.coreIntensity", coreIntensity_);

@@ -3,6 +3,8 @@
 #include "Math/Matrix4x4.h"
 #include "Math/Transform.h"
 
+namespace Engine {
+
 class GameCamera : public ICamera {
 
 public:
@@ -10,39 +12,41 @@ public:
 
   void Update();
 
-  void SetRotate(const Vector3 &rotate) { transform.rotate = rotate; }
-  void SetTranslate(const Vector3 &translate) {
-    transform.translate = translate;
+  void SetRotate(const Engine::Vector3 &rotate) { transform_.rotate = rotate; }
+  void SetTranslate(const Engine::Vector3 &translate) {
+    transform_.translate = translate;
   }
-  void SetFovY(float fovY) { fov = fovY; }
-  float GetFovY() const { return fov; }
-  void SetAspectRatio(float aspect) { aspectRatio = aspect; }
-  void SetNearClip(float nearClipValue) { nearClip = nearClipValue; }
-  void SetFarClip(float farClipValue) { farClip = farClipValue; }
+  void SetFovY(float fovY) { fov_ = fovY; }
+  float GetFovY() const { return fov_; }
+  void SetAspectRatio(float aspect) { aspectRatio_ = aspect; }
+  void SetNearClip(float nearClipValue) { nearClip_ = nearClipValue; }
+  void SetFarClip(float farClipValue) { farClip_ = farClipValue; }
 
-  const Matrix4x4 &GetWorldMatrix() const { return worldMatrix; }
-  const Matrix4x4 &GetViewMatrix() const override { return viewMatrix; }
-  const Matrix4x4 &GetProjectionMatrix() const override {
-    return projectionMatrix;
+  const Engine::Matrix4x4 &GetWorldMatrix() const { return worldMatrix_; }
+  const Engine::Matrix4x4 &GetViewMatrix() const override { return viewMatrix_; }
+  const Engine::Matrix4x4 &GetProjectionMatrix() const override {
+    return projectionMatrix_;
   }
-  const Matrix4x4 &GetViewProjectionMatrix() const override {
-    return viewProjectionMatrix;
+  const Engine::Matrix4x4 &GetViewProjectionMatrix() const override {
+    return viewProjectionMatrix_;
   }
-  const Vector3 &GetRotate() const { return transform.rotate; }
-  Vector3 GetTranslate() const override { return transform.translate; }
+  const Engine::Vector3 &GetRotate() const { return transform_.rotate; }
+  Engine::Vector3 GetTranslate() const override { return transform_.translate; }
 
 private:
-  Transform transform;
-  Matrix4x4 worldMatrix;
-  Matrix4x4 viewMatrix;
+  Engine::Transform transform_;
+  Engine::Matrix4x4 worldMatrix_;
+  Engine::Matrix4x4 viewMatrix_;
 
 private:
-  Matrix4x4 projectionMatrix;
-  float fov;
-  float aspectRatio;
-  float nearClip;
-  float farClip;
+  Engine::Matrix4x4 projectionMatrix_;
+  float fov_;
+  float aspectRatio_;
+  float nearClip_;
+  float farClip_;
 
 private:
-  Matrix4x4 viewProjectionMatrix;
+  Engine::Matrix4x4 viewProjectionMatrix_;
 };
+
+} // namespace Engine

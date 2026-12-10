@@ -1,5 +1,7 @@
 #include "Render/Primitive/Cube.h"
 
+namespace Engine {
+
 void Cube::Build() {
 
   vertices_.clear();
@@ -75,3 +77,5 @@ void Cube::Build() {
   vertices_.push_back(VertexData{{1.0f, -1.0f, 1.0f, 1.0f}, uv, n});
   vertices_.push_back(VertexData{{1.0f, -1.0f, -1.0f, 1.0f}, uv, n});
 }
+
+} // namespace Engine

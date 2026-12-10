@@ -1,10 +1,16 @@
 #pragma once
 #include <array>
+#include <string>
 
 /// <summary>
 /// 評価のランク（低い順）
 /// </summary>
 enum class Rank { C, B, A, S };
+
+/// <summary>
+/// ランクの文字の画像のパス
+/// </summary>
+const std::string &GetRankTexturePath(Rank rank);
 
 /// <summary>
 /// 評価の調整値（resources/config/ScoreConfig.json）

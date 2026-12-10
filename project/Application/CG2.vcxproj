@@ -101,6 +101,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
@@ -117,6 +118,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalOptions>/ignore:4049 /ignore:4098 /ignore:4099 %(AdditionalOptions)</AdditionalOptions>
+      <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
       <AdditionalDependencies>Engine.lib;DirectXTex.lib;assimp-vc143-md.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)..\generated\outputs\$(Configuration)\;$(SolutionDir)externals\DirectXTex\Bin\Desktop_2022_Win10\x64\$(Configuration)\;$(SolutionDir)\externals\assimp\lib\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
@@ -128,6 +131,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
@@ -147,6 +151,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <LinkTimeCodeGeneration />
+      <AdditionalOptions>/ignore:4049 /ignore:4098 /ignore:4099 %(AdditionalOptions)</AdditionalOptions>
+      <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
       <AdditionalDependencies>imgui.lib;Engine.lib;DirectXTex.lib;assimp-vc143-md.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)..\generated\outputs\$(Configuration)\;$(SolutionDir)externals\DirectXTex\Bin\Desktop_2022_Win10\x64\$(Configuration)\;$(SolutionDir)\externals\assimp\lib\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
@@ -166,6 +172,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Actor\Behavior\BehaviorTurret.cpp" />
     <ClCompile Include="Actor\Boss.cpp" />
     <ClCompile Include="Actor\BossBit.cpp" />
+    <ClCompile Include="Actor\BossConfig.cpp" />
     <ClCompile Include="Actor\BossWeakPoint.cpp" />
     <ClCompile Include="Actor\EnemyPart.cpp" />
     <ClCompile Include="Actor\FloatingFortress.cpp" />
@@ -354,7 +361,12 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Actor\Behavior\BehaviorTurret.h" />
     <ClInclude Include="Actor\Behavior\IEnemyBehavior.h" />
     <ClInclude Include="Actor\Boss.h" />
+    <ClInclude Include="Actor\BossAttackPattern.h" />
     <ClInclude Include="Actor\BossBit.h" />
+    <ClInclude Include="Actor\BossConfig.h" />
+    <ClInclude Include="Actor\PlayerConfig.h" />
+    <ClInclude Include="Actor\Behavior\ZakoBehaviorConfig.h" />
+    <ClInclude Include="Framework\ConfigValue.h" />
     <ClInclude Include="Actor\BossWeakPoint.h" />
     <ClInclude Include="Actor\EnemyPart.h" />
     <ClInclude Include="Actor\FloatingFortress.h" />
@@ -369,6 +381,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Actor\EnemyLights.h" />
     <ClInclude Include="Actor\EnemyBullet.h" />
     <ClInclude Include="Framework\PrefabManager.h" />
+    <ClInclude Include="Framework\JsonFile.h" />
     <ClInclude Include="Effect\BigEnemyDeath.h" />
     <ClInclude Include="Effect\EffectManager.h" />
     <ClInclude Include="Effect\RoarDistortion.h" />
@@ -422,6 +435,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Score\StageRecord.h" />
     <ClInclude Include="Scene\DigitText.h" />
     <ClInclude Include="Scene\UiPlate.h" />
+    <ClInclude Include="Scene\UiText.h" />
     <ClInclude Include="Scene\GameHud.h" />
     <ClInclude Include="Scene\ResultSequence.h" />
     <ClInclude Include="Scene\PauseMenu.h" />

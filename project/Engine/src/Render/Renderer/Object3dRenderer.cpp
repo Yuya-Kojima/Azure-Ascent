@@ -3,8 +3,10 @@
 #include "Render/Light/TiledLightCuller.h"
 #include "Util/StringUtil.h"
 
-void Object3dRenderer::Initialize(Dx12Core *dx12Core,
-                                  ConstantBufferManager *constantBufferManager) {
+namespace Engine {
+
+void Object3dRenderer::Initialize(Engine::Dx12Core *dx12Core,
+                                  Engine::ConstantBufferManager *constantBufferManager) {
   dx12Core_ = dx12Core;
   constantBufferManager_ = constantBufferManager;
 
@@ -18,29 +20,25 @@ void Object3dRenderer::Initialize(Dx12Core *dx12Core,
 
 void Object3dRenderer::CreateRootSignature() {
 
-  HRESULT hr;
-
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   // RootSignatureを作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
       D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
   // Object3d用のRootParameterを作成
-  D3D12_ROOT_PARAMETER rootParameterObject3d[12] = {};
-  rootParameterObject3d[0].ParameterType =
+  D3D12_ROOT_PARAMETER rootParameterObject3d[kRootParameterCount] = {};
+  rootParameterObject3d[kRootMaterial].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_CBV; // CBVを使う
-  rootParameterObject3d[0].ShaderVisibility =
+  rootParameterObject3d[kRootMaterial].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL; // PixelShaderで使う
-  rootParameterObject3d[0].Descriptor.ShaderRegister =
+  rootParameterObject3d[kRootMaterial].Descriptor.ShaderRegister =
       0; // レジスタ番号0とバインド
 
-  rootParameterObject3d[1].ParameterType =
+  rootParameterObject3d[kRootTransform].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_CBV; // CBVを使う
-  rootParameterObject3d[1].ShaderVisibility =
+  rootParameterObject3d[kRootTransform].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_VERTEX;                     // VertexShaderで使う
-  rootParameterObject3d[1].Descriptor.ShaderRegister = 0; // レジスタ番号0を使う
+  rootParameterObject3d[kRootTransform].Descriptor.ShaderRegister = 0; // レジスタ番号0を使う
 
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
   descriptorRange[0].BaseShaderRegister = 0; // ０から始まる
@@ -49,36 +47,36 @@ void Object3dRenderer::CreateRootSignature() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND; // Offsetを自動計算
 
-  rootParameterObject3d[2].ParameterType =
+  rootParameterObject3d[kRootTexture].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // DescriptorTableを使う
-  rootParameterObject3d[2].ShaderVisibility =
+  rootParameterObject3d[kRootTexture].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL; // PixelShaderで使う
-  rootParameterObject3d[2].DescriptorTable.pDescriptorRanges =
+  rootParameterObject3d[kRootTexture].DescriptorTable.pDescriptorRanges =
       descriptorRange; // Tableの中身の配列を指定
-  rootParameterObject3d[2].DescriptorTable.NumDescriptorRanges =
+  rootParameterObject3d[kRootTexture].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange); // Tableで利用する数
 
-  rootParameterObject3d[3].ParameterType =
+  rootParameterObject3d[kRootDirectionalLight].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_CBV; // CBVを使う
-  rootParameterObject3d[3].ShaderVisibility =
+  rootParameterObject3d[kRootDirectionalLight].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL;                      // PSで使う
-  rootParameterObject3d[3].Descriptor.ShaderRegister = 1; // レジスタ番号1を使う
+  rootParameterObject3d[kRootDirectionalLight].Descriptor.ShaderRegister = 1; // レジスタ番号1を使う
 
-  rootParameterObject3d[4].ParameterType =
+  rootParameterObject3d[kRootCamera].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_CBV; // CBVを使う
-  rootParameterObject3d[4].ShaderVisibility =
+  rootParameterObject3d[kRootCamera].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL;                      // PSで使う
-  rootParameterObject3d[4].Descriptor.ShaderRegister = 2; // レジスタ番号2を使う
+  rootParameterObject3d[kRootCamera].Descriptor.ShaderRegister = 2; // レジスタ番号2を使う
 
   // ライトの数 (b3)
-  rootParameterObject3d[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameterObject3d[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameterObject3d[5].Descriptor.ShaderRegister = 3;
+  rootParameterObject3d[kRootLightCounts].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameterObject3d[kRootLightCounts].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameterObject3d[kRootLightCounts].Descriptor.ShaderRegister = 3;
 
   // 点の光の名簿 (t3)。バッファの GPU アドレスを直接渡すルート SRV
-  rootParameterObject3d[6].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
-  rootParameterObject3d[6].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameterObject3d[6].Descriptor.ShaderRegister = 3;
+  rootParameterObject3d[kRootPointLights].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  rootParameterObject3d[kRootPointLights].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameterObject3d[kRootPointLights].Descriptor.ShaderRegister = 3;
 
   D3D12_DESCRIPTOR_RANGE descriptorRangeEnvMap[1] = {};
   descriptorRangeEnvMap[0].BaseShaderRegister = 1; // t1
@@ -87,13 +85,13 @@ void Object3dRenderer::CreateRootSignature() {
   descriptorRangeEnvMap[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameterObject3d[7].ParameterType =
+  rootParameterObject3d[kRootEnvironmentMap].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameterObject3d[7].ShaderVisibility =
+  rootParameterObject3d[kRootEnvironmentMap].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameterObject3d[7].DescriptorTable.pDescriptorRanges =
+  rootParameterObject3d[kRootEnvironmentMap].DescriptorTable.pDescriptorRanges =
       descriptorRangeEnvMap;
-  rootParameterObject3d[7].DescriptorTable.NumDescriptorRanges =
+  rootParameterObject3d[kRootEnvironmentMap].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeEnvMap);
 
   D3D12_DESCRIPTOR_RANGE descriptorRangeMaskMap[1] = {};
@@ -103,31 +101,31 @@ void Object3dRenderer::CreateRootSignature() {
   descriptorRangeMaskMap[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameterObject3d[8].ParameterType =
+  rootParameterObject3d[kRootMaskMap].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameterObject3d[8].ShaderVisibility =
+  rootParameterObject3d[kRootMaskMap].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameterObject3d[8].DescriptorTable.pDescriptorRanges =
+  rootParameterObject3d[kRootMaskMap].DescriptorTable.pDescriptorRanges =
       descriptorRangeMaskMap;
-  rootParameterObject3d[8].DescriptorTable.NumDescriptorRanges =
+  rootParameterObject3d[kRootMaskMap].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeMaskMap);
 
   // フォグ用データ (b5)
-  rootParameterObject3d[9].ParameterType =
+  rootParameterObject3d[kRootFog].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameterObject3d[9].ShaderVisibility =
+  rootParameterObject3d[kRootFog].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameterObject3d[9].Descriptor.ShaderRegister = 5;
+  rootParameterObject3d[kRootFog].Descriptor.ShaderRegister = 5;
 
   // スポットライトの名簿 (t4)。バッファの GPU アドレスを直接渡すルート SRV
-  rootParameterObject3d[10].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
-  rootParameterObject3d[10].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameterObject3d[10].Descriptor.ShaderRegister = 4;
+  rootParameterObject3d[kRootSpotLights].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  rootParameterObject3d[kRootSpotLights].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameterObject3d[kRootSpotLights].Descriptor.ShaderRegister = 4;
 
   // マスごとのライトの名簿 (t5)。バッファの GPU アドレスを直接渡すルート SRV
-  rootParameterObject3d[11].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
-  rootParameterObject3d[11].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameterObject3d[11].Descriptor.ShaderRegister = 5;
+  rootParameterObject3d[kRootTileLights].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  rootParameterObject3d[kRootTileLights].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameterObject3d[kRootTileLights].Descriptor.ShaderRegister = 5;
 
   D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
   staticSamplers[0].Filter =
@@ -150,25 +148,7 @@ void Object3dRenderer::CreateRootSignature() {
   descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
   // シリアライズしてバイナリにする
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  // バイナリを元に生成
-  rootSignature_ = nullptr;
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-                                   signatureBlob->GetBufferSize(),
-                                   IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void Object3dRenderer::CreatePSO() {
@@ -179,21 +159,15 @@ void Object3dRenderer::CreatePSO() {
   CreateRootSignature();
 
   // inputLayout
-  D3D12_INPUT_ELEMENT_DESC inputElementDescs[3] = {};
-  inputElementDescs[0].SemanticName = "POSITION";
-  inputElementDescs[0].SemanticIndex = 0;
-  inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-  inputElementDescs[0].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-  inputElementDescs[1].SemanticName = "TEXCOORD";
-  inputElementDescs[1].SemanticIndex = 0;
-  inputElementDescs[1].Format = DXGI_FORMAT_R32G32_FLOAT;
-  inputElementDescs[1].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-  inputElementDescs[2].SemanticName = "NORMAL";
-  inputElementDescs[2].SemanticIndex = 0;
-  inputElementDescs[2].Format = DXGI_FORMAT_R32G32B32_FLOAT;
-  inputElementDescs[2].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
+  // 頂点 1 つぶんの並び（意味の名前・番号・形式・置き場所は前の要素の直後）
+  const D3D12_INPUT_ELEMENT_DESC inputElementDescs[] = {
+      {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+  };
 
   D3D12_INPUT_LAYOUT_DESC inputLayoutDesc{};
   inputLayoutDesc.pInputElementDescs = inputElementDescs;
@@ -235,15 +209,15 @@ void Object3dRenderer::CreatePSO() {
   rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
   // shaderをcompileする
-  IDxcBlob *vertexShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.VS.hlsl", L"vs_6_0");
   assert(vertexShaderBlob != nullptr);
 
-  IDxcBlob *geometryShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> geometryShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.GS.hlsl", L"gs_6_0");
   assert(geometryShaderBlob != nullptr);
 
-  IDxcBlob *pixelShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> pixelShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.PS.hlsl", L"ps_6_0");
   assert(pixelShaderBlob != nullptr);
 
@@ -306,7 +280,7 @@ void Object3dRenderer::CreatePSO() {
   assert(SUCCEEDED(hr));
 
   // 深度だけの描画の PSO。ルートシグネチャ・VS・GS・ラスタライザは上と同じ物を使い、同じ位置に深度を書く
-  IDxcBlob *depthPrepassPixelShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> depthPrepassPixelShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Object3d.DepthPrepass.PS.hlsl", L"ps_6_0");
   assert(depthPrepassPixelShaderBlob != nullptr);
 
@@ -378,7 +352,7 @@ ID3D12GraphicsCommandList *Object3dRenderer::PreparePrepassCommandList() {
 }
 
 void Object3dRenderer::CreateDirectionalLightData() {
-  UINT size = (sizeof(DirectionalLight) + 255) & ~255;
+  UINT size = Engine::AlignConstantBufferSize(sizeof(DirectionalLight));
   directionalLightResource_ = dx12Core_->CreateBufferResource(size);
 
   // データを書き込む
@@ -389,25 +363,22 @@ void Object3dRenderer::CreateDirectionalLightData() {
       0, nullptr, reinterpret_cast<void **>(&directionalLightData_));
 
   // Lightingの色
-  directionalLightData_->color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
-  directionalLightData_->direction = Normalize(Vector3(0.0f, -1.0f, 0.0f));
+  directionalLightData_->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+  directionalLightData_->direction = Engine::Normalize(Engine::Vector3(0.0f, -1.0f, 0.0f));
   directionalLightData_->intensity = 1.0f;
-  directionalLightData_->skyAmbient = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  directionalLightData_->groundAmbient = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  directionalLightData_->backRimColor = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  directionalLightData_->skyAmbient = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  directionalLightData_->groundAmbient = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+  directionalLightData_->backRimColor = Engine::Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   directionalLightData_->backRimPower = 2.5f;
-  directionalLightData_->backRimDirection = Vector3(0.0f, 0.0f, -1.0f);
+  directionalLightData_->backRimDirection = Engine::Vector3(0.0f, 0.0f, -1.0f);
   directionalLightData_->debugView = 0;
 }
 
 void Object3dRenderer::CreateSkinningComputeRootSignature() {
-  HRESULT hr;
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
-  D3D12_ROOT_PARAMETER rootParameters[5] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kSkinningRootParameterCount] = {};
 
   // t0: gMatrixPalette (SRV)
   D3D12_DESCRIPTOR_RANGE descriptorRangePalette[1] = {};
@@ -416,10 +387,10 @@ void Object3dRenderer::CreateSkinningComputeRootSignature() {
   descriptorRangePalette[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
   descriptorRangePalette[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[0].DescriptorTable.pDescriptorRanges = descriptorRangePalette;
-  rootParameters[0].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePalette);
+  rootParameters[kSkinningRootPalette].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kSkinningRootPalette].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kSkinningRootPalette].DescriptorTable.pDescriptorRanges = descriptorRangePalette;
+  rootParameters[kSkinningRootPalette].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangePalette);
 
   // t1: gInputVertices (SRV)
   D3D12_DESCRIPTOR_RANGE descriptorRangeInputVertices[1] = {};
@@ -428,10 +399,10 @@ void Object3dRenderer::CreateSkinningComputeRootSignature() {
   descriptorRangeInputVertices[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
   descriptorRangeInputVertices[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[1].DescriptorTable.pDescriptorRanges = descriptorRangeInputVertices;
-  rootParameters[1].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeInputVertices);
+  rootParameters[kSkinningRootInputVertices].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kSkinningRootInputVertices].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kSkinningRootInputVertices].DescriptorTable.pDescriptorRanges = descriptorRangeInputVertices;
+  rootParameters[kSkinningRootInputVertices].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeInputVertices);
 
   // t2: gInfluences (SRV)
   D3D12_DESCRIPTOR_RANGE descriptorRangeInfluences[1] = {};
@@ -440,10 +411,10 @@ void Object3dRenderer::CreateSkinningComputeRootSignature() {
   descriptorRangeInfluences[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
   descriptorRangeInfluences[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRangeInfluences;
-  rootParameters[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeInfluences);
+  rootParameters[kSkinningRootInfluences].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kSkinningRootInfluences].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kSkinningRootInfluences].DescriptorTable.pDescriptorRanges = descriptorRangeInfluences;
+  rootParameters[kSkinningRootInfluences].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeInfluences);
 
   // u0: gOutputVertices (UAV)
   D3D12_DESCRIPTOR_RANGE descriptorRangeOutputVertices[1] = {};
@@ -452,62 +423,40 @@ void Object3dRenderer::CreateSkinningComputeRootSignature() {
   descriptorRangeOutputVertices[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
   descriptorRangeOutputVertices[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[3].DescriptorTable.pDescriptorRanges = descriptorRangeOutputVertices;
-  rootParameters[3].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeOutputVertices);
+  rootParameters[kSkinningRootOutputVertices].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kSkinningRootOutputVertices].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kSkinningRootOutputVertices].DescriptorTable.pDescriptorRanges = descriptorRangeOutputVertices;
+  rootParameters[kSkinningRootOutputVertices].DescriptorTable.NumDescriptorRanges = _countof(descriptorRangeOutputVertices);
 
   // b0: gSkinningInformation (CBV)
-  rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[4].Descriptor.ShaderRegister = 0;
+  rootParameters[kSkinningRootInformation].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kSkinningRootInformation].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kSkinningRootInformation].Descriptor.ShaderRegister = 0;
 
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1, signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  skinningComputeRootSignature_ = nullptr;
-  hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&skinningComputeRootSignature_));
-  assert(SUCCEEDED(hr));
+  skinningComputeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void Object3dRenderer::CreateSkinningComputePSO() {
-  HRESULT hr;
-  ID3D12Device *device = dx12Core_->GetDevice();
-
   CreateSkinningComputeRootSignature();
 
-  IDxcBlob *computeShaderBlob = dx12Core_->CompileShader(L"resources/shaders/Skinning.CS.hlsl", L"cs_6_0");
-  assert(computeShaderBlob != nullptr);
-
-  D3D12_COMPUTE_PIPELINE_STATE_DESC computePipelineStateDesc{};
-  computePipelineStateDesc.CS = { computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize() };
-  computePipelineStateDesc.pRootSignature = skinningComputeRootSignature_.Get();
-
-  skinningComputePipelineState_ = nullptr;
-  hr = device->CreateComputePipelineState(&computePipelineStateDesc, IID_PPV_ARGS(&skinningComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  skinningComputePipelineState_ = dx12Core_->CreateComputePipeline(skinningComputeRootSignature_, L"resources/shaders/Skinning.CS.hlsl");
 }
 
 void Object3dRenderer::CreateFogData() {
-  UINT size = (sizeof(FogData) + 255) & ~255;
+  UINT size = Engine::AlignConstantBufferSize(sizeof(FogData));
   fogResource_ = dx12Core_->CreateBufferResource(size);
 
   fogData_ = nullptr;
   fogResource_->Map(0, nullptr, reinterpret_cast<void **>(&fogData_));
 
   // デフォルト値
-  fogData_->color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+  fogData_->color = Engine::Vector4(1.0f, 1.0f, 1.0f, 1.0f);
   fogData_->nearDist = 100.0f;
   fogData_->farDist = 200.0f;
   fogData_->enabled = 0.0f;
 }
+
+} // namespace Engine

@@ -3,6 +3,8 @@
 #include <dinput.h>
 #include <wrl.h>
 
+namespace Engine {
+
 class InputKeyState {
 public:
   enum class KeyCode {
@@ -96,3 +98,5 @@ private:
   ComPtr<IDirectInputDevice8> keyboard_;
   WindowSystem *windowSystem_ = nullptr;
 };
+
+} // namespace Engine

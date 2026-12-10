@@ -1,14 +1,24 @@
 #pragma once
 #include "Core/Dx12Core.h"
 
+namespace Engine {
+
 class SkyboxRenderer {
 
 public:
-  void Initialize(Dx12Core *dx12Core);
+  // ルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootMaterial = 0,  // マテリアル（PS b0）
+    kRootTransform = 1, // 座標変換行列（VS b0）
+    kRootTexture = 2,   // キューブマップ（PS t0、表）
+    kRootParameterCount = 3,
+  };
+
+  void Initialize(Engine::Dx12Core *dx12Core);
   void Begin();
 
 private:
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
   Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState_ = nullptr;
@@ -17,5 +27,7 @@ private:
   void CreatePSO();
 
 public:
-  Dx12Core *GetDx12Core() const { return dx12Core_; }
+  Engine::Dx12Core *GetDx12Core() const { return dx12Core_; }
 };
+
+} // namespace Engine

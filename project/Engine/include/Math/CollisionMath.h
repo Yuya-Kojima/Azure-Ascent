@@ -1,6 +1,8 @@
 #pragma once
 #include "Geometry.h"
 
+namespace Engine {
+
 namespace CollisionMath {
 
 // 球と球の当たり判定
@@ -17,3 +19,5 @@ bool IsCollision(const AABB &aabb, const Sphere &s);
 bool IsCollision(const Segment &segment, const Sphere &sphere);
 
 } // namespace CollisionMath
+
+} // namespace Engine

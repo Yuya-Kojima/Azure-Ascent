@@ -6,14 +6,16 @@
 #include <map>
 #include <string>
 
+namespace Engine {
+
 template <typename tValue>
 struct Keyframe {
 	float time;
 	tValue value;
 };
 
-using KeyframeVector3 = Keyframe<Vector3>;
-using KeyframeQuaternion = Keyframe<Quaternion>;
+using KeyframeVector3 = Keyframe<Engine::Vector3>;
+using KeyframeQuaternion = Keyframe<Engine::Quaternion>;
 
 template<typename tValue>
 struct AnimationCurve {
@@ -21,9 +23,9 @@ struct AnimationCurve {
 };
 
 struct NodeAnimation {
-	AnimationCurve<Vector3> translate;
-	AnimationCurve<Quaternion> rotate;
-	AnimationCurve<Vector3> scale;
+	AnimationCurve<Engine::Vector3> translate;
+	AnimationCurve<Engine::Quaternion> rotate;
+	AnimationCurve<Engine::Vector3> scale;
 };
 
 struct Animation {
@@ -31,3 +33,5 @@ struct Animation {
 	// NodeAnimationの集合。Node名でひけるようにしておく
 	std::map<std::string, NodeAnimation> nodeAnimations;
 };
+
+} // namespace Engine

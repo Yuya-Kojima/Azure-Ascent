@@ -1,87 +1,101 @@
 #include "PauseMenu.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Audio/SoundManager.h"
+#include "Framework/ConfigValue.h"
 #include "Framework/MenuInput.h"
 #include "Input/Input.h"
 #include "Math/MathUtil.h"
 #include "Sprite/Sprite.h"
+#include "UiText.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
 
 namespace {
-const Transform kUvTransform = {
+const Engine::Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = Engine::kFixedDeltaTime;
 const std::string kDir = "resources/UI/Pause/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
 const float kChoicePad = 15.0f;
 
 //---- 配置（1280x720 の px）----
-const float kScreenWidth = 1280.0f;
-const float kScreenHeight = 720.0f;
-const float kDimAlpha = 0.35f; // 画面を暗くする黒の不透明度
-const float kPlateLeft = 900.0f;
-const float kPlateTop = 200.0f;
-const float kPlateBottom = 500.0f;
-const float kContentLeft = 944.0f;   // 板の左端 + 中の余白 44
-const float kContentRight = 1236.0f; // 画面の右端 - 中の余白 44
-const float kPlateSlide = 40.0f;     // 板が現れるときに右からずれてくる量
-// 1. 「一時停止」と線
-const float kTitleY = 248.0f;
-const float kTitleLineY = 276.0f;
-const float kLineHeight = 1.0f;
-const float kLineAlpha = 0.6f;
-// 2. 3 つの選択肢（縦）
-const float kItemTop = 330.0f;
-const float kItemStep = 56.0f;
-// 3. 確認
-const float kWarnY = 322.0f;
-const float kAskY = 362.0f;
-const float kConfirmChoiceY = 442.0f;
-const float kConfirmChoiceGap = 56.0f; // 「はい」と「いいえ」の間
-// 選択肢の共通
-const float kUnderlineOffset = 22.0f; // 選択肢の縦の中心から下線まで
-const float kUnderlineHeight = 2.0f;
-const float kUnfocusedAlpha = 0.6f;
-
-//---- 時間（秒）----
-const float kOpenSec = 0.2f;       // 板が現れきるまで
-const float kPageFadeSec = 0.12f;  // 板の中身が変わってから現れきるまで
-const float kFocusMoveSec = 0.12f; // 下線が隣の選択肢へ移りきるまで
+const float kScreenWidth = Engine::WindowSystem::kClientWidthF;
+const float kScreenHeight = Engine::WindowSystem::kClientHeightF;
 
 /// <summary>
-/// 時刻 time が 0 から sec かけて進む割合（0〜1）
+/// ポーズの画面の調整値（resources/config/PauseMenuConfig.json）
 /// </summary>
-float Progress(float time, float sec) {
-  if (sec <= 0.0f) {
-    return 1.0f;
+struct PauseMenuConfig {
+  float dimAlpha = 0.35f; // 画面を暗くする黒の不透明度
+  float plateLeft = 900.0f;
+  float plateTop = 200.0f;
+  float plateBottom = 500.0f;
+  float contentLeft = 944.0f; // 板の左端 + 中の余白 44
+  float contentRight = 1236.0f; // 画面の右端 - 中の余白 44
+  float plateSlide = 40.0f; // 板が現れるときに右からずれてくる量
+  // 1. 「一時停止」と線
+  float titleY = 248.0f;
+  float titleLineY = 276.0f;
+  float lineHeight = 1.0f;
+  float lineAlpha = 0.6f;
+  // 2. 3 つの選択肢（縦）
+  float itemTop = 330.0f;
+  float itemStep = 56.0f;
+  // 3. 確認
+  float warnY = 322.0f;
+  float askY = 362.0f;
+  float confirmChoiceY = 442.0f;
+  float confirmChoiceGap = 56.0f; // 「はい」と「いいえ」の間
+  // 選択肢の共通
+  float underlineOffset = 22.0f; // 選択肢の縦の中心から下線まで
+  float underlineHeight = 2.0f;
+  float unfocusedAlpha = 0.6f;
+
+  //---- 時間（秒）----
+  float openSec = 0.2f; // 板が現れきるまで
+  float pageFadeSec = 0.12f; // 板の中身が変わってから現れきるまで
+  float focusMoveSec = 0.12f; // 下線が隣の選択肢へ移りきるまで
+
+  template <class Visitor> void Visit(Visitor &&visit) {
+    visit("dimAlpha", dimAlpha);
+    visit("plateLeft", plateLeft);
+    visit("plateTop", plateTop);
+    visit("plateBottom", plateBottom);
+    visit("contentLeft", contentLeft);
+    visit("contentRight", contentRight);
+    visit("plateSlide", plateSlide);
+    visit("titleY", titleY);
+    visit("titleLineY", titleLineY);
+    visit("lineHeight", lineHeight);
+    visit("lineAlpha", lineAlpha);
+    visit("itemTop", itemTop);
+    visit("itemStep", itemStep);
+    visit("warnY", warnY);
+    visit("askY", askY);
+    visit("confirmChoiceY", confirmChoiceY);
+    visit("confirmChoiceGap", confirmChoiceGap);
+    visit("underlineOffset", underlineOffset);
+    visit("underlineHeight", underlineHeight);
+    visit("unfocusedAlpha", unfocusedAlpha);
+    visit("openSec", openSec);
+    visit("pageFadeSec", pageFadeSec);
+    visit("focusMoveSec", focusMoveSec);
   }
-  return std::clamp(time / sec, 0.0f, 1.0f);
-}
+};
+
+// ポーズの画面の調整値のファイル
+const char *const kConfigPath = "resources/config/PauseMenuConfig.json";
+// ポーズの画面の調整値
+PauseMenuConfig config;
 
 /// <summary>
-/// 文字の画像を、縁の余白を除いた文字の左端 inkLeft・縦の中心 centerY に置く
-/// </summary>
-void PlaceText(Sprite &sprite, float inkLeft, float centerY, float pad,
-               float alpha) {
-  sprite.SetPosition({inkLeft - pad, centerY});
-  sprite.SetColor({1.0f, 1.0f, 1.0f, alpha});
-  sprite.Update(kUvTransform);
-}
-
-/// <summary>
-/// 縁の余白を除いた文字の幅
-/// </summary>
-float InkWidth(const Sprite &sprite, float pad) {
-  return sprite.GetSize().x - pad * 2.0f;
-}
-
-/// <summary>
-/// 下線の位置 pos を target へ、1 フレーム分だけ近づける（1 つ隣まで kFocusMoveSec）
+/// 下線の位置 pos を target へ、1 フレーム分だけ近づける（1 つ隣まで config.focusMoveSec）
 /// </summary>
 float MoveFocus(float pos, float target) {
-  const float step = kFrameSec / kFocusMoveSec;
+  const float step = kFrameSec / config.focusMoveSec;
   return pos + std::clamp(target - pos, -step, step);
 }
 
@@ -93,34 +107,31 @@ float FocusWeight(float focusPos, int index) {
 }
 } // namespace
 
+void PauseMenu::LoadConfig() { LoadConfigFile(kConfigPath, config); }
+
+void PauseMenu::DrawConfigImGui() { ::DrawConfigImGui(kConfigPath, config); }
+
 PauseMenu::PauseMenu() = default;
 
 PauseMenu::~PauseMenu() = default;
 
-void PauseMenu::Initialize(SpriteRenderer *spriteRenderer) {
-  auto create = [spriteRenderer](const std::string &path,
-                                 const Vector2 &anchor) {
-    auto sprite = std::make_unique<Sprite>();
-    sprite->Initialize(spriteRenderer, path);
-    sprite->SetAnchorPoint(anchor);
-    return sprite;
-  };
-  const Vector2 kLeftTop = {0.0f, 0.0f};
-  const Vector2 kLeftCenter = {0.0f, 0.5f};
+void PauseMenu::Initialize(Engine::SpriteRenderer *spriteRenderer) {
+  const Engine::Vector2 kLeftTop = {0.0f, 0.0f};
+  const Engine::Vector2 kLeftCenter = {0.0f, 0.5f};
 
-  dim_ = create("resources/white1x1.png", kLeftTop);
+  dim_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftTop);
   plate_.Initialize(spriteRenderer);
-  title_ = create(kDir + "pause_title.png", kLeftCenter);
-  titleLine_ = create("resources/white1x1.png", kLeftCenter);
-  items_[kResumeIndex] = create(kDir + "pause_resume.png", kLeftCenter);
-  items_[kAgainIndex] = create("resources/UI/Score/choice_again.png", kLeftCenter);
-  items_[kBaseIndex] = create("resources/UI/Score/choice_base.png", kLeftCenter);
-  warn_ = create(kDir + "pause_warn.png", kLeftCenter);
-  askAgain_ = create(kDir + "pause_ask_again.png", kLeftCenter);
-  askBase_ = create(kDir + "pause_ask_base.png", kLeftCenter);
-  yes_ = create(kDir + "pause_yes.png", kLeftCenter);
-  no_ = create(kDir + "pause_no.png", kLeftCenter);
-  underline_ = create("resources/white1x1.png", kLeftCenter);
+  title_ = Engine::Sprite::Create(spriteRenderer, kDir + "pause_title.png", kLeftCenter);
+  titleLine_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  items_[kResumeIndex] = Engine::Sprite::Create(spriteRenderer, kDir + "pause_resume.png", kLeftCenter);
+  items_[kAgainIndex] = Engine::Sprite::Create(spriteRenderer, "resources/UI/Score/choice_again.png", kLeftCenter);
+  items_[kBaseIndex] = Engine::Sprite::Create(spriteRenderer, "resources/UI/Score/choice_base.png", kLeftCenter);
+  warn_ = Engine::Sprite::Create(spriteRenderer, kDir + "pause_warn.png", kLeftCenter);
+  askAgain_ = Engine::Sprite::Create(spriteRenderer, kDir + "pause_ask_again.png", kLeftCenter);
+  askBase_ = Engine::Sprite::Create(spriteRenderer, kDir + "pause_ask_base.png", kLeftCenter);
+  yes_ = Engine::Sprite::Create(spriteRenderer, kDir + "pause_yes.png", kLeftCenter);
+  no_ = Engine::Sprite::Create(spriteRenderer, kDir + "pause_no.png", kLeftCenter);
+  underline_ = Engine::Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
 }
 
 void PauseMenu::Open() {
@@ -140,7 +151,7 @@ void PauseMenu::Close() {
   hasChosen_ = false;
 }
 
-void PauseMenu::Update(Input *input) {
+void PauseMenu::Update(Engine::Input *input) {
   if (!isOpen_) {
     return;
   }
@@ -167,7 +178,7 @@ PauseMenu::Choice PauseMenu::ConsumeChoice() {
   return choice;
 }
 
-void PauseMenu::UpdateMenuPage(Input *input) {
+void PauseMenu::UpdateMenuPage(Engine::Input *input) {
   if (MenuInput::IsBackTriggered(input)) {
     pendingChoice_ = Choice::Resume;
     isOpen_ = false;
@@ -182,7 +193,7 @@ void PauseMenu::UpdateMenuPage(Input *input) {
   if (!MenuInput::IsDecideTriggered(input)) {
     return;
   }
-  SoundManager::GetInstance()->PlaySE("ui_decide");
+  Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
   if (focused_ == kResumeIndex) {
     pendingChoice_ = Choice::Resume;
     isOpen_ = false;
@@ -192,7 +203,7 @@ void PauseMenu::UpdateMenuPage(Input *input) {
   ShowPage(Page::Confirm);
 }
 
-void PauseMenu::UpdateConfirmPage(Input *input) {
+void PauseMenu::UpdateConfirmPage(Engine::Input *input) {
   if (MenuInput::IsBackTriggered(input)) {
     ShowPage(Page::Menu);
     return;
@@ -204,7 +215,7 @@ void PauseMenu::UpdateConfirmPage(Input *input) {
   if (!MenuInput::IsDecideTriggered(input)) {
     return;
   }
-  SoundManager::GetInstance()->PlaySE("ui_decide");
+  Engine::SoundManager::GetInstance()->PlaySE("ui_decide");
   if (!isConfirmYes_) {
     ShowPage(Page::Menu);
     return;
@@ -221,60 +232,60 @@ void PauseMenu::ShowPage(Page page) {
 }
 
 void PauseMenu::UpdateSprites() {
-  const float openIn = EaseOutCubic(Progress(timer_, kOpenSec));
-  const float pageIn = EaseOutCubic(Progress(pageTimer_, kPageFadeSec));
-  const float slide = kPlateSlide * (1.0f - openIn);
-  const float left = kContentLeft + slide;
+  const float openIn = Engine::EaseOutCubic(Engine::Progress(timer_, 0.0f, config.openSec));
+  const float pageIn = Engine::EaseOutCubic(Engine::Progress(pageTimer_, 0.0f, config.pageFadeSec));
+  const float slide = config.plateSlide * (1.0f - openIn);
+  const float left = config.contentLeft + slide;
   const float contentAlpha = openIn * pageIn;
 
   dim_->SetPosition({0.0f, 0.0f});
   dim_->SetSize({kScreenWidth, kScreenHeight});
-  dim_->SetColor({0.0f, 0.0f, 0.0f, kDimAlpha * openIn});
+  dim_->SetColor({0.0f, 0.0f, 0.0f, config.dimAlpha * openIn});
   dim_->Update(kUvTransform);
 
   //---- 1. 板と「一時停止」----
-  plate_.Set(kPlateLeft + slide, kPlateTop, kPlateBottom, openIn);
-  PlaceText(*title_, left, kTitleY, kChoicePad, openIn);
-  titleLine_->SetPosition({left, kTitleLineY});
-  titleLine_->SetSize({kContentRight - kContentLeft, kLineHeight});
+  plate_.Set(config.plateLeft + slide, config.plateTop, config.plateBottom, openIn);
+  UiText::Place(*title_, left, config.titleY, kChoicePad, openIn);
+  titleLine_->SetPosition({left, config.titleLineY});
+  titleLine_->SetSize({config.contentRight - config.contentLeft, config.lineHeight});
   titleLine_->SetColor({UiColor::kGold[0], UiColor::kGold[1], UiColor::kGold[2],
-                        kLineAlpha * openIn});
+                        config.lineAlpha * openIn});
   titleLine_->Update(kUvTransform);
 
-  const Vector4 lineColor = {UiColor::kGold[0], UiColor::kGold[1],
+  const Engine::Vector4 lineColor = {UiColor::kGold[0], UiColor::kGold[1],
                              UiColor::kGold[2], contentAlpha};
   if (page_ == Page::Menu) {
     //---- 2. 3 つの選択肢（下線は選んでいる物の下へ動く）----
     for (int i = 0; i < kItemCount; ++i) {
-      const float y = kItemTop + kItemStep * static_cast<float>(i);
+      const float y = config.itemTop + config.itemStep * static_cast<float>(i);
       const float focus = FocusWeight(focusPos_, i);
-      PlaceText(*items_[i], left, y, kChoicePad,
-                Lerp(kUnfocusedAlpha, 1.0f, focus) * contentAlpha);
+      UiText::Place(*items_[i], left, y, kChoicePad,
+                Engine::Lerp(config.unfocusedAlpha, 1.0f, focus) * contentAlpha);
     }
     const int lower = std::clamp(static_cast<int>(std::floor(focusPos_)), 0, kItemCount - 1);
     const int upper = (std::min)(lower + 1, kItemCount - 1);
-    const float blend = EaseInOutCubic(focusPos_ - static_cast<float>(lower));
-    const float width = Lerp(InkWidth(*items_[lower], kChoicePad),
-                             InkWidth(*items_[upper], kChoicePad), blend);
+    const float blend = Engine::EaseInOutCubic(focusPos_ - static_cast<float>(lower));
+    const float width = Engine::Lerp(UiText::InkWidth(*items_[lower], kChoicePad),
+                             UiText::InkWidth(*items_[upper], kChoicePad), blend);
     underline_->SetPosition(
-        {left, kItemTop + kItemStep * (static_cast<float>(lower) + blend) + kUnderlineOffset});
-    underline_->SetSize({width, kUnderlineHeight});
+        {left, config.itemTop + config.itemStep * (static_cast<float>(lower) + blend) + config.underlineOffset});
+    underline_->SetSize({width, config.underlineHeight});
   } else {
     //---- 3. 確認（「はい」「いいえ」は横に並べる）----
-    PlaceText(*warn_, left, kWarnY, kTextPad, contentAlpha);
-    PlaceText(*askAgain_, left, kAskY, kTextPad, contentAlpha);
-    PlaceText(*askBase_, left, kAskY, kTextPad, contentAlpha);
-    const float yesWidth = InkWidth(*yes_, kChoicePad);
-    const float noWidth = InkWidth(*no_, kChoicePad);
-    const float noLeft = left + yesWidth + kConfirmChoiceGap;
-    PlaceText(*yes_, left, kConfirmChoiceY, kChoicePad,
-              Lerp(kUnfocusedAlpha, 1.0f, 1.0f - confirmPos_) * contentAlpha);
-    PlaceText(*no_, noLeft, kConfirmChoiceY, kChoicePad,
-              Lerp(kUnfocusedAlpha, 1.0f, confirmPos_) * contentAlpha);
-    const float eased = EaseInOutCubic(confirmPos_);
+    UiText::Place(*warn_, left, config.warnY, kTextPad, contentAlpha);
+    UiText::Place(*askAgain_, left, config.askY, kTextPad, contentAlpha);
+    UiText::Place(*askBase_, left, config.askY, kTextPad, contentAlpha);
+    const float yesWidth = UiText::InkWidth(*yes_, kChoicePad);
+    const float noWidth = UiText::InkWidth(*no_, kChoicePad);
+    const float noLeft = left + yesWidth + config.confirmChoiceGap;
+    UiText::Place(*yes_, left, config.confirmChoiceY, kChoicePad,
+              Engine::Lerp(config.unfocusedAlpha, 1.0f, 1.0f - confirmPos_) * contentAlpha);
+    UiText::Place(*no_, noLeft, config.confirmChoiceY, kChoicePad,
+              Engine::Lerp(config.unfocusedAlpha, 1.0f, confirmPos_) * contentAlpha);
+    const float eased = Engine::EaseInOutCubic(confirmPos_);
     underline_->SetPosition(
-        {Lerp(left, noLeft, eased), kConfirmChoiceY + kUnderlineOffset});
-    underline_->SetSize({Lerp(yesWidth, noWidth, eased), kUnderlineHeight});
+        {Engine::Lerp(left, noLeft, eased), config.confirmChoiceY + config.underlineOffset});
+    underline_->SetSize({Engine::Lerp(yesWidth, noWidth, eased), config.underlineHeight});
   }
   underline_->SetColor(lineColor);
   underline_->Update(kUvTransform);

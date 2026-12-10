@@ -3,6 +3,8 @@
 #include "Math/MathUtil.h"
 #include "Renderer/Fog.h"
 
+namespace Engine {
+
 class ConstantBufferManager;
 class ICamera;
 class LightManager;
@@ -11,12 +13,39 @@ class TiledLightCuller;
 class Object3dRenderer {
 
 public:
+  // 描画のルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootMaterial = 0,         // マテリアル（PS b0）
+    kRootTransform = 1,        // 座標変換行列（VS b0）
+    kRootTexture = 2,          // テクスチャ（PS t0、表）
+    kRootDirectionalLight = 3, // 平行光源（PS b1）
+    kRootCamera = 4,           // カメラ（PS b2）
+    kRootLightCounts = 5,      // ライトの数（PS b3）
+    kRootPointLights = 6,      // 点光源の一覧（PS t3）
+    kRootEnvironmentMap = 7,   // 環境マップ（PS t1、表）
+    kRootMaskMap = 8,          // マスク（PS t2、表）
+    kRootFog = 9,              // 霧（PS b5）
+    kRootSpotLights = 10,      // スポットライトの一覧（PS t4）
+    kRootTileLights = 11,      // マスごとのライトの一覧（PS t5）
+    kRootParameterCount = 12,
+  };
+
+  // スキニングの計算シェーダーのルートシグネチャの番号
+  enum SkinningRootParameter : uint32_t {
+    kSkinningRootPalette = 0,        // 骨の行列（t0、表）
+    kSkinningRootInputVertices = 1,  // スキニング前の頂点（t1、表）
+    kSkinningRootInfluences = 2,     // 骨の影響（t2、表）
+    kSkinningRootOutputVertices = 3, // スキニング後の頂点（u0、表）
+    kSkinningRootInformation = 4,    // 頂点の数（b0）
+    kSkinningRootParameterCount = 5,
+  };
+
   /// <summary>
   /// 初期化
   /// </summary>
   /// <param name="dx12Core"></param>
   /// <param name="constantBufferManager">Object3d が定数バッファの枠を借りる置き場</param>
-  void Initialize(Dx12Core *dx12Core, ConstantBufferManager *constantBufferManager);
+  void Initialize(Engine::Dx12Core *dx12Core, Engine::ConstantBufferManager *constantBufferManager);
 
   /// <summary>
   /// 描画前共通部分処理
@@ -40,13 +69,13 @@ public:
   ID3D12GraphicsCommandList *PreparePrepassCommandList();
 
 private:
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
-  ConstantBufferManager *constantBufferManager_ = nullptr;
+  Engine::ConstantBufferManager *constantBufferManager_ = nullptr;
 
 public:
-  Dx12Core *GetDx12Core() const { return dx12Core_; }
-  ConstantBufferManager *GetConstantBufferManager() const {
+  Engine::Dx12Core *GetDx12Core() const { return dx12Core_; }
+  Engine::ConstantBufferManager *GetConstantBufferManager() const {
     return constantBufferManager_;
   }
 
@@ -78,24 +107,24 @@ public:
   void CreateSkinningComputePSO();
 
 private:
-  const ICamera *defaultCamera = nullptr;
+  const ICamera *defaultCamera_ = nullptr;
 
 public:
-  void SetDefaultCamera(const ICamera *camera) { defaultCamera = camera; }
-  const ICamera *GetDefaultCamera() const { return defaultCamera; }
+  void SetDefaultCamera(const ICamera *camera) { defaultCamera_ = camera; }
+  const ICamera *GetDefaultCamera() const { return defaultCamera_; }
 
 public:
   struct DirectionalLight {
-    Vector4 color;     // ライトの色
-    Vector3 direction; // ライトの向き
+    Engine::Vector4 color;     // ライトの色
+    Engine::Vector3 direction; // ライトの向き
     float intensity;   // 輝度
     // 環境光（法線が上を向くほど skyAmbient、下を向くほど groundAmbient）。rgb のみ使う
-    Vector4 skyAmbient;
-    Vector4 groundAmbient;
+    Engine::Vector4 skyAmbient;
+    Engine::Vector4 groundAmbient;
     // 逆光の縁: rgb=色, w=強度(0で無効)。マテリアルの backRimScale を掛けて使う
-    Vector4 backRimColor;
+    Engine::Vector4 backRimColor;
     float backRimPower;       // 大きいほど縁の細い範囲だけ光る
-    Vector3 backRimDirection; // 逆光の縁を作る光が進む向き
+    Engine::Vector3 backRimDirection; // 逆光の縁を作る光が進む向き
     // 調べるための表示（0: 通常, 1: テクスチャの色だけ, 2: 法線, 3: 法線の向き, 4: 光だけ, 5: 壊れた法線, 6: マスごとのライトの数）
     int32_t debugView;
     float padding[3];
@@ -167,3 +196,5 @@ private:
 
   void CreateFogData();
 };
+
+} // namespace Engine

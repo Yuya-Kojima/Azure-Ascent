@@ -8,9 +8,10 @@
 #include "Render/Particle/ParticleEmitter.h"
 #include "Render/Particle/BillboardParticleEmitter.h"
 #include "Effect/BigEnemyDeath.h"
+#include "Actor/BossAttackPattern.h"
 
 class RailCamera;
-class ICamera;
+namespace Engine { class ICamera; }
 
 enum class EffectType {
   HitSpark,          // 着弾ヒットスパーク（通常弾・実弾用）
@@ -67,7 +68,7 @@ public:
   /// </summary>
   void Finalize();
 
-  void Update(const ICamera* camera);
+  void Update(const Engine::ICamera* camera);
   void Draw();
 
   /// <summary>
@@ -78,14 +79,14 @@ public:
   /// <summary>
   /// 汎用エフェクト再生インターフェース
   /// </summary>
-  void PlayEffect(EffectType type, const Vector3 &worldPos,
-                  const Vector4 &color = {1.0f, 1.0f, 1.0f, 1.0f},
+  void PlayEffect(EffectType type, const Engine::Vector3 &worldPos,
+                  const Engine::Vector4 &color = {1.0f, 1.0f, 1.0f, 1.0f},
                   float scaleMultiplier = 1.0f);
 
   /// <summary>
   /// ショックウェーブ（波紋）を発生させる
   /// </summary>
-  void PlayShockwave(const Vector3 &worldPos);
+  void PlayShockwave(const Engine::Vector3 &worldPos);
 
   /// <summary>
   /// このフレームだけの衝撃波の輪を渡す（毎フレーム渡し直す。Update で自分の輪と合わせて PostProcess に渡す）
@@ -96,51 +97,51 @@ public:
   /// <param name="distortion">押し曲げる量の最大（画面の高さを 1 とした長さ）</param>
   /// <param name="weight">強さ（0〜1）</param>
   /// <param name="aberration">色ずれ（押し曲げる量に対する赤・青のずらし量の差の割合）</param>
-  void SubmitShockwave(const Vector3 &worldPos, float radius, float thickness,
+  void SubmitShockwave(const Engine::Vector3 &worldPos, float radius, float thickness,
                        float distortion, float weight, float aberration);
 
   /// <summary>
   /// ワールド座標を画面の位置（UV、左上 0・右下 1）に変える
   /// </summary>
-  static Vector2 WorldToScreenUV(const Vector3 &worldPos,
-                                 const Matrix4x4 &viewProj);
-  static Vector2 WorldToScreenUV(const Vector3 &worldPos, const ICamera *camera);
+  static Engine::Vector2 WorldToScreenUV(const Engine::Vector3 &worldPos,
+                                 const Engine::Matrix4x4 &viewProj);
+  static Engine::Vector2 WorldToScreenUV(const Engine::Vector3 &worldPos, const Engine::ICamera *camera);
 
   /// <summary>
   /// 汎用的な敵の撃破エフェクト（後方互換ラッパー）
   /// </summary>
-  void PlayEnemyDeathEffect(const Vector3 &worldPos, const Vector4 &baseColor = {1.0f, 1.0f, 1.0f, 1.0f}) {
+  void PlayEnemyDeathEffect(const Engine::Vector3 &worldPos, const Engine::Vector4 &baseColor = {1.0f, 1.0f, 1.0f, 1.0f}) {
     PlayEffect(EffectType::EnemyDeath, worldPos, baseColor);
   }
 
   /// <summary>
   /// ボスの予兆エフェクト（収束するエネルギー）を発生させる
   /// </summary>
-  void PlayBossTelegraphEffect(const Vector3& center, const Vector3& targetPos, float chargeRatio, int attackPattern);
+  void PlayBossTelegraphEffect(const Engine::Vector3& center, const Engine::Vector3& targetPos, float chargeRatio, BossAttackPattern attackPattern);
 
   /// <summary>
   /// ボスの発射時エフェクト（発散するエネルギーと衝撃波）を発生させる
   /// </summary>
-  void PlayBossBurstEffect(const Vector3& center);
+  void PlayBossBurstEffect(const Engine::Vector3& center);
 
   /// <summary>
   /// ミサイル急発進時の白いリングエフェクト（後方互換ラッパー）
   /// </summary>
-  void PlayFunnelMuzzleRing(const Vector3 &worldPos, const Vector4 &color = {1.0f, 1.0f, 1.0f, 1.0f}) {
+  void PlayFunnelMuzzleRing(const Engine::Vector3 &worldPos, const Engine::Vector4 &color = {1.0f, 1.0f, 1.0f, 1.0f}) {
     PlayEffect(EffectType::MuzzleRing, worldPos, color);
   }
 
   /// <summary>
   /// ザコ敵用のシンプルな撃破エフェクト（後方互換ラッパー）
   /// </summary>
-  void PlayEnemyDeathSimpleEffect(const Vector3 &worldPos, const Vector4 &baseColor = {1.0f, 1.0f, 1.0f, 1.0f}) {
+  void PlayEnemyDeathSimpleEffect(const Engine::Vector3 &worldPos, const Engine::Vector4 &baseColor = {1.0f, 1.0f, 1.0f, 1.0f}) {
     PlayEffect(EffectType::EnemyDeathSimple, worldPos, baseColor);
   }
 
   /// <summary>
   /// 大物の死亡演出の、層ごとの入れ物
   /// </summary>
-  IParticleEmitter *GetDeathEmitter(BigEnemyDeath::Layer layer) const {
+  Engine::IParticleEmitter *GetDeathEmitter(BigEnemyDeath::Layer layer) const {
     return deathParticleGroups_[static_cast<size_t>(layer)].get();
   }
 
@@ -152,7 +153,7 @@ public:
   /// <summary>
   /// 大物の死亡演出の炎の模様を置く原点（燃えている物の位置。毎フレーム渡す）
   /// </summary>
-  void SetDeathFireOrigin(const Vector3 &origin) { deathFireOrigin_ = origin; }
+  void SetDeathFireOrigin(const Engine::Vector3 &origin) { deathFireOrigin_ = origin; }
 
 private:
   EffectManager() = default;
@@ -160,12 +161,12 @@ private:
   EffectManager(const EffectManager &) = delete;
   EffectManager &operator=(const EffectManager &) = delete;
 
-  std::unique_ptr<BillboardParticleEmitter> bossTelegraphNormalParticleGroup_;
-  std::unique_ptr<ParticleEmitter> bossTelegraphNormalEmitter_;
+  std::unique_ptr<Engine::BillboardParticleEmitter> bossTelegraphNormalParticleGroup_;
+  std::unique_ptr<Engine::ParticleEmitter> bossTelegraphNormalEmitter_;
 
 
-  std::unique_ptr<BillboardParticleEmitter> bossBurstParticleGroup_;
-  std::unique_ptr<ParticleEmitter> bossBurstEmitter_;
+  std::unique_ptr<Engine::BillboardParticleEmitter> bossBurstParticleGroup_;
+  std::unique_ptr<Engine::ParticleEmitter> bossBurstEmitter_;
 
   struct ShockwaveConfig {
     float duration = 0.5f;    // 再生時間
@@ -178,13 +179,13 @@ private:
 
   struct ActiveShockwave {
     float timer;
-    Vector3 worldPos;
+    Engine::Vector3 worldPos;
   };
   std::vector<ActiveShockwave> activeShockwaves_;
 
   // このフレームだけの輪（SubmitShockwave で受け取り、Update で使って消す）
   struct SubmittedShockwave {
-    Vector3 worldPos;
+    Engine::Vector3 worldPos;
     float radius;
     float thickness;
     float distortion;
@@ -194,7 +195,7 @@ private:
   std::vector<SubmittedShockwave> submittedShockwaves_;
 
   // PostProcess に渡せる輪の上限（シェーダーの shockwaves の数）
-  static constexpr size_t kMaxShockwaves_ = 5;
+  static constexpr size_t kMaxShockwaves = 5;
 
 
   void SaveShockwaveConfig();
@@ -208,23 +209,23 @@ private:
   int selectedEffectIndex_ = 0;
 
   static const int kMaxHitEffects = 32;
-  std::array<std::unique_ptr<BillboardParticleEmitter>, kMaxHitEffects> hitCoreParticleGroups_;
-  std::array<std::unique_ptr<BillboardParticleEmitter>, kMaxHitEffects> hitFlareParticleGroups_;
-  std::array<std::unique_ptr<BillboardParticleEmitter>, kMaxHitEffects> hitRingParticleGroups_;
-  std::array<std::unique_ptr<BillboardParticleEmitter>, kMaxHitEffects> hitGlintParticleGroups_;
+  std::array<std::unique_ptr<Engine::BillboardParticleEmitter>, kMaxHitEffects> hitCoreParticleGroups_;
+  std::array<std::unique_ptr<Engine::BillboardParticleEmitter>, kMaxHitEffects> hitFlareParticleGroups_;
+  std::array<std::unique_ptr<Engine::BillboardParticleEmitter>, kMaxHitEffects> hitRingParticleGroups_;
+  std::array<std::unique_ptr<Engine::BillboardParticleEmitter>, kMaxHitEffects> hitGlintParticleGroups_;
 
-  std::array<std::unique_ptr<ParticleEmitter>, kMaxHitEffects> deathCoreEmitters_;
-  std::array<std::unique_ptr<ParticleEmitter>, kMaxHitEffects> deathFlareEmitters_;
-  std::array<std::unique_ptr<ParticleEmitter>, kMaxHitEffects> deathRingEmitters_;
-  std::array<std::unique_ptr<ParticleEmitter>, kMaxHitEffects> hitGlintEmitters_;
+  std::array<std::unique_ptr<Engine::ParticleEmitter>, kMaxHitEffects> deathCoreEmitters_;
+  std::array<std::unique_ptr<Engine::ParticleEmitter>, kMaxHitEffects> deathFlareEmitters_;
+  std::array<std::unique_ptr<Engine::ParticleEmitter>, kMaxHitEffects> deathRingEmitters_;
+  std::array<std::unique_ptr<Engine::ParticleEmitter>, kMaxHitEffects> hitGlintEmitters_;
   int nextHitEffectIndex_ = 0;
 
   // 大物の死亡演出の、層ごとの入れ物（BigEnemyDeath::Layer の順）と調整値
-  std::array<std::unique_ptr<BillboardParticleEmitter>, BigEnemyDeath::kLayerCount>
+  std::array<std::unique_ptr<Engine::BillboardParticleEmitter>, BigEnemyDeath::kLayerCount>
       deathParticleGroups_;
   BigEnemyDeath::Config deathConfig_;
   bool isDeathConfigDirty_ = false;
-  Vector3 deathFireOrigin_ = {0.0f, 0.0f, 0.0f}; // 炎の模様を置く原点（ワールド座標）
+  Engine::Vector3 deathFireOrigin_ = {0.0f, 0.0f, 0.0f}; // 炎の模様を置く原点（ワールド座標）
   float deathFireTime_ = 0.0f;                     // 炎の模様を流す時間（秒）
 
   // 粒の入れ物（BillboardParticleEmitter）を作ったか
@@ -234,6 +235,11 @@ private:
   /// 粒の入れ物（GPU バッファ）を作る
   /// </summary>
   void CreateParticleGroups();
+
+  /// <summary>
+  /// 粒の出し方の調整値から、エミッターを作る（作り直すと今の値が入る）
+  /// </summary>
+  void CreateEmitters();
 
   /// <summary>
   /// すべての粒の入れ物に残っている粒を消す

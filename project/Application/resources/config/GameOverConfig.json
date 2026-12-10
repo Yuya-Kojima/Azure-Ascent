@@ -150,5 +150,18 @@
     "struggleRoll": 0.0,
     "windRiseSec": 0.800000011920929,
     "wobbleRoll": 0.07000000029802322,
-    "wobbleYaw": 0.05000000074505806
+    "wobbleYaw": 0.05000000074505806,
+    "wobbleRollFrequency": 0.7,
+    "wobbleYawFrequency": 0.5,
+    "wobbleRollOffset": 0.0,
+    "wobbleYawOffset": 1.0,
+    "card.inTime": 3.1,
+    "card.outTime": 5.9,
+    "card.lineY": 240.0,
+    "card.lineWidth": 590.0,
+    "card.upperY": 186.0,
+    "card.lowerY": 280.0,
+    "card.lineColor.r": 0.71,
+    "card.lineColor.g": 0.65,
+    "card.lineColor.b": 0.51
 }

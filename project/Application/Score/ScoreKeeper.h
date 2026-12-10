@@ -39,7 +39,7 @@ public:
   /// 点が決まった出来事（HUD の得点の文字に使う）
   /// </summary>
   struct ScoreEvent {
-    Vector3 position{}; // 最後に倒した敵の位置
+    Engine::Vector3 position{}; // 最後に倒した敵の位置
     int points = 0;     // その射撃の点
     int kills = 0;      // その射撃で倒した数
   };
@@ -73,7 +73,7 @@ public:
   /// <param name="enemyId">OnEnemySpawned が返した番号</param>
   /// <param name="volleyId">最後に当たった弾の射撃番号（通常弾なら kNoVolleyId）</param>
   /// <param name="position">倒した位置</param>
-  void OnEnemyKilled(int enemyId, int volleyId, const Vector3 &position);
+  void OnEnemyKilled(int enemyId, int volleyId, const Engine::Vector3 &position);
 
   /// <summary>
   /// ボスを倒した
@@ -110,7 +110,7 @@ private:
   struct Volley {
     int pendingBullets = 0; // まだ終わっていない弾の数
     int kills = 0;          // 倒した数
-    Vector3 lastKillPosition{};
+    Engine::Vector3 lastKillPosition{};
   };
 
   // 出てきた敵
@@ -123,7 +123,7 @@ private:
   void FinishVolleyBullet(int volleyId);
 
   // 1 回の射撃で n 体倒したときの点を内訳に足し、出来事を残す
-  void AddVolleyResult(int kills, const Vector3 &position);
+  void AddVolleyResult(int kills, const Engine::Vector3 &position);
 
   const ScoreConfig *config_ = nullptr;
   float bossSpawnTime_ = 0.0f;

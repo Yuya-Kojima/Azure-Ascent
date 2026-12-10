@@ -5,52 +5,52 @@
 
 namespace MenuInput {
 
-bool IsDecideTriggered(Input *input) {
+bool IsDecideTriggered(Engine::Input *input) {
   // シーンの切り替え中は、前のシーンの決定が次のシーンに届かないよう受け付けない
-  if (SceneManager::GetInstance()->IsTransitioning()) {
+  if (Engine::SceneManager::GetInstance()->IsTransitioning()) {
     return false;
   }
-  return input->IsTriggerKey(DIK_SPACE) || input->IsPadTrigger(PadButton::A);
+  return input->IsTriggerKey(DIK_SPACE) || input->IsPadTrigger(Engine::PadButton::A);
 }
 
-bool IsSkipHeld(Input *input) {
-  return input->IsPressKey(DIK_SPACE) || input->IsPadPress(PadButton::A) ||
-         input->IsPadPress(PadButton::Start);
+bool IsSkipHeld(Engine::Input *input) {
+  return input->IsPressKey(DIK_SPACE) || input->IsPadPress(Engine::PadButton::A) ||
+         input->IsPadPress(Engine::PadButton::Start);
 }
 
-bool IsPauseTriggered(Input *input) {
-  if (SceneManager::GetInstance()->IsTransitioning()) {
+bool IsPauseTriggered(Engine::Input *input) {
+  if (Engine::SceneManager::GetInstance()->IsTransitioning()) {
     return false;
   }
-  return input->IsTriggerKey(DIK_ESCAPE) || input->IsPadTrigger(PadButton::Start);
+  return input->IsTriggerKey(DIK_ESCAPE) || input->IsPadTrigger(Engine::PadButton::Start);
 }
 
-bool IsBackTriggered(Input *input) {
-  if (SceneManager::GetInstance()->IsTransitioning()) {
+bool IsBackTriggered(Engine::Input *input) {
+  if (Engine::SceneManager::GetInstance()->IsTransitioning()) {
     return false;
   }
-  return input->IsTriggerKey(DIK_ESCAPE) || input->IsPadTrigger(PadButton::Start) ||
-         input->IsPadTrigger(PadButton::B);
+  return input->IsTriggerKey(DIK_ESCAPE) || input->IsPadTrigger(Engine::PadButton::Start) ||
+         input->IsPadTrigger(Engine::PadButton::B);
 }
 
-bool IsUpTriggered(Input *input) {
+bool IsUpTriggered(Engine::Input *input) {
   return input->IsTriggerKey(DIK_W) || input->IsTriggerKey(DIK_UP) ||
-         input->IsPadTrigger(PadButton::DPadUp);
+         input->IsPadTrigger(Engine::PadButton::DPadUp);
 }
 
-bool IsDownTriggered(Input *input) {
+bool IsDownTriggered(Engine::Input *input) {
   return input->IsTriggerKey(DIK_S) || input->IsTriggerKey(DIK_DOWN) ||
-         input->IsPadTrigger(PadButton::DPadDown);
+         input->IsPadTrigger(Engine::PadButton::DPadDown);
 }
 
-bool IsLeftTriggered(Input *input) {
+bool IsLeftTriggered(Engine::Input *input) {
   return input->IsTriggerKey(DIK_A) || input->IsTriggerKey(DIK_LEFT) ||
-         input->IsPadTrigger(PadButton::DPadLeft);
+         input->IsPadTrigger(Engine::PadButton::DPadLeft);
 }
 
-bool IsRightTriggered(Input *input) {
+bool IsRightTriggered(Engine::Input *input) {
   return input->IsTriggerKey(DIK_D) || input->IsTriggerKey(DIK_RIGHT) ||
-         input->IsPadTrigger(PadButton::DPadRight);
+         input->IsPadTrigger(Engine::PadButton::DPadRight);
 }
 
 } // namespace MenuInput

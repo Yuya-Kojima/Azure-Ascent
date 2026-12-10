@@ -2,6 +2,8 @@
 #include <cmath>
 #include <numbers>
 
+namespace Engine {
+
 void Sphere::Build(uint32_t divide, float radius) {
     divide_ = divide;
     radius_ = radius;
@@ -51,3 +53,5 @@ void Sphere::Build(uint32_t divide, float radius) {
         }
     }
 }
+
+} // namespace Engine

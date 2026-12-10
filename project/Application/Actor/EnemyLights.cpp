@@ -4,7 +4,7 @@
 
 namespace {
 // 描くときの色（光の色に強さを掛ける）
-Vector4 ToDrawColor(const EnemyLights::Part &part) {
+Engine::Vector4 ToDrawColor(const EnemyLights::Part &part) {
   return {part.color.x * part.intensity, part.color.y * part.intensity,
           part.color.z * part.intensity, 1.0f};
 }
@@ -14,7 +14,7 @@ EnemyLights::EnemyLights() = default;
 
 EnemyLights::~EnemyLights() = default;
 
-void EnemyLights::Initialize(Object3dRenderer *renderer, const Object3d *body,
+void EnemyLights::Initialize(Engine::Object3dRenderer *renderer, const Engine::Object3d *body,
                              const std::vector<Part> &parts) {
   body_ = body;
   instances_.clear();
@@ -26,7 +26,7 @@ void EnemyLights::Initialize(Object3dRenderer *renderer, const Object3d *body,
   for (const Part &part : parts) {
     Instance instance;
     instance.part = part;
-    instance.object = std::make_unique<Object3d>();
+    instance.object = std::make_unique<Engine::Object3d>();
     instance.object->Initialize(renderer);
     instance.object->SetModel(part.modelPath);
     instance.object->SetEnableLighting(false);
@@ -39,7 +39,7 @@ void EnemyLights::Initialize(Object3dRenderer *renderer, const Object3d *body,
   }
 }
 
-void EnemyLights::SetColor(const Vector3 &color, float intensity) {
+void EnemyLights::SetColor(const Engine::Vector3 &color, float intensity) {
   for (Instance &instance : instances_) {
     if (instance.part.isAccent) {
       continue;
@@ -62,24 +62,24 @@ void EnemyLights::Draw() {
   }
 }
 
-std::vector<Vector3> EnemyLights::GetBurstPositions() const {
-  std::vector<Vector3> positions;
+std::vector<Engine::Vector3> EnemyLights::GetBurstPositions() const {
+  std::vector<Engine::Vector3> positions;
   if (!body_) {
     return positions;
   }
-  const Matrix4x4 &bodyWorld = body_->GetWorldMatrix();
+  const Engine::Matrix4x4 &bodyWorld = body_->GetWorldMatrix();
   for (const Instance &instance : instances_) {
-    for (const Vector3 &point : instance.part.burstPoints) {
+    for (const Engine::Vector3 &point : instance.part.burstPoints) {
       positions.push_back(TransformPoint(point, bodyWorld));
     }
   }
   return positions;
 }
 
-Vector4 EnemyLights::GetBurstColor() const {
+Engine::Vector4 EnemyLights::GetBurstColor() const {
   for (const Instance &instance : instances_) {
     if (!instance.part.isAccent) {
-      const Vector3 &color = instance.part.color;
+      const Engine::Vector3 &color = instance.part.color;
       return {color.x, color.y, color.z, 1.0f};
     }
   }

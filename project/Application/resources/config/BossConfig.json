@@ -1,0 +1,240 @@
+{
+    "barrageCount": 5,
+    "barrageSpeed": 0.5,
+    "barrageStartAngle": -20.0,
+    "barrageStepAngle": 10.0,
+    "bitColliderRadius": 1.2,
+    "bitColor": [
+        0.9,
+        0.95,
+        1.0,
+        1.0
+    ],
+    "bitDepth": -1.2,
+    "bitFollowRate": 0.1,
+    "bitHp": 30,
+    "bitModelScale": [
+        0.8,
+        1.2,
+        0.15
+    ],
+    "bitScaleRate": 0.6,
+    "bitSpreadColor": [
+        0.3,
+        0.3,
+        0.3,
+        1.0
+    ],
+    "colliderRadius": 0.4,
+    "coreBlastColor": [
+        1.0,
+        0.5,
+        0.0,
+        1.0
+    ],
+    "coreColor": [
+        1.0,
+        0.1,
+        0.2,
+        1.0
+    ],
+    "coreDeadColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+    ],
+    "coreDepth": -0.6,
+    "coreDisabledColor": [
+        0.3,
+        0.3,
+        0.3,
+        1.0
+    ],
+    "coreModelScale": [
+        0.4,
+        0.4,
+        0.4
+    ],
+    "coreScaleRate": 0.3,
+    "curveLeftEnd": [
+        600.0,
+        -50.0,
+        0.0
+    ],
+    "curveLeftStart": [
+        -600.0,
+        50.0,
+        0.0
+    ],
+    "curveRightEnd": [
+        -600.0,
+        -50.0,
+        0.0
+    ],
+    "curveRightStart": [
+        600.0,
+        50.0,
+        0.0
+    ],
+    "curveUpEnd": [
+        0.0,
+        -600.0,
+        100.0
+    ],
+    "curveUpStart": [
+        0.0,
+        600.0,
+        100.0
+    ],
+    "dangerBarColor": [
+        1.0,
+        0.0,
+        0.0
+    ],
+    "dangerBarSize": [
+        600.0,
+        100.0
+    ],
+    "dangerBlinkSpeed": 20.0,
+    "dangerMaxAlpha": 0.8,
+    "dashCooldownSeconds": 1.5,
+    "dashCooldownTurns": 3,
+    "dashPassBehind": 50.0,
+    "dashRetreatDepth": 200.0,
+    "dashRetreatSeconds": 0.5,
+    "dashSeconds": 0.8,
+    "dashTelegraphColor": [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+    ],
+    "dashTelegraphSeconds": 8.0,
+    "dashTelegraphShake": 0.3,
+    "hitFlashColor": [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+    ],
+    "maxHp": 500,
+    "partRingRadius": 0.6,
+    "phase1BarrageJitter": [
+        40.0,
+        0.0
+    ],
+    "phase1BarrageOffset": [
+        0.0,
+        5.0,
+        110.0
+    ],
+    "phase1BarrageTelegraphSeconds": 1.0,
+    "phase1CooldownSeconds": 2.0,
+    "phase1HoverSeconds": 2.5,
+    "phase1MissileFirstWait": 40,
+    "phase1MissileJitter": [
+        40.0,
+        0.0
+    ],
+    "phase1MissileLaunchSpeed": 15.0,
+    "phase1MissileMaxRise": 0.5,
+    "phase1MissileOffset": [
+        0.0,
+        15.0,
+        250.0
+    ],
+    "phase1MissileSpreads": [
+        -1.0,
+        -0.4,
+        0.4,
+        1.0
+    ],
+    "phase1MissileTelegraphSeconds": 2.0,
+    "phase1MissileWaitStep": 50,
+    "phase1TelegraphShake": 0.1,
+    "phase2CooldownSeconds": 1.0,
+    "phase2DashJitter": [
+        24.0,
+        12.0
+    ],
+    "phase2FirstCooldownSeconds": 2.0,
+    "phase2HoverSeconds": 1.5,
+    "phase2HpRatio": 0.7,
+    "phase2MissileBackSpeed": 6.0,
+    "phase2MissileCount": 6,
+    "phase2MissileFirstWait": 80,
+    "phase2MissileJitter": [
+        40.0,
+        0.0
+    ],
+    "phase2MissileOffset": [
+        0.0,
+        0.0,
+        200.0
+    ],
+    "phase2MissileSpreadX": 7.5,
+    "phase2MissileSpreadY": 3.8,
+    "phase2MissileTelegraphSeconds": 1.0,
+    "phase2MissileWaitStep": 20,
+    "phase2TelegraphShake": 0.2,
+    "reticleBlinkAlpha": 0.2,
+    "reticleBlinkSpeed": 15.0,
+    "reticleBlinkStart": 0.7,
+    "reticleColor": [
+        1.0,
+        0.0,
+        0.0
+    ],
+    "reticleDotSize": [
+        14.0,
+        14.0
+    ],
+    "reticleInnerShrink": 150.0,
+    "reticleInnerSize": [
+        10.0,
+        50.0
+    ],
+    "reticleInnerStartOffset": 200.0,
+    "reticleOuterAlpha": 0.6,
+    "reticleOuterOffset": 160.0,
+    "reticleOuterSize": [
+        100.0,
+        6.0
+    ],
+    "staggerDrop": 25.0,
+    "staggerHoldSeconds": 0.3,
+    "staggerKnockSeconds": 1.0,
+    "staggerKnockback": 100.0,
+    "staggerPitch": 1.2,
+    "staggerReturnSeconds": 0.7,
+    "staggerRoll": 0.8,
+    "staggerShake": 0.1,
+    "telegraphChargeSeconds": 1.0,
+    "telegraphColor": [
+        1.0,
+        0.5,
+        0.0,
+        1.0
+    ],
+    "transitionBurstSeconds": 0.5,
+    "transitionFlashAmount": 0.8,
+    "transitionFlashSpeed": 10.0,
+    "transitionFlashSpeedGain": 30.0,
+    "transitionRetreatDepth": 200.0,
+    "transitionSeconds": 3.5,
+    "transitionShake": 1.0,
+    "weakPointBobAmount": 0.5,
+    "weakPointBobSpeed": 0.1,
+    "weakPointBonusDamage": 15,
+    "weakPointColliderRadius": 1.5,
+    "weakPointColor": [
+        1.0,
+        0.2,
+        0.2,
+        1.0
+    ],
+    "weakPointDepth": -1.0,
+    "weakPointDistance": 1.8,
+    "weakPointScale": 3.0
+}

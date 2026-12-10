@@ -2,6 +2,8 @@
 #include "Core/SrvManager.h"
 #include <cassert>
 
+namespace Engine {
+
 SrvHandle::SrvHandle(SrvManager *srvManager, uint32_t index)
     : srvManager_(srvManager), index_(index) {}
 
@@ -37,3 +39,5 @@ void SrvHandle::Reset() {
     index_ = 0;
   }
 }
+
+} // namespace Engine

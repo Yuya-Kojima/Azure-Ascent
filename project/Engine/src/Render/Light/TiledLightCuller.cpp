@@ -7,16 +7,18 @@
 #include "Math/MathUtil.h"
 #include <cassert>
 
-void TiledLightCuller::Initialize(Dx12Core *dx12Core, SrvManager *srvManager, LightManager *lightManager) {
+namespace Engine {
+
+void TiledLightCuller::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager, LightManager *lightManager) {
 	dx12Core_ = dx12Core;
 	srvManager_ = srvManager;
 	lightManager_ = lightManager;
 
 	// 3D はいつも画面と同じ大きさの絵に描くので、マスもその大きさで切る（端のはみ出しは切り上げ）
-	screenWidth_ = WindowSystem::kClientWidth;
-	screenHeight_ = WindowSystem::kClientHeight;
-	tileCountX_ = (screenWidth_ + kTileSize_ - 1) / kTileSize_;
-	tileCountY_ = (screenHeight_ + kTileSize_ - 1) / kTileSize_;
+	screenWidth_ = Engine::WindowSystem::kClientWidth;
+	screenHeight_ = Engine::WindowSystem::kClientHeight;
+	tileCountX_ = (screenWidth_ + kTileSize - 1) / kTileSize;
+	tileCountY_ = (screenHeight_ + kTileSize - 1) / kTileSize;
 
 	viewport_.Width = float(screenWidth_);
 	viewport_.Height = float(screenHeight_);
@@ -79,26 +81,24 @@ void TiledLightCuller::CreateDepthTexture() {
 
 void TiledLightCuller::CreateTileLightsBuffer() {
 	// マスの数 × 1 マスの長さ の uint の並び（1280×720 で 3600 × 322 × 4 バイト ≒ 4.4 MB）
-	const size_t sizeInBytes = size_t(tileCountX_) * tileCountY_ * kTileStride_ * sizeof(uint32_t);
+	const size_t sizeInBytes = size_t(tileCountX_) * tileCountY_ * kTileStride * sizeof(uint32_t);
 	tileLightsResource_ = dx12Core_->CreateUAVBufferResource(sizeInBytes);
 }
 
 void TiledLightCuller::CreateComputePipeline() {
-	ID3D12Device *device = dx12Core_->GetDevice();
+	D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
 
-	D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
+	rootParameters[kRootParams].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+	rootParameters[kRootParams].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+	rootParameters[kRootParams].Descriptor.ShaderRegister = 0;
 
-	rootParameters[kRootParams_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-	rootParameters[kRootParams_].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-	rootParameters[kRootParams_].Descriptor.ShaderRegister = 0;
+	rootParameters[kRootPointLights].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+	rootParameters[kRootPointLights].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+	rootParameters[kRootPointLights].Descriptor.ShaderRegister = 0;
 
-	rootParameters[kRootPointLights_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
-	rootParameters[kRootPointLights_].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-	rootParameters[kRootPointLights_].Descriptor.ShaderRegister = 0;
-
-	rootParameters[kRootSpotLights_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
-	rootParameters[kRootSpotLights_].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-	rootParameters[kRootSpotLights_].Descriptor.ShaderRegister = 1;
+	rootParameters[kRootSpotLights].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+	rootParameters[kRootSpotLights].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+	rootParameters[kRootSpotLights].Descriptor.ShaderRegister = 1;
 
 	// 深度だけの絵はテクスチャなので、ルート SRV ではなく表で渡す
 	D3D12_DESCRIPTOR_RANGE depthRange[1] = {};
@@ -106,46 +106,26 @@ void TiledLightCuller::CreateComputePipeline() {
 	depthRange[0].NumDescriptors = 1;
 	depthRange[0].BaseShaderRegister = 2;
 	depthRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-	rootParameters[kRootDepth_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-	rootParameters[kRootDepth_].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-	rootParameters[kRootDepth_].DescriptorTable.pDescriptorRanges = depthRange;
-	rootParameters[kRootDepth_].DescriptorTable.NumDescriptorRanges = _countof(depthRange);
+	rootParameters[kRootDepth].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+	rootParameters[kRootDepth].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+	rootParameters[kRootDepth].DescriptorTable.pDescriptorRanges = depthRange;
+	rootParameters[kRootDepth].DescriptorTable.NumDescriptorRanges = _countof(depthRange);
 
-	rootParameters[kRootTileLights_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-	rootParameters[kRootTileLights_].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-	rootParameters[kRootTileLights_].Descriptor.ShaderRegister = 0;
+	rootParameters[kRootTileLights].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+	rootParameters[kRootTileLights].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+	rootParameters[kRootTileLights].Descriptor.ShaderRegister = 0;
 
 	D3D12_ROOT_SIGNATURE_DESC rootSignatureDesc{};
 	rootSignatureDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 	rootSignatureDesc.pParameters = rootParameters;
 	rootSignatureDesc.NumParameters = _countof(rootParameters);
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-	Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1,
-	                                         signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-	                                 IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = dx12Core_->CreateRootSignature(rootSignatureDesc);
 
-	IDxcBlob *computeShaderBlob = dx12Core_->CompileShader(L"resources/shaders/LightCulling.CS.hlsl", L"cs_6_0");
-	assert(computeShaderBlob != nullptr);
-
-	D3D12_COMPUTE_PIPELINE_STATE_DESC pipelineDesc{};
-	pipelineDesc.pRootSignature = rootSignature_.Get();
-	pipelineDesc.CS = {computeShaderBlob->GetBufferPointer(), computeShaderBlob->GetBufferSize()};
-	hr = device->CreateComputePipelineState(&pipelineDesc, IID_PPV_ARGS(&pipelineState_));
-	assert(SUCCEEDED(hr));
-	computeShaderBlob->Release();
+	pipelineState_ = dx12Core_->CreateComputePipeline(rootSignature_, L"resources/shaders/LightCulling.CS.hlsl");
 
 	// 定数バッファは 256 バイト単位で作る
-	const size_t paramsSize = (sizeof(CullingParams) + 255) & ~size_t(255);
+	const size_t paramsSize = Engine::AlignConstantBufferSize(sizeof(CullingParams));
 	paramsResource_ = dx12Core_->CreateBufferResource(paramsSize);
 	paramsResource_->Map(0, nullptr, reinterpret_cast<void **>(&paramsData_));
 	*paramsData_ = {};
@@ -202,10 +182,10 @@ void TiledLightCuller::Dispatch(const ICamera *camera) {
 	}
 
 	// 定数: カメラの行列と、ライトの数・マスの数・画面の大きさ
-	const Matrix4x4 projectionInverse = Inverse(camera->GetProjectionMatrix());
+	const Engine::Matrix4x4 projectionInverse = Engine::Inverse(camera->GetProjectionMatrix());
 	paramsData_->view = camera->GetViewMatrix();
 	paramsData_->projectionInverse = projectionInverse;
-	paramsData_->nearZ = TransformPoint(Vector3{0.0f, 0.0f, 0.0f}, projectionInverse).z;
+	paramsData_->nearZ = Engine::TransformPoint(Engine::Vector3{0.0f, 0.0f, 0.0f}, projectionInverse).z;
 	paramsData_->tileCountX = tileCountX_;
 	paramsData_->tileCountY = tileCountY_;
 	paramsData_->pointLightCount = lightManager_->GetPointLightCount();
@@ -228,11 +208,11 @@ void TiledLightCuller::Dispatch(const ICamera *camera) {
 
 	commandList->SetComputeRootSignature(rootSignature_.Get());
 	commandList->SetPipelineState(pipelineState_.Get());
-	commandList->SetComputeRootConstantBufferView(kRootParams_, paramsResource_->GetGPUVirtualAddress());
-	commandList->SetComputeRootShaderResourceView(kRootPointLights_, lightManager_->GetPointLightsAddress());
-	commandList->SetComputeRootShaderResourceView(kRootSpotLights_, lightManager_->GetSpotLightsAddress());
-	commandList->SetComputeRootDescriptorTable(kRootDepth_, srvManager_->GetGPUDescriptorHandle(depthSrv_.Index()));
-	commandList->SetComputeRootUnorderedAccessView(kRootTileLights_, tileLightsResource_->GetGPUVirtualAddress());
+	commandList->SetComputeRootConstantBufferView(kRootParams, paramsResource_->GetGPUVirtualAddress());
+	commandList->SetComputeRootShaderResourceView(kRootPointLights, lightManager_->GetPointLightsAddress());
+	commandList->SetComputeRootShaderResourceView(kRootSpotLights, lightManager_->GetSpotLightsAddress());
+	commandList->SetComputeRootDescriptorTable(kRootDepth, srvManager_->GetGPUDescriptorHandle(depthSrv_.Index()));
+	commandList->SetComputeRootUnorderedAccessView(kRootTileLights, tileLightsResource_->GetGPUVirtualAddress());
 
 	// 1 グループが 1 マス
 	commandList->Dispatch(tileCountX_, tileCountY_, 1);
@@ -243,3 +223,5 @@ void TiledLightCuller::Dispatch(const ICamera *camera) {
 	toSrv.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	commandList->ResourceBarrier(1, &toSrv);
 }
+
+} // namespace Engine

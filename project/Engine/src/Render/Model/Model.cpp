@@ -2,11 +2,14 @@
 #include "Debug/Logger.h"
 #include "Math/MathUtil.h"
 #include "Renderer/ModelRenderer.h"
+#include "Renderer/Object3dRenderer.h"
 #include "Texture/TextureManager.h"
 #include "Render/Model/SkinCluster.h"
 #include <algorithm>
 #include <fstream>
 #include <stdexcept>
+
+namespace Engine {
 
 void Model::Initialize(ModelRenderer* modelRenderer,
 	const std::string& directorypath,
@@ -20,11 +23,7 @@ void Model::Initialize(ModelRenderer* modelRenderer,
 
 	CreateVertexData();
 
-	defaultMaterial_.color = Vector4(1, 1, 1, 1);
-	defaultMaterial_.enableLighting = true;
-	defaultMaterial_.uvTransform = MakeIdentity4x4();
-	defaultMaterial_.shininess = 30.0f;
-	defaultMaterial_.environmentCoefficient = 0.0f;
+	ResetDefaultMaterial();
 
 	// objデータが参照しているテクスチャ読み込み
 	if (!modelData_.material.textureFilePath.empty()) {
@@ -50,16 +49,12 @@ void Model::InitializeFromVertices(ModelRenderer* modelRenderer, const std::vect
 	modelData_.vertices = vertices;
 	modelData_.material.textureFilePath = "resources/white1x1.png";
 	TextureManager::GetInstance()->LoadTexture(modelData_.material.textureFilePath);
-	modelData_.rootNode.localMatrix = MakeIdentity4x4();
+	modelData_.rootNode.localMatrix = Engine::MakeIdentity4x4();
 	modelData_.rootNode.name = "RootNode";
 
 	CreateVertexData();
 
-	defaultMaterial_.color = Vector4(1, 1, 1, 1);
-	defaultMaterial_.enableLighting = true;
-	defaultMaterial_.uvTransform = MakeIdentity4x4();
-	defaultMaterial_.shininess = 30.0f;
-	defaultMaterial_.environmentCoefficient = 0.0f;
+	ResetDefaultMaterial();
 }
 
 void Model::InitializeFromModelData(ModelRenderer* modelRenderer, const ModelData& modelData) {
@@ -74,9 +69,13 @@ void Model::InitializeFromModelData(ModelRenderer* modelRenderer, const ModelDat
 
 	CreateVertexData();
 
-	defaultMaterial_.color = Vector4(1, 1, 1, 1);
+	ResetDefaultMaterial();
+}
+
+void Model::ResetDefaultMaterial() {
+	defaultMaterial_.color = Engine::Vector4(1, 1, 1, 1);
 	defaultMaterial_.enableLighting = true;
-	defaultMaterial_.uvTransform = MakeIdentity4x4();
+	defaultMaterial_.uvTransform = Engine::MakeIdentity4x4();
 	defaultMaterial_.shininess = 30.0f;
 	defaultMaterial_.environmentCoefficient = 0.0f;
 }
@@ -91,9 +90,9 @@ void Model::Draw(ID3D12GraphicsCommandList* commandList, const SkinCluster* skin
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
 	}
 
-	// SRVのDescriptorTableの先頭を設定。2はrootParameter[2]である。
+	// SRVのDescriptorTableの先頭を設定
 	commandList->SetGraphicsRootDescriptorTable(
-		2, TextureManager::GetInstance()->GetSrvHandleGPU(
+		Object3dRenderer::kRootTexture, TextureManager::GetInstance()->GetSrvHandleGPU(
 			modelData_.material.textureFilePath));
 
 	if (!modelData_.indices.empty()) {
@@ -204,9 +203,9 @@ void Model::LoadModelFile(const std::string& directoryPath,
 			aiVector3D scale, translate;
 			aiQuaternion rotate;
 			bindPoseMatrixAssimp.Decompose(scale, rotate, translate);
-			Matrix4x4 bindPoseMatrix = MakeAffineMatrix(
+			Engine::Matrix4x4 bindPoseMatrix = Engine::MakeAffineMatrix(
 				{ scale.x, scale.y, scale.z }, { rotate.x, -rotate.y, -rotate.z, rotate.w }, { -translate.x, translate.y, translate.z });
-			jointWeightData.inverseBindPoseMatrix = Inverse(bindPoseMatrix);
+			jointWeightData.inverseBindPoseMatrix = Engine::Inverse(bindPoseMatrix);
 
 			for (uint32_t weightIndex = 0; weightIndex < bone->mNumWeights; ++weightIndex) {
 				jointWeightData.vertexWeights.push_back({ bone->mWeights[weightIndex].mWeight, bone->mWeights[weightIndex].mVertexId });
@@ -319,11 +318,11 @@ void Model::LoadModelFile(const std::string& directoryPath,
 
 void Model::CreateVertexData() {
 	// 頂点リソースを作る
-	vertexResource = dx12Core_->CreateBufferResource(sizeof(VertexData) *
+	vertexResource_ = dx12Core_->CreateBufferResource(sizeof(VertexData) *
 		modelData_.vertices.size());
 
 	// リソースの先頭アドレスから使う
-	vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
+	vertexBufferView.BufferLocation = vertexResource_->GetGPUVirtualAddress();
 
 	// 使用するリソースのサイズは頂点のサイズ
 	vertexBufferView.SizeInBytes =
@@ -332,15 +331,15 @@ void Model::CreateVertexData() {
 	// 1頂点あたりのサイズ
 	vertexBufferView.StrideInBytes = sizeof(VertexData);
 
-	vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+	vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
 
-	std::memcpy(vertexData, modelData_.vertices.data(),
+	std::memcpy(vertexData_, modelData_.vertices.data(),
 		sizeof(VertexData) * modelData_.vertices.size());
 
 	// 全頂点の座標の最小と最大を、軸ごとに求める
 	localBounds_ = {};
 	if (!modelData_.vertices.empty()) {
-		const Vector4& first = modelData_.vertices.front().position;
+		const Engine::Vector4& first = modelData_.vertices.front().position;
 		localBounds_.min = { first.x, first.y, first.z };
 		localBounds_.max = localBounds_.min;
 		for (const VertexData& vertex : modelData_.vertices) {
@@ -379,7 +378,7 @@ Model::Node Model::ReadNode(aiNode* node) {
 	result.transform.rotate = { rotate.x, -rotate.y, -rotate.z, rotate.w };
 	result.transform.translate = { -translate.x, translate.y, translate.z };
 	
-	result.localMatrix = MakeAffineMatrix(result.transform.scale, result.transform.rotate, result.transform.translate);
+	result.localMatrix = Engine::MakeAffineMatrix(result.transform.scale, result.transform.rotate, result.transform.translate);
 
 	// Node名を格納
 	result.name = node->mName.C_Str();
@@ -446,7 +445,10 @@ Animation LoadAnimationFile(const std::string& directoryPath, const std::string&
 	return animation;
 }
 
-Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time) {
+namespace {
+// time の前後のキーを探し、interpolate で補間する（範囲の外は端のキーの値）
+template <typename T, typename Interpolate>
+T InterpolateKeyframes(const std::vector<Keyframe<T>>& keyframes, float time, Interpolate interpolate) {
     assert(!keyframes.empty()); // キーがないものはダメ
     if (keyframes.size() == 1 || time <= keyframes[0].time) {
         return keyframes[0].value;
@@ -456,24 +458,21 @@ Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time
         size_t nextIndex = index + 1;
         if (keyframes[index].time <= time && time <= keyframes[nextIndex].time) {
             float t = (time - keyframes[index].time) / (keyframes[nextIndex].time - keyframes[index].time);
-            return Lerp(keyframes[index].value, keyframes[nextIndex].value, t);
+            return interpolate(keyframes[index].value, keyframes[nextIndex].value, t);
         }
     }
     return (*keyframes.rbegin()).value;
 }
+} // namespace
 
-Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, float time) {
-    assert(!keyframes.empty());
-    if (keyframes.size() == 1 || time <= keyframes[0].time) {
-        return keyframes[0].value;
-    }
-
-    for (size_t index = 0; index < keyframes.size() - 1; ++index) {
-        size_t nextIndex = index + 1;
-        if (keyframes[index].time <= time && time <= keyframes[nextIndex].time) {
-            float t = (time - keyframes[index].time) / (keyframes[nextIndex].time - keyframes[index].time);
-            return Slerp(keyframes[index].value, keyframes[nextIndex].value, t);
-        }
-    }
-    return (*keyframes.rbegin()).value;
+Engine::Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time) {
+    return InterpolateKeyframes(keyframes, time,
+        [](const Engine::Vector3& a, const Engine::Vector3& b, float t) { return Engine::Lerp(a, b, t); });
 }
+
+Engine::Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, float time) {
+    return InterpolateKeyframes(keyframes, time,
+        [](const Engine::Quaternion& a, const Engine::Quaternion& b, float t) { return Engine::Slerp(a, b, t); });
+}
+
+} // namespace Engine

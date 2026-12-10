@@ -1,9 +1,11 @@
 #include "Render/Texture/RenderTexture.h"
 #include <cassert>
 
-void RenderTexture::Initialize(Dx12Core *dx12Core, SrvManager *srvManager,
+namespace Engine {
+
+void RenderTexture::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager,
                                uint32_t width, uint32_t height,
-                               const Vector4 &clearColor, DXGI_FORMAT format) {
+                               const Engine::Vector4 &clearColor, DXGI_FORMAT format) {
   clearColor_ = clearColor;
   
   // テクスチャリソースの生成
@@ -36,7 +38,7 @@ void RenderTexture::Initialize(Dx12Core *dx12Core, SrvManager *srvManager,
       resource_.Get(), &srvDesc, srvManager->GetCPUDescriptorHandle(srv_.Index()));
 }
 
-void RenderTexture::Clear(Dx12Core *dx12Core) {
+void RenderTexture::Clear(Engine::Dx12Core *dx12Core) {
   auto commandList = dx12Core->GetCommandList();
 
   // 現在のステートが RENDER_TARGET じゃなければ変更する
@@ -48,10 +50,12 @@ void RenderTexture::Clear(Dx12Core *dx12Core) {
   commandList->ClearRenderTargetView(rtvHandle_, clearColorArr, 0, nullptr);
 }
 
-void RenderTexture::TransitionToRenderTarget(Dx12Core *dx12Core) {
+void RenderTexture::TransitionToRenderTarget(Engine::Dx12Core *dx12Core) {
   dx12Core->TransitionResource(resource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET);
 }
 
-void RenderTexture::TransitionToShaderResource(Dx12Core *dx12Core) {
+void RenderTexture::TransitionToShaderResource(Engine::Dx12Core *dx12Core) {
   dx12Core->TransitionResource(resource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 }
+
+} // namespace Engine

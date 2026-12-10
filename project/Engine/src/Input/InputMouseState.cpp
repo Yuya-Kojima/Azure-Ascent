@@ -2,6 +2,8 @@
 #include <cassert>
 #include <cstring>
 
+namespace Engine {
+
 void InputMouseState::Update(const char current[2], int x, int y) {
 
   // 前フレームの状態を保存
@@ -29,3 +31,5 @@ bool InputMouseState::IsRelease(int button) const {
   assert(0 <= button && button < 2);
   return (mouseButtons_[button] == 0) && (prevMouseButtons_[button] != 0);
 }
+
+} // namespace Engine

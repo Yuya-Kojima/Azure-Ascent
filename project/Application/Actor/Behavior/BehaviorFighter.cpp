@@ -1,4 +1,5 @@
 #include "BehaviorFighter.h"
+#include "Core/GameTime.h"
 #include "Actor/Enemy.h"
 #include "Actor/Player.h"
 #include "Math/MathUtil.h"
@@ -9,19 +10,20 @@
 namespace {
 
 // 1 フレームの秒数
-constexpr float kFrameSec = 1.0f / 60.0f;
+constexpr float kFrameSec = Engine::kFixedDeltaTime;
+constexpr float kMinDirectionLength = 0.001f; // 向きとして扱える最小の長さ
 
 /// <summary>
 /// 敵の基準の位置と向き（レールカメラに沿って進む基準）
 /// </summary>
 struct BaseFrame {
-  Vector3 position;
-  Vector3 right;
-  Vector3 up;
-  Vector3 forward;
+  Engine::Vector3 position;
+  Engine::Vector3 right;
+  Engine::Vector3 up;
+  Engine::Vector3 forward;
 
   // 基準の右・上・前の向きで offset だけ動かした位置
-  Vector3 ToWorld(const Vector3 &offset) const {
+  Engine::Vector3 ToWorld(const Engine::Vector3 &offset) const {
     return position + right * offset.x + up * offset.y + forward * offset.z;
   }
 };
@@ -29,7 +31,7 @@ struct BaseFrame {
 // 機首を自機へ向ける
 void FacePlayer(Enemy &enemy) {
   if (auto player = enemy.GetPlayer()) {
-    const Vector3 toPlayer = player->GetTransform().translate - enemy.GetTransform().translate;
+    const Engine::Vector3 toPlayer = player->GetTransform().translate - enemy.GetTransform().translate;
     enemy.GetTransform().rotate.y = std::atan2(toPlayer.x, toPlayer.z);
   }
 }
@@ -72,16 +74,13 @@ namespace {
 /// </summary>
 class RetreatState : public BehaviorFighter::State {
 protected:
-  std::unique_ptr<State> OnUpdate(Enemy &enemy, const BehaviorFighter::Config &,
+  std::unique_ptr<State> OnUpdate(Enemy &enemy, const BehaviorFighter::Config &config,
                                   const BaseFrame &base) override {
-    const float kRetreatSpeed = 2.5f; // 前へ飛び去る速さ（m/フレーム）
-    const float kRiseSpeed = 0.3f;    // 上へ昇る速さ（m/フレーム）
-    enemy.GetTransform().translate += base.forward * kRetreatSpeed + Vector3{0.0f, kRiseSpeed, 0.0f};
+    enemy.GetTransform().translate +=
+        base.forward * config.retreatSpeed + Engine::Vector3{0.0f, config.retreatRiseSpeed, 0.0f};
 
     // 少し飛んでから画面の外に出たら消滅（出られなくても時間で消す）
-    const float kMinRetreatSec = 0.5f;
-    const float kMaxRetreatSec = 5.0f;
-    if ((GetTimer() > kMinRetreatSec && enemy.HasLeftScreen()) || GetTimer() > kMaxRetreatSec) {
+    if ((GetTimer() > config.minRetreatSeconds && enemy.HasLeftScreen()) || GetTimer() > config.maxRetreatSeconds) {
       enemy.Destroy();
     }
     return nullptr;
@@ -93,18 +92,16 @@ protected:
 /// </summary>
 class EvadeState : public BehaviorFighter::State {
 public:
-  explicit EvadeState(const Vector3 &direction) : direction_(direction) {}
+  explicit EvadeState(const Engine::Vector3 &direction) : direction_(direction) {}
 
 protected:
   std::unique_ptr<State> OnUpdate(Enemy &enemy, const BehaviorFighter::Config &config,
                                   const BaseFrame &) override {
-    const float kEvadeSpeed = 1.8f; // 回避の速さ（m/フレーム）
-    enemy.GetTransform().translate += direction_ * kEvadeSpeed;
+    enemy.GetTransform().translate += direction_ * config.evadeSpeed;
 
     // 配置の外側へ身を翻す
-    const float kEvadeRoll = 0.5f; // 回避中のロール角（rad）
     const float rollSign = (enemy.GetSpawnOffset().x >= 0.0f) ? -1.0f : 1.0f;
-    enemy.GetTransform().rotate.z = rollSign * kEvadeRoll;
+    enemy.GetTransform().rotate.z = rollSign * config.evadeRoll;
 
     if (GetTimer() >= config.evadeDuration) {
       return std::make_unique<RetreatState>();
@@ -113,7 +110,7 @@ protected:
   }
 
 private:
-  Vector3 direction_; // 回避する向き（長さ 1）
+  Engine::Vector3 direction_; // 回避する向き（長さ 1）
 };
 
 /// <summary>
@@ -126,11 +123,11 @@ protected:
     if (!enemy.GetPlayer()) {
       return nullptr;
     }
-    const Vector3 &spawnOffset = enemy.GetSpawnOffset();
+    const Engine::Vector3 &spawnOffset = enemy.GetSpawnOffset();
 
     // 生き物のような羽ばたき・ホバリング（上下sin波）
     const float floatOffset = std::sin(GetTimer() * config.hoverFrequency) * config.hoverAmplitude;
-    enemy.GetTransform().translate = base.ToWorld(spawnOffset + Vector3{0.0f, floatOffset, 0.0f});
+    enemy.GetTransform().translate = base.ToWorld(spawnOffset + Engine::Vector3{0.0f, floatOffset, 0.0f});
 
     FacePlayer(enemy);
 
@@ -139,11 +136,10 @@ protected:
 
     if (GetTimer() >= config.combatDuration) {
       // 配置の位置に応じて外側の斜め上へ回避する
-      const float kEvadeLift = 0.4f; // 回避の向きの上向きの割合
       const float evadeSign = (spawnOffset.x >= 0.0f) ? 1.0f : -1.0f;
-      Vector3 direction = base.right * evadeSign + base.up * kEvadeLift;
-      const float length = Length(direction);
-      if (length > 0.001f) {
+      Engine::Vector3 direction = base.right * evadeSign + base.up * config.evadeLift;
+      const float length = Engine::Length(direction);
+      if (length > kMinDirectionLength) {
         direction = direction * (1.0f / length);
       }
       return std::make_unique<EvadeState>(direction);
@@ -159,26 +155,24 @@ class EnterState : public BehaviorFighter::State {
 protected:
   std::unique_ptr<State> OnUpdate(Enemy &enemy, const BehaviorFighter::Config &config,
                                   const BaseFrame &base) override {
-    const Vector3 &targetOffset = enemy.GetSpawnOffset();
+    const Engine::Vector3 &targetOffset = enemy.GetSpawnOffset();
     // ターゲットが右寄りなら右画面外から、左寄りなら左画面外から進入
     const float enterSide = (targetOffset.x >= 0.0f) ? 1.0f : -1.0f;
 
     // 最初のフレームで、進入を始める画面外の位置を決める（少し上空・奥から滑り降りてくる）
     if (!startOffset_) {
-      const float kStartHeight = 10.0f; // 配置の位置からの高さ（m）
-      const float kStartDepth = 15.0f;  // 配置の位置からの奥行き（m）
-      startOffset_ = targetOffset + Vector3{enterSide * config.enterOffsetDistance, kStartHeight, kStartDepth};
+      startOffset_ = targetOffset +
+                     Engine::Vector3{enterSide * config.enterOffsetDistance, config.enterStartHeight, config.enterStartDepth};
     }
 
     // Cubic Ease-Out（減速イージング）によるスムーズな滑り込み
     const float t = (std::min)(1.0f, GetTimer() / config.enterDuration);
-    const float easeOutRatio = 1.0f - std::pow(1.0f - t, 3.0f);
-    const Vector3 currentOffset = *startOffset_ + (targetOffset - *startOffset_) * easeOutRatio;
+    const float easeOutRatio = Engine::EaseOutCubic(t);
+    const Engine::Vector3 currentOffset = *startOffset_ + (targetOffset - *startOffset_) * easeOutRatio;
     enemy.GetTransform().translate = base.ToWorld(currentOffset);
 
     // 進入中のバンク角（進入方向に軽く傾き、着任時に水平に戻る）
-    const float kEnterBank = 0.35f; // 進入を始めたときのロール角（rad）
-    enemy.GetTransform().rotate.z = -enterSide * (1.0f - easeOutRatio) * kEnterBank;
+    enemy.GetTransform().rotate.z = -enterSide * (1.0f - easeOutRatio) * config.enterBank;
 
     FacePlayer(enemy);
 
@@ -189,7 +183,7 @@ protected:
   }
 
 private:
-  std::optional<Vector3> startOffset_; // 進入を始める画面外の位置（配置の基準から見たオフセット）
+  std::optional<Engine::Vector3> startOffset_; // 進入を始める画面外の位置（配置の基準から見たオフセット）
 };
 
 } // namespace

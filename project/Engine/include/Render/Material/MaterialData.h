@@ -4,6 +4,8 @@
 #include <sstream>
 #include <string>
 
+namespace Engine {
+
 //struct MaterialData {
 //  std::string textureFilePath;
 //};
@@ -39,3 +41,5 @@
 //  // 4. MaterialDataを返す
 //  return materialData;
 //}
+
+} // namespace Engine

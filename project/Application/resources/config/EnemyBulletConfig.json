@@ -1,0 +1,84 @@
+{
+    "despawnDistance": 300.0,
+    "indestructible.colliderRadius": 2.8,
+    "indestructible.color": [
+        2.0,
+        0.6,
+        6.0,
+        1.0
+    ],
+    "indestructible.explodeColor": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+    ],
+    "indestructible.hp": 9999,
+    "indestructible.scale": [
+        3.5,
+        3.5,
+        3.5
+    ],
+    "lifeFrames": 1800,
+    "lockOn.colliderRadius": 2.2,
+    "lockOn.color": [
+        0.8,
+        3.5,
+        6.0,
+        1.0
+    ],
+    "lockOn.explodeColor": [
+        0.2,
+        0.8,
+        1.0,
+        1.0
+    ],
+    "lockOn.hp": 1,
+    "lockOn.scale": [
+        2.6,
+        2.6,
+        3.8
+    ],
+    "missileBrake": 0.85,
+    "missileBurstSpeed": 2.0,
+    "missileFall": 0.01,
+    "missileGiveUpDistance": 40.0,
+    "missileHoldFrames": 15,
+    "missileHomingGain": 0.008,
+    "missileMaxHoming": 0.12,
+    "missileMuzzleColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+    ],
+    "missileSpeed": 1.2,
+    "missileSpinSpeed": 0.2,
+    "missileStartHoming": 0.02,
+    "normal.colliderRadius": 1.4,
+    "normal.color": [
+        4.0,
+        1.8,
+        0.2,
+        1.0
+    ],
+    "normal.explodeColor": [
+        1.0,
+        0.5,
+        0.0,
+        1.0
+    ],
+    "normal.hp": 1,
+    "normal.scale": [
+        1.8,
+        1.8,
+        1.8
+    ],
+    "trailColor": [
+        0.6,
+        2.8,
+        5.5
+    ],
+    "trailHeadWidth": 2.6,
+    "trailTailWidth": 0.3
+}

@@ -9,9 +9,9 @@
 #include <numbers>
 #include <string>
 
-class SpriteRenderer;
-class ICamera;
-class Input;
+namespace Engine { class SpriteRenderer; }
+namespace Engine { class ICamera; }
+namespace Engine { class Input; }
 
 /// <summary>
 /// パンツァードラグーン風 3D視線トンネル照準クラス
@@ -38,6 +38,14 @@ public:
 
     float lineThickness = 2.5f;        // 枠線の太さ（ピクセル）
     float targetDistance = 1000.0f;    // 射撃目標までの基本距離
+
+    // 枠の見た目
+    float spinReturnRate = 0.2f; // ロックオン解除後、枠が正位置へ戻る速さ（毎フレームの補間率）
+    float bracketRatio = 0.3f; // 手前枠の角かぎの長さ（辺の長さに対する割合）
+    float connectorNearAlpha = 0.7f; // 手前→中の接続線の不透明度
+    float connectorFarAlpha = 0.45f; // 中→奥の接続線の不透明度
+    float connectorThickness = 2.0f; // 接続線の太さ（ピクセル）
+    float centerDotSize = 4.0f; // 奥枠の中心点の大きさ（ピクセル）
   };
 
   ReticleTunnel() = default;
@@ -46,12 +54,12 @@ public:
   /// <summary>
   /// 初期化処理
   /// </summary>
-  void Initialize(SpriteRenderer* spriteRenderer);
+  void Initialize(Engine::SpriteRenderer* spriteRenderer);
 
   /// <summary>
   /// 毎フレームの更新処理（入力操作・3D視線計算・頂点投影）
   /// </summary>
-  void Update(Input* input, const ICamera* camera, const Vector3& playerPos, bool isLockOn);
+  void Update(Engine::Input* input, const Engine::ICamera* camera, const Engine::Vector3& playerPos, bool isLockOn);
 
   /// <summary>
   /// 2Dトンネル枠線スプライトの描画
@@ -69,9 +77,9 @@ public:
   void SetAlpha(float alpha) { alpha_ = alpha; }
 
   // プレイヤーおよび武器システム用のアクセサ
-  const Vector2& Get2DPosition() const { return position_; }
-  const Vector3& GetTarget3DPosition() const { return target3DPos_; }
-  const Vector3& GetRayDirection() const { return rayDirection_; }
+  const Engine::Vector2& Get2DPosition() const { return position_; }
+  const Engine::Vector3& GetTarget3DPosition() const { return target3DPos_; }
+  const Engine::Vector3& GetRayDirection() const { return rayDirection_; }
 
   /// <summary>
   /// エディタで調整値を直す・保存する
@@ -88,27 +96,21 @@ private:
   void SaveConfig();
 
   Config config_;
-  SpriteRenderer* spriteRenderer_ = nullptr;
+  Engine::SpriteRenderer* spriteRenderer_ = nullptr;
 
   float lockOnLerp_ = 0.0f; // ロックオン状態のアニメーション用（0.0〜1.0）
 
   float alpha_ = 1.0f; // 照準全体の不透明度
 
-  Vector2 position_ = { 640.0f, 360.0f }; // 2Dスクリーン座標（中央 1280x720 想定）
+  Engine::Vector2 position_ = {}; // 2Dスクリーン座標（Initialize で画面中央に初期化）
 
-  Vector3 target3DPos_ = { 0.0f, 0.0f, 0.0f };  // 3D空間上の射撃目標地点
-  Vector3 rayDirection_ = { 0.0f, 0.0f, 1.0f }; // 3D視線の単位方向ベクトル
+  Engine::Vector3 target3DPos_ = { 0.0f, 0.0f, 0.0f };  // 3D空間上の射撃目標地点
+  Engine::Vector3 rayDirection_ = { 0.0f, 0.0f, 1.0f }; // 3D視線の単位方向ベクトル
 
   float spinRot_ = 0.0f; // トンネル全体（3つの枠共通）の累積回転角
 
-  static constexpr float kSpinReturnRate_ = 0.2f;  // ロックオン解除後、枠が正位置へ戻る速さ（毎フレームの補間率）
-  static constexpr float kQuarterTurn_ = std::numbers::pi_v<float> * 0.5f; // 正方形は90度ごとに同じ形になる
+  static constexpr float kQuarterTurn = std::numbers::pi_v<float> * 0.5f; // 正方形は90度ごとに同じ形になる
 
-  static constexpr float kBracketRatio_ = 0.3f;        // 手前枠の角かぎの長さ（辺の長さに対する割合）
-  static constexpr float kConnectorNearAlpha_ = 0.7f;  // 手前→中の接続線の不透明度
-  static constexpr float kConnectorFarAlpha_ = 0.45f;  // 中→奥の接続線の不透明度
-  static constexpr float kConnectorThickness_ = 2.0f;  // 接続線の太さ（ピクセル）
-  static constexpr float kCenterDotSize_ = 4.0f;       // 奥枠の中心点の大きさ（ピクセル）
 
   // トンネル構造を描画するための直線スプライト群（アウトライン+本体の2重で描く線は2本ずつ）
   // 接続線：手前→中 4本 + 中→奥 4本 = 8本（アウトラインなし）
@@ -116,8 +118,8 @@ private:
   // 中・奥の四角：4辺 × 2重 × 2枠 = 16本
   // 奥の中心点：2重 = 2本
   static constexpr size_t kMaxLineSprites = 42;
-  std::array<std::unique_ptr<Sprite>, kMaxLineSprites> lineSprites_;
+  std::array<std::unique_ptr<Engine::Sprite>, kMaxLineSprites> lineSprites_;
 
   // スプライトの更新ヘルパー
-  void UpdateLineSprite(size_t index, const Vector2& p1, const Vector2& p2, float thickness, const Vector4& color);
+  void UpdateLineSprite(size_t index, Engine::Vector2 p1, Engine::Vector2 p2, float thickness, const Engine::Vector4& color);
 };

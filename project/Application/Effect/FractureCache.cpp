@@ -1,4 +1,5 @@
 #include "FractureCache.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Effect/FracturePieceSet.h"
 #include "Render/Model/Model.h"
@@ -54,10 +55,10 @@ FractureCache::FractureCache() {
 
 FractureCache::~FractureCache() = default;
 
-void FractureCache::Prebuild(const Model *model) { Prebuild(model, startupSeedCount_); }
+void FractureCache::Prebuild(const Engine::Model *model) { Prebuild(model, startupSeedCount_); }
 
-void FractureCache::Prebuild(const Model *model, int seedCount) {
-  const std::pair<const Model *, int> key = {model, seedCount};
+void FractureCache::Prebuild(const Engine::Model *model, int seedCount) {
+  const std::pair<const Engine::Model *, int> key = {model, seedCount};
   if (!model || seedCount < kMinSeedCount || sets_.contains(key)) {
     return;
   }
@@ -68,11 +69,11 @@ void FractureCache::Prebuild(const Model *model, int seedCount) {
   sets_.emplace(key, std::move(pieceSet));
 }
 
-const FracturePieceSet *FractureCache::Find(const Model *model) const {
+const FracturePieceSet *FractureCache::Find(const Engine::Model *model) const {
   return Find(model, startupSeedCount_);
 }
 
-const FracturePieceSet *FractureCache::Find(const Model *model, int seedCount) const {
+const FracturePieceSet *FractureCache::Find(const Engine::Model *model, int seedCount) const {
   auto it = sets_.find({model, seedCount});
   if (it == sets_.end()) {
     return nullptr;
@@ -170,12 +171,7 @@ void FractureCache::SaveConfig() {
                       {"falloff", seedBias_.falloff},
                       {"minSpacing", seedBias_.minSpacing}};
 
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
+  if (SaveJsonFile(kConfigPath, root)) {
     isConfigDirty_ = false;
   }
 }

@@ -3,22 +3,52 @@
 #include "Debug/Logger.h"
 #include "Math/MathUtil.h"
 #include "Texture/TextureManager.h"
+#include <algorithm>
+#include <array>
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif
+
+namespace Engine {
 
 namespace {
 // シェーダーのコンパイル結果。PostProcess はシーンごとに作られるので、
 // 最初の1回だけコンパイルし、以降はこれを使って PSO を作る
 Microsoft::WRL::ComPtr<IDxcBlob> gVertexShaderBlob;
 Microsoft::WRL::ComPtr<IDxcBlob> gPixelShaderBlob;
+
+#ifdef USE_IMGUI
+// モノトーンの既定の色 1 つぶん
+struct MonotonePreset {
+  const char *name; // ImGui の選択肢の名前
+  float color[3];   // 掛ける色（rgb）
+};
+// モノトーンの既定の表（選択肢では「Off」の次に並び、最後に「Custom」が付く）
+constexpr std::array<MonotonePreset, 2> kMonotonePresets = {{
+    {"Grayscale", {1.0f, 1.0f, 1.0f}},
+    {"Sepia", {1.0f, 74.0f / 107.0f, 43.0f / 107.0f}},
+}};
+
+// ビネットの既定の形 1 つぶん
+struct VignettePreset {
+  const char *name; // ImGui の選択肢の名前
+  float scale;      // 暗くなり始める広さ
+  float exponent;   // 暗くなる強さ
+};
+// ビネットの既定の表（選択肢では「Off」の次に並び、最後に「Custom」が付く）
+constexpr std::array<VignettePreset, 3> kVignettePresets = {{
+    {"Mild", 16.0f, 0.8f},
+    {"Strong", 16.0f, 1.5f},
+    {"Pinhole", 5.0f, 1.2f},
+}};
+#endif
 } // namespace
 
-void PostProcess::Initialize(Dx12Core *dx12Core) {
+void PostProcess::Initialize(Engine::Dx12Core *dx12Core) {
   dx12Core_ = dx12Core;
 
   // デフォルトで単位行列にする
-  projectionInverse_ = MakeIdentity4x4();
+  projectionInverse_ = Engine::MakeIdentity4x4();
 
   // 定数バッファの作成
   D3D12_HEAP_PROPERTIES heapProps{};
@@ -26,7 +56,8 @@ void PostProcess::Initialize(Dx12Core *dx12Core) {
 
   D3D12_RESOURCE_DESC resourceDesc{};
   resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  resourceDesc.Width = 512; // 256バイトアラインメントの2倍(512バイト)
+  constexpr UINT64 kPostProcessCbvSize = 512; // 256バイトアラインメントの2倍
+  resourceDesc.Width = kPostProcessCbvSize;
   resourceDesc.Height = 1;
   resourceDesc.DepthOrArraySize = 1;
   resourceDesc.MipLevels = 1;
@@ -46,8 +77,6 @@ void PostProcess::Initialize(Dx12Core *dx12Core) {
 }
 
 void PostProcess::CreateRootSignature() {
-  HRESULT hr;
-
   // RootSignatureを作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
@@ -93,46 +122,46 @@ void PostProcess::CreateRootSignature() {
   descriptorRangeHistory[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  D3D12_ROOT_PARAMETER rootParameter[6] = {};
+  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount] = {};
 
   // b0: 定数バッファ (Grayscale切り替え用)
-  rootParameter[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[0].Descriptor.ShaderRegister = 0; // b0
+  rootParameter[kRootParams].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootParams].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootParams].Descriptor.ShaderRegister = 0; // b0
 
   // t0: テクスチャ用デスクリプタテーブル
-  rootParameter[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[1].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameter[1].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootRender].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootRender].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootRender].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameter[kRootRender].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   // t1: Depthテクスチャ用デスクリプタテーブル
-  rootParameter[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[2].DescriptorTable.pDescriptorRanges = descriptorRangeDepth;
-  rootParameter[2].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootDepth].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootDepth].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootDepth].DescriptorTable.pDescriptorRanges = descriptorRangeDepth;
+  rootParameter[kRootDepth].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeDepth);
 
   // t2: Maskテクスチャ用デスクリプタテーブル
-  rootParameter[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[3].DescriptorTable.pDescriptorRanges = descriptorRangeMask;
-  rootParameter[3].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootMask].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootMask].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootMask].DescriptorTable.pDescriptorRanges = descriptorRangeMask;
+  rootParameter[kRootMask].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeMask);
 
   // t3: Bloomテクスチャ用デスクリプタテーブル
-  rootParameter[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[4].DescriptorTable.pDescriptorRanges = descriptorRangeBloom;
-  rootParameter[4].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootBloom].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootBloom].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootBloom].DescriptorTable.pDescriptorRanges = descriptorRangeBloom;
+  rootParameter[kRootBloom].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeBloom);
 
   // t4: Historyテクスチャ用デスクリプタテーブル
-  rootParameter[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[5].DescriptorTable.pDescriptorRanges = descriptorRangeHistory;
-  rootParameter[5].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootHistory].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootHistory].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootHistory].DescriptorTable.pDescriptorRanges = descriptorRangeHistory;
+  rootParameter[kRootHistory].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeHistory);
 
   // Sampler
@@ -161,25 +190,7 @@ void PostProcess::CreateRootSignature() {
   descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
   // シリアライズしてバイナリにする
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, D3D_ROOT_SIGNATURE_VERSION_1,
-      signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
-
-  if (FAILED(hr)) {
-    if (errorBlob) {
-      Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    }
-    assert(false);
-  }
-
-  // バイナリを元に生成
-  rootSignature_ = nullptr;
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&rootSignature_));
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void PostProcess::CreatePSO() {
@@ -204,15 +215,15 @@ void PostProcess::CreatePSO() {
 
   // shaderをcompileする（コンパイル済みならそれを使う）
   if (!gVertexShaderBlob) {
-    gVertexShaderBlob.Attach(dx12Core_->CompileShader(
-        L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0"));
+    gVertexShaderBlob = dx12Core_->CompileShader(
+        L"resources/shaders/Fullscreen.VS.hlsl", L"vs_6_0");
   }
   assert(gVertexShaderBlob != nullptr);
   IDxcBlob *vertexShaderBlob = gVertexShaderBlob.Get();
 
   if (!gPixelShaderBlob) {
-    gPixelShaderBlob.Attach(dx12Core_->CompileShader(
-        L"resources/shaders/PostProcess.PS.hlsl", L"ps_6_0"));
+    gPixelShaderBlob = dx12Core_->CompileShader(
+        L"resources/shaders/PostProcess.PS.hlsl", L"ps_6_0");
   }
   assert(gPixelShaderBlob != nullptr);
   IDxcBlob *pixelShaderBlob = gPixelShaderBlob.Get();
@@ -234,7 +245,7 @@ void PostProcess::CreatePSO() {
   graphicsPipeLineStateDesc.DepthStencilState = depthStencilDesc;
   graphicsPipeLineStateDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 
-  graphicsPipeLineStateDesc.NumRenderTargets = 2;
+  graphicsPipeLineStateDesc.NumRenderTargets = kRenderTargetCount;
   graphicsPipeLineStateDesc.RTVFormats[0] =
       DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // Backbuffer(LDR)
   graphicsPipeLineStateDesc.RTVFormats[1] =
@@ -251,7 +262,7 @@ void PostProcess::CreatePSO() {
 }
 
 void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
-                       SrvManager *srvManager) {
+                       Engine::SrvManager *srvManager) {
 
   auto commandList = dx12Core_->GetCommandList();
   auto depthStencilResource = dx12Core_->GetDepthStencilResource();
@@ -273,8 +284,8 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
     float gaussianSigma;
     float depthOutlineWeight;
     float depthOutlineAttenuation;
-    Vector3 flashColor;
-    Matrix4x4 projectionInverse;
+    Engine::Vector3 flashColor;
+    Engine::Matrix4x4 projectionInverse;
     float radialBlurCenter[2];
     float radialBlurWidth;
     int32_t radialBlurSamples;
@@ -309,7 +320,7 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
       float center[2];
       float aberration;
       float padding;
-    } shockwaves[5];
+    } shockwaves[kMaxShockwaves];
   };
   PostProcessData *data = nullptr;
   constBuffer_->Map(0, nullptr, reinterpret_cast<void **>(&data));
@@ -367,7 +378,7 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
   data->padding9[0] = 0.0f;
   data->padding9[1] = 0.0f;
   data->padding9[2] = 0.0f;
-  for (size_t i = 0; i < 5; ++i) {
+  for (size_t i = 0; i < kMaxShockwaves; ++i) {
     if (i < shockwaves_.size()) {
       data->shockwaves[i].weight = shockwaves_[i].weight;
       data->shockwaves[i].distortion = shockwaves_[i].distortion;
@@ -395,19 +406,19 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
   commandList->SetPipelineState(graphicsPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-  // CBVセット (rootParameter[0])
+  // CBVセット
   commandList->SetGraphicsRootConstantBufferView(
-      0, constBuffer_->GetGPUVirtualAddress());
+      kRootParams, constBuffer_->GetGPUVirtualAddress());
 
   // DescriptorTableをセット
-  srvManager->SetGraphicsRootDescriptorTable(1, renderSrvIndex);
-  srvManager->SetGraphicsRootDescriptorTable(2, depthSrvIndex);
-  srvManager->SetGraphicsRootDescriptorTable(3, maskSrvIndex_);
-  srvManager->SetGraphicsRootDescriptorTable(4, bloomSrvIndex_);
-  srvManager->SetGraphicsRootDescriptorTable(5, historySrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootRender, renderSrvIndex);
+  srvManager->SetGraphicsRootDescriptorTable(kRootDepth, depthSrvIndex);
+  srvManager->SetGraphicsRootDescriptorTable(kRootMask, maskSrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootBloom, bloomSrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootHistory, historySrvIndex_);
 
   // 描画コマンド
-  commandList->DrawInstanced(3, 1, 0, 0);
+  commandList->DrawInstanced(Engine::kFullscreenTriangleVertexCount, 1, 0, 0);
 }
 
 void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
@@ -461,12 +472,13 @@ void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
         "Random Noise",  "HSV Filter"};
     ImGui::Combo("Legacy Exclusive Type", &postEffectType_, effectTypes, IM_ARRAYSIZE(effectTypes));
 
-    if (postEffectType_ == 1) { // BoxFilter
+    const PostEffectType effectType = GetPostEffectType();
+    if (effectType == PostEffectType::BoxFilter) {
       ImGui::DragInt("BoxFilter K (Radius)", &boxFilterK_, 0.1f, 1, 10);
-    } else if (postEffectType_ == 7) { // Depth of Field
+    } else if (effectType == PostEffectType::DepthOfField) {
       ImGui::DragFloat("Focus Distance", &dofFocusDistance_, 0.5f, 0.0f, 1000.0f);
       ImGui::DragFloat("Focus Range", &dofFocusRange_, 0.5f, 0.0f, 100.0f);
-    } else if (postEffectType_ == 9) { // HSV Filter
+    } else if (effectType == PostEffectType::HsvFilter) {
       ImGui::DragFloat("Hue", &hsvFilterHue_, 0.01f, -1.0f, 1.0f);
       ImGui::DragFloat("Saturation", &hsvFilterSaturation_, 0.01f, -1.0f, 1.0f);
       ImGui::DragFloat("Value", &hsvFilterValue_, 0.01f, -1.0f, 1.0f);
@@ -476,68 +488,71 @@ void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
     ImGui::Separator();
     ImGui::Text("Color Grading");
 
-    // Grayscale
-    int monotoneType = useGrayscale_ ? 1 : 0;
-    if (monotoneColor_[0] == 1.0f && monotoneColor_[1] == 1.0f &&
-        monotoneColor_[2] == 1.0f)
-      monotoneType = 1;
-    else if (monotoneColor_[0] == 1.0f && monotoneColor_[1] == 74.0f / 107.0f &&
-             monotoneColor_[2] == 43.0f / 107.0f)
-      monotoneType = 2;
-    else
-      monotoneType = 3;
-    if (!useGrayscale_)
-      monotoneType = 0;
-
-    const char *monotoneItems[] = {"Normal (Off)", "Grayscale", "Sepia",
-                                   "Custom"};
-    if (ImGui::Combo("Monotone", &monotoneType, monotoneItems,
-                     IM_ARRAYSIZE(monotoneItems))) {
-      useGrayscale_ = (monotoneType != 0);
-      if (monotoneType == 1) {
-        monotoneColor_[0] = 1.0f;
-        monotoneColor_[1] = 1.0f;
-        monotoneColor_[2] = 1.0f;
-      } else if (monotoneType == 2) {
-        monotoneColor_[0] = 1.0f;
-        monotoneColor_[1] = 74.0f / 107.0f;
-        monotoneColor_[2] = 43.0f / 107.0f;
+    // 選択肢の番号：0 は Off、1〜表の数は既定、最後は Custom
+    const int monotoneCustom = static_cast<int>(kMonotonePresets.size()) + 1;
+    int monotoneType = 0;
+    if (useGrayscale_) {
+      monotoneType = monotoneCustom;
+      for (size_t i = 0; i < kMonotonePresets.size(); ++i) {
+        const float *color = kMonotonePresets[i].color;
+        if (monotoneColor_[0] == color[0] && monotoneColor_[1] == color[1] &&
+            monotoneColor_[2] == color[2]) {
+          monotoneType = static_cast<int>(i) + 1;
+          break;
+        }
       }
     }
-    if (monotoneType == 3) {
+
+    std::array<const char *, kMonotonePresets.size() + 2> monotoneItems{};
+    monotoneItems.front() = "Normal (Off)";
+    for (size_t i = 0; i < kMonotonePresets.size(); ++i) {
+      monotoneItems[i + 1] = kMonotonePresets[i].name;
+    }
+    monotoneItems.back() = "Custom";
+    if (ImGui::Combo("Monotone", &monotoneType, monotoneItems.data(),
+                     static_cast<int>(monotoneItems.size()))) {
+      useGrayscale_ = (monotoneType != 0);
+      if (monotoneType > 0 && monotoneType < monotoneCustom) {
+        const float *color = kMonotonePresets[monotoneType - 1].color;
+        std::copy(color, color + std::size(monotoneColor_), monotoneColor_);
+      }
+    }
+    if (monotoneType == monotoneCustom) {
       ImGui::ColorEdit3("Custom Color", monotoneColor_);
     }
 
     // --- Vignette ---
     ImGui::Separator();
     ImGui::Text("Vignette");
-    int vignetteType = useVignette_ ? 4 : 0;
+    // 選択肢の番号：0 は Off、1〜表の数は既定、最後は Custom
+    const int vignetteCustom = static_cast<int>(kVignettePresets.size()) + 1;
+    int vignetteType = 0;
     if (useVignette_) {
-      if (vignetteScale_ == 16.0f && vignetteExponent_ == 0.8f)
-        vignetteType = 1;
-      else if (vignetteScale_ == 16.0f && vignetteExponent_ == 1.5f)
-        vignetteType = 2;
-      else if (vignetteScale_ == 5.0f && vignetteExponent_ == 1.2f)
-        vignetteType = 3;
-    }
-
-    const char *vignetteItems[] = {"Normal (Off)", "Mild", "Strong", "Pinhole",
-                                   "Custom"};
-    if (ImGui::Combo("Vignette", &vignetteType, vignetteItems,
-                     IM_ARRAYSIZE(vignetteItems))) {
-      useVignette_ = (vignetteType != 0);
-      if (vignetteType == 1) {
-        vignetteScale_ = 16.0f;
-        vignetteExponent_ = 0.8f;
-      } else if (vignetteType == 2) {
-        vignetteScale_ = 16.0f;
-        vignetteExponent_ = 1.5f;
-      } else if (vignetteType == 3) {
-        vignetteScale_ = 5.0f;
-        vignetteExponent_ = 1.2f;
+      vignetteType = vignetteCustom;
+      for (size_t i = 0; i < kVignettePresets.size(); ++i) {
+        if (vignetteScale_ == kVignettePresets[i].scale &&
+            vignetteExponent_ == kVignettePresets[i].exponent) {
+          vignetteType = static_cast<int>(i) + 1;
+          break;
+        }
       }
     }
-    if (vignetteType == 4) {
+
+    std::array<const char *, kVignettePresets.size() + 2> vignetteItems{};
+    vignetteItems.front() = "Normal (Off)";
+    for (size_t i = 0; i < kVignettePresets.size(); ++i) {
+      vignetteItems[i + 1] = kVignettePresets[i].name;
+    }
+    vignetteItems.back() = "Custom";
+    if (ImGui::Combo("Vignette", &vignetteType, vignetteItems.data(),
+                     static_cast<int>(vignetteItems.size()))) {
+      useVignette_ = (vignetteType != 0);
+      if (vignetteType > 0 && vignetteType < vignetteCustom) {
+        vignetteScale_ = kVignettePresets[vignetteType - 1].scale;
+        vignetteExponent_ = kVignettePresets[vignetteType - 1].exponent;
+      }
+    }
+    if (vignetteType == vignetteCustom) {
       ImGui::DragFloat("Scale", &vignetteScale_, 0.1f, 1.0f, 100.0f);
       ImGui::DragFloat("Exponent", &vignetteExponent_, 0.05f, 0.1f, 5.0f);
     }
@@ -583,3 +598,5 @@ void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
   }
 #endif
 }
+
+} // namespace Engine

@@ -80,9 +80,11 @@ float3 CalculateHemisphereAmbient(DirectionalLight light, float3 normal, float3 
     return baseColor * lerp(light.groundAmbient.rgb, light.skyAmbient.rgb, up);
 }
 
+static const float kMinBackRimPower = 0.01f; // 逆光の縁の指数の最小値
+
 // 逆光の縁（視線に対して横を向いた面ほど強く、カメラが光の方を向いているほど強い）
 float3 CalculateBackRim(DirectionalLight light, float3 normal, float3 toEye, float scale) {
-    float fresnel = pow(saturate(1.0f - saturate(dot(normal, toEye))), max(light.backRimPower, 0.01f));
+    float fresnel = pow(saturate(1.0f - saturate(dot(normal, toEye))), max(light.backRimPower, kMinBackRimPower));
     // 視線の向き（-toEye）と光の来る向き（-backRimDirection）が一致すると 1、直交で 0.25、逆向きで 0
     float facing = dot(-toEye, -light.backRimDirection) * 0.5f + 0.5f;
     facing *= facing;

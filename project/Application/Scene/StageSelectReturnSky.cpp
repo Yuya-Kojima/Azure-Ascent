@@ -1,4 +1,5 @@
 #include "StageSelectReturnSky.h"
+#include "Framework/JsonFile.h"
 #include "StageSelectLightning.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Render/CloudSea/CloudSea.h"
@@ -19,15 +20,15 @@ namespace {
 const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/GameOverReturnSkyConfig.json";
 // 真上
-const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
+const Engine::Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // Object3d の鏡面反射の倍率の初期値（いつもの拠点の地面の値）
 const float kDefaultSpecularScale = 1.0f;
 
-Vector4 ToVector4(const Vector3 &v, float w) { return {v.x, v.y, v.z, w}; }
+Engine::Vector4 ToVector4(const Engine::Vector3 &v, float w) { return {v.x, v.y, v.z, w}; }
 
-Vector4 Lerp4(const Vector4 &a, const Vector4 &b, float t) {
-  return {Lerp(a.x, b.x, t), Lerp(a.y, b.y, t), Lerp(a.z, b.z, t),
-          Lerp(a.w, b.w, t)};
+Engine::Vector4 Lerp4(const Engine::Vector4 &a, const Engine::Vector4 &b, float t) {
+  return {Engine::Lerp(a.x, b.x, t), Engine::Lerp(a.y, b.y, t), Engine::Lerp(a.z, b.z, t),
+          Engine::Lerp(a.w, b.w, t)};
 }
 } // namespace
 
@@ -38,7 +39,7 @@ StageSelectReturnSky::~StageSelectReturnSky() = default;
 
 template <class Visitor>
 void StageSelectReturnSky::VisitConfigValues(Visitor &&visit) {
-  auto visitVector3 = [&](const std::string &key, Vector3 &v) {
+  auto visitVector3 = [&](const std::string &key, Engine::Vector3 &v) {
     visit(key + ".x", v.x);
     visit(key + ".y", v.y);
     visit(key + ".z", v.z);
@@ -82,14 +83,8 @@ void StageSelectReturnSky::VisitConfigValues(Visitor &&visit) {
 }
 
 void StageSelectReturnSky::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -104,26 +99,20 @@ void StageSelectReturnSky::LoadConfig() {
 void StageSelectReturnSky::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues(
-      [&](const std::string &key, float &value) { root[key] = value; });
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+      [&](const std::string &key, float value) { root[key] = value; });
+  SaveJsonFile(kConfigPath, root);
 }
 
-void StageSelectReturnSky::Initialize(CloudSeaRenderer *cloudSeaRenderer) {
-  cloudSea_ = std::make_unique<CloudSea>();
+void StageSelectReturnSky::Initialize(Engine::CloudSeaRenderer *cloudSeaRenderer) {
+  cloudSea_ = std::make_unique<Engine::CloudSea>();
   cloudSea_->Initialize(cloudSeaRenderer);
   lightning_->Initialize();
   LoadConfig();
 }
 
-void StageSelectReturnSky::Update(const ICamera *camera, float deltaTime,
+void StageSelectReturnSky::Update(const Engine::ICamera *camera, float deltaTime,
                                   float lightningTime,
-                                  const Vector3 &dragonPos, float dragonYaw) {
+                                  const Engine::Vector3 &dragonPos, float dragonYaw) {
   time_ += deltaTime;
   camera_ = camera;
 
@@ -131,7 +120,7 @@ void StageSelectReturnSky::Update(const ICamera *camera, float deltaTime,
   cloudSea_->SetHeight(c.height);
   cloudSea_->SetRelief(c.amplitude, c.blobSize);
   cloudSea_->SetWind(c.wind);
-  CloudSeaLook look;
+  Engine::CloudSeaLook look;
   look.thickness = c.thickness;
   look.edgeSoftness = c.edgeSoftness;
   look.density = c.density;
@@ -154,27 +143,27 @@ void StageSelectReturnSky::Update(const ICamera *camera, float deltaTime,
   cloudSea_->Update();
 }
 
-void StageSelectReturnSky::ApplyLighting(Object3dRenderer *renderer,
-                                         FogData fog,
-                                         PostProcess *postProcess,
+void StageSelectReturnSky::ApplyLighting(Engine::Object3dRenderer *renderer,
+                                         const Engine::FogData &fog,
+                                         Engine::PostProcess *postProcess,
                                          float baseExposure, float dragonYaw,
                                          float weight) const {
   //===========================
   // ドラゴンの水平な右・上・前で表した向きを、ワールドの向きにする
   //===========================
-  const Vector3 forward = {std::sin(dragonYaw), 0.0f, std::cos(dragonYaw)};
-  const Vector3 right = Normalize(Cross(kWorldUp, forward));
-  auto toWorld = [&](const Vector3 &local) {
-    return Normalize(right * local.x + kWorldUp * local.y + forward * local.z);
+  const Engine::Vector3 forward = {std::sin(dragonYaw), 0.0f, std::cos(dragonYaw)};
+  const Engine::Vector3 right = Engine::Normalize(Engine::Cross(kWorldUp, forward));
+  auto toWorld = [&](const Engine::Vector3 &local) {
+    return Engine::Normalize(right * local.x + kWorldUp * local.y + forward * local.z);
   };
   const Lighting &l = lighting_;
 
   if (auto *dl = renderer->GetDirectionalLightData()) {
     // シェーダーは「光が進む向き」を使うので、光が来る向きの逆にする
-    const Vector3 returnDirection = toWorld(l.lightFrom) * -1.0f;
-    dl->direction = Normalize(Lerp(dl->direction, returnDirection, weight));
+    const Engine::Vector3 returnDirection = toWorld(l.lightFrom) * -1.0f;
+    dl->direction = Engine::Normalize(Engine::Lerp(dl->direction, returnDirection, weight));
     dl->color = Lerp4(dl->color, ToVector4(l.lightColor, 1.0f), weight);
-    dl->intensity = Lerp(dl->intensity, l.lightIntensity, weight);
+    dl->intensity = Engine::Lerp(dl->intensity, l.lightIntensity, weight);
     dl->skyAmbient = Lerp4(dl->skyAmbient, ToVector4(l.skyAmbient, 0.0f), weight);
     dl->groundAmbient =
         Lerp4(dl->groundAmbient, ToVector4(l.groundAmbient, 0.0f), weight);
@@ -185,20 +174,21 @@ void StageSelectReturnSky::ApplyLighting(Object3dRenderer *renderer,
   }
   lightning_->ApplyLight(renderer, weight);
 
-  fog.nearDist = Lerp(fog.nearDist, l.fogNear, weight);
-  fog.farDist = Lerp(fog.farDist, l.fogFar, weight);
-  renderer->SetFog(fog);
+  Engine::FogData blendedFog = fog;
+  blendedFog.nearDist = Engine::Lerp(fog.nearDist, l.fogNear, weight);
+  blendedFog.farDist = Engine::Lerp(fog.farDist, l.fogFar, weight);
+  renderer->SetFog(blendedFog);
 
   if (postProcess) {
-    postProcess->SetExposure(Lerp(baseExposure, l.exposure, weight));
+    postProcess->SetExposure(Engine::Lerp(baseExposure, l.exposure, weight));
     lightning_->ApplyPostProcess(postProcess);
   }
 }
 
-void StageSelectReturnSky::ApplyMaterials(Object3d *ground, Object3d *dragon,
+void StageSelectReturnSky::ApplyMaterials(Engine::Object3d *ground, Engine::Object3d *dragon,
                                           float weight) const {
   ground->SetSpecularScale(
-      Lerp(kDefaultSpecularScale, lighting_.groundSpecular, weight));
+      Engine::Lerp(kDefaultSpecularScale, lighting_.groundSpecular, weight));
   dragon->SetBackRimScale(lighting_.dragonRimScale * weight);
 }
 

@@ -1,6 +1,8 @@
 #include "Debug/ImGuiManager.h"
 #include <imgui_internal.h>
 
+namespace Engine {
+
 void ImGuiManager::Initialize([[maybe_unused]] WindowSystem *winApp,
                               [[maybe_unused]] Dx12Core *dx12Core,
                               [[maybe_unused]] SrvManager *srvManager) {
@@ -19,19 +21,22 @@ void ImGuiManager::Initialize([[maybe_unused]] WindowSystem *winApp,
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
   io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable; // Enable Multi-Viewport / Platform Windows
 
+  constexpr float kFontPixelSize = 18.0f;
+  constexpr float kCornerRounding = 4.0f;
+
   // 日本語フォント（メイリオ）の読み込み
-  io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\meiryo.ttc", 18.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
+  io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\meiryo.ttc", kFontPixelSize, nullptr, io.Fonts->GetGlyphRangesJapanese());
 
   // ImGuiのスタイルを設定
   ImGui::StyleColorsDark();
   
   ImGuiStyle& style = ImGui::GetStyle();
-  style.WindowRounding = 4.0f;
-  style.ChildRounding = 4.0f;
-  style.FrameRounding = 4.0f;
-  style.GrabRounding = 4.0f;
-  style.PopupRounding = 4.0f;
-  style.TabRounding = 4.0f;
+  style.WindowRounding = kCornerRounding;
+  style.ChildRounding = kCornerRounding;
+  style.FrameRounding = kCornerRounding;
+  style.GrabRounding = kCornerRounding;
+  style.PopupRounding = kCornerRounding;
+  style.TabRounding = kCornerRounding;
 
   ImVec4* colors = style.Colors;
   colors[ImGuiCol_Text]                   = ImVec4(0.95f, 0.95f, 0.95f, 1.00f);
@@ -77,16 +82,16 @@ void ImGuiManager::Initialize([[maybe_unused]] WindowSystem *winApp,
   D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle =
       srvManager->GetGPUDescriptorHandle(srvIndex);
 
-  ImGui_ImplDX12_InitInfo init_info = {};
-  init_info.Device = dx12Core->GetDevice();
-  init_info.CommandQueue = dx12Core->GetCommandQueue();
-  init_info.NumFramesInFlight = static_cast<int>(dx12Core->GetSwapChainResourceNum());
-  init_info.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-  init_info.DSVFormat = DXGI_FORMAT_UNKNOWN;
-  init_info.SrvDescriptorHeap = srvHeap_;
-  init_info.LegacySingleSrvCpuDescriptor = cpuHandle;
-  init_info.LegacySingleSrvGpuDescriptor = gpuHandle;
-  ImGui_ImplDX12_Init(&init_info);
+  ImGui_ImplDX12_InitInfo initInfo = {};
+  initInfo.Device = dx12Core->GetDevice();
+  initInfo.CommandQueue = dx12Core->GetCommandQueue();
+  initInfo.NumFramesInFlight = static_cast<int>(dx12Core->GetSwapChainResourceNum());
+  initInfo.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+  initInfo.DSVFormat = DXGI_FORMAT_UNKNOWN;
+  initInfo.SrvDescriptorHeap = srvHeap_;
+  initInfo.LegacySingleSrvCpuDescriptor = cpuHandle;
+  initInfo.LegacySingleSrvGpuDescriptor = gpuHandle;
+  ImGui_ImplDX12_Init(&initInfo);
 
 #endif // USE_IMGUI
 }
@@ -112,40 +117,50 @@ void ImGuiManager::Begin() {
   ImGui::NewFrame();
 
   // 画面全体をDockingの領域として設定
-  ImGuiID dockspace_id = ImGui::GetID("MainDockSpace");
-  ImGui::DockSpaceOverViewport(dockspace_id, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+  ImGuiID dockspaceId = ImGui::GetID("MainDockSpace");
+  ImGui::DockSpaceOverViewport(dockspaceId, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 
   // 初回起動時（imgui.iniが存在しないか、明示的なレイアウトリセット時）にデフォルトのドッキングレイアウトを構築する
-  static bool first_time = true;
-  if (first_time) {
-      first_time = false;
+  static bool firstTime = true;
+  if (firstTime) {
+      firstTime = false;
 
       // すでにレイアウトが構築されているか（imgui.iniが読み込まれているか）を判定する
       // Central Node がまだ作成されていない、もしくは設定がロードされていない場合のみ構築を行う
-      if (ImGui::DockBuilderGetNode(dockspace_id) == nullptr || ImGui::DockBuilderGetNode(dockspace_id)->IsSplitNode() == false) {
-          ImGui::DockBuilderRemoveNode(dockspace_id);
-          ImGui::DockBuilderAddNode(dockspace_id, ImGuiDockNodeFlags_DockSpace);
-          ImGui::DockBuilderSetNodeSize(dockspace_id, ImGui::GetMainViewport()->Size);
+      if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr || ImGui::DockBuilderGetNode(dockspaceId)->IsSplitNode() == false) {
+          ImGui::DockBuilderRemoveNode(dockspaceId);
+          ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
+          ImGui::DockBuilderSetNodeSize(dockspaceId, ImGui::GetMainViewport()->Size);
 
-          ImGuiID dock_main_id = dockspace_id;
+          ImGuiID dockMainId = dockspaceId;
           
-          ImGuiID dock_id_top = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Up, 0.05f, nullptr, &dock_main_id);
-          ImGuiID dock_id_bottom = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Down, 0.25f, nullptr, &dock_main_id);
-          ImGuiID dock_id_left = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Left, 0.2f, nullptr, &dock_main_id);
-          ImGuiID dock_id_right = ImGui::DockBuilderSplitNode(dock_main_id, ImGuiDir_Right, 0.25f, nullptr, &dock_main_id);
+          ImGuiID dockIdTop = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Up, 0.05f, nullptr, &dockMainId);
+          ImGuiID dockIdBottom = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Down, 0.25f, nullptr, &dockMainId);
+          ImGuiID dockIdLeft = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Left, 0.2f, nullptr, &dockMainId);
+          ImGuiID dockIdRight = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Right, 0.25f, nullptr, &dockMainId);
 
-          ImGuiID dock_id_right_bottom = ImGui::DockBuilderSplitNode(dock_id_right, ImGuiDir_Down, 0.5f, nullptr, &dock_id_right);
+          ImGuiID dockIdRightBottom = ImGui::DockBuilderSplitNode(dockIdRight, ImGuiDir_Down, 0.5f, nullptr, &dockIdRight);
 
-          ImGui::DockBuilderDockWindow("Main Toolbar", dock_id_top);
-          ImGui::DockBuilderDockWindow("Game View", dock_main_id);
-          ImGui::DockBuilderDockWindow("Hierarchy", dock_id_left);
-          ImGui::DockBuilderDockWindow("Inspector", dock_id_right);
-          ImGui::DockBuilderDockWindow("World Settings", dock_id_right_bottom);
-          ImGui::DockBuilderDockWindow("Project", dock_id_bottom);
-          ImGui::DockBuilderDockWindow("Timeline & Sequencer", dock_id_bottom);
-          ImGui::DockBuilderDockWindow("Console", dock_id_bottom);
+          // ウィンドウ名と、そのウィンドウを置く区画の対応表
+          struct WindowDock {
+              const char* windowName; // ウィンドウ名
+              ImGuiID dockId;         // 置く区画
+          };
+          const WindowDock windowDocks[] = {
+              {"Main Toolbar", dockIdTop},
+              {"Game View", dockMainId},
+              {"Hierarchy", dockIdLeft},
+              {"Inspector", dockIdRight},
+              {"World Settings", dockIdRightBottom},
+              {"Project", dockIdBottom},
+              {"Timeline & Sequencer", dockIdBottom},
+              {"Console", dockIdBottom},
+          };
+          for (const WindowDock& entry : windowDocks) {
+              ImGui::DockBuilderDockWindow(entry.windowName, entry.dockId);
+          }
           
-          ImGui::DockBuilderFinish(dockspace_id);
+          ImGui::DockBuilderFinish(dockspaceId);
       }
   }
 
@@ -182,3 +197,5 @@ void ImGuiManager::Draw() {
 
 #endif // USE_IMGUI
 }
+
+} // namespace Engine

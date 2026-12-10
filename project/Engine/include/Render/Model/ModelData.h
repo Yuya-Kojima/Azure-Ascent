@@ -1,4 +1,7 @@
 #pragma once
+
+namespace Engine {
+
 //#include "MaterialData.h"
 //#include "VertexData.h"
 //#include <cassert>
@@ -112,3 +115,5 @@
 //  // 4. ModelDataを返す
 //  return modelData;
 //}
+
+} // namespace Engine

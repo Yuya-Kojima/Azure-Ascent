@@ -3,6 +3,8 @@
 #include <memory>
 #include <vector>
 
+namespace Engine {
+
 /// <summary>
 /// 使い終わった Actor をしまう入れ物の基底。ActorManager は中身の型を知らずに、消えた Actor をここへ返す
 /// </summary>
@@ -46,3 +48,5 @@ public:
 private:
 	std::vector<std::unique_ptr<T>> free_; // しまってある Actor
 };
+
+} // namespace Engine

@@ -1,4 +1,6 @@
 #pragma once
+#include "Core/GameTime.h"
+#include "Actor/BossAttackPattern.h"
 #include "Actor/Enemy.h"
 #include "Framework/ActorRef.h"
 #include "Framework/BaseActor.h"
@@ -8,17 +10,19 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 
 #include "Render/Object3d/Object3d.h"
 #include "Render/Sprite/Sprite.h"
 #include "Render/Texture/TextureManager.h"
-class SphereCollider;
+namespace Engine { class SphereCollider; }
 class Player;
-class SpriteRenderer;
+namespace Engine { class SpriteRenderer; }
 class BossWeakPoint;
 class BossCore;
+class BossConfig;
 
 class Boss : public Enemy {
 public:
@@ -26,7 +30,14 @@ public:
   ~Boss() override;
 
   void Initialize() override;
-  void InitializeUI(SpriteRenderer *spriteRenderer);
+  // 調整値を受け取り、ボスと装甲の HP を入れ直す（Initialize の後に呼ぶ。config は呼んだ側が持ち続ける）
+  void ApplyConfig(const BossConfig &config);
+
+  /// <summary>
+  /// 今の調整値（ApplyConfig で受け取っていなければ BossConfig の初期値）
+  /// </summary>
+  const BossConfig &GetConfig() const;
+  void InitializeUI(Engine::SpriteRenderer *spriteRenderer);
   void Update() override;
   void Draw3D() override;
   void Draw2D() override;
@@ -47,6 +58,9 @@ public:
   bool IsTransitioning() const;
 
   bool HasActiveBits() const { return !activeBits_.empty(); }
+
+  // ボスの大きさと Y 軸の向きに合わせて、ボスから offset ずらした位置（部品を付ける位置）
+  Engine::Vector3 ToPartWorldPosition(const Engine::Vector3 &offset) const;
 
   bool CanBeLockedOn() const override { return false; }
 
@@ -78,16 +92,16 @@ public:
   // 撃破の見た目を外から進めるか。true の間は Defeated へ自分で移らない（FinishDying で移る）
   void SetDyingControlled(bool isControlled) { isDyingControlled_ = isControlled; }
   // 撃破の間の体の向き（ワールドの回転）。SetDyingControlled(true) の間に使う
-  void SetDyingOrientation(const Quaternion &orientation);
+  void SetDyingOrientation(const Engine::Quaternion &orientation);
   // 撃破の間に体を赤く光らせる（元の色から color へ amount の割合で寄せる。0 で元の色）
-  void SetDyingFlash(const Vector4 &color, float amount);
+  void SetDyingFlash(const Engine::Vector4 &color, float amount);
   // 撃破を終える（Defeated へ移り、消える）
   void FinishDying();
 
   /// <summary>
   /// 撃破のときに爆発する、体の表面の点の表（モデルの座標。大きさ 1 のときの位置）。並びは爆発する順
   /// </summary>
-  static const std::vector<Vector3> &GetBlastPoints();
+  static const std::vector<Engine::Vector3> &GetBlastPoints();
 
 private:
   // 形態（Boss.cpp で定義する。ボスの入れ子のクラスなので、ボスの private な関数を呼べる）
@@ -113,9 +127,13 @@ private:
   // 撃破の間の動き。撃破の見た目を外から進めていなければ、その場で爆発して true
   bool UpdateDying();
   // 撃破の間の体の色（元の色から赤く光らせる色へ、光らせる割合で寄せる）
-  Vector4 GetDyingColor() const;
+  Engine::Vector4 GetDyingColor() const;
   // 残っている装甲と突進の的を消す
   void DestroyParts();
+  // 残っている突進の的を消す
+  void DestroyWeakPoints();
+  // 残っている装甲を元の位置へ戻す
+  void ResetBitPositions();
 
   // 動き（Boss.cpp で定義する。ボスの入れ子のクラスなので、ボスの private な関数を呼べる）
   class ActionState;           // 基底
@@ -143,16 +161,20 @@ private:
   void PlaceAtSpawn();
   // 第 1 形態の滞空。移り終えたら true
   bool UpdatePhase1Hover();
-  // 第 1 形態の予兆。溜め終えたら true
-  bool UpdatePhase1Telegraph();
+  // 攻撃の予兆（移った先で震えながら溜める）。telegraphSeconds 溜め終えたら true
+  bool UpdateAttackTelegraph(float shakeAmplitude, float telegraphSeconds);
+  // 自機の方へ Y 軸まわりに向く
+  void FacePlayer();
+  // 自機への向き（長さ 1）を outDir に入れる。自機がいないか重なっていれば false
+  bool TryGetDirectionToPlayer(Engine::Vector3 &outDir) const;
+  // 次の攻撃を candidates からランダムに選ぶ（突進は待ちが明けていれば候補に足し、選んだら待ちを入れ直す）
+  void ChooseNextAttack(const std::span<const BossAttackPattern> &candidates);
   // 第 1 形態の攻撃（扇状の弾かミサイルを撃つ）
   void FirePhase1Barrage();
   // 第 1 形態のクールダウン。待ち終えて次の攻撃を選んだら true（突進でなければ、滞空の道筋も決める）
   bool UpdatePhase1Cooldown();
   // 第 2 形態の滞空。移り終えたら true
   bool UpdatePhase2Hover();
-  // 第 2 形態の予兆。溜め終えたら true
-  bool UpdatePhase2Telegraph();
   // 第 2 形態の攻撃（ミサイルを円形に出す）
   void FirePhase2Missiles();
   // 第 2 形態のクールダウン。待ち終えて次の攻撃とその位置を決めたら true
@@ -166,43 +188,38 @@ private:
   // ダウンに入る（カウンター成功の音・装甲を戻す・カメラと光の出来事）
   void BeginStagger();
 
-  int maxHp_ = 100;
+
+  const BossConfig *config_ = nullptr; // 受け取った調整値（受け取っていなければ nullptr）
+  int maxHp_ = 0;                      // 出たときの最大 HP（調整値から入れる）
   std::unique_ptr<PhaseState> phase_; // 今の形態
-  static constexpr float kPhase2HpRatio_ = 0.7f; // HP がこの割合まで減ったら形態変化する
-  static constexpr float kTransitionSeconds_ = 3.5f; // 形態変化にかける秒数
-  static constexpr Vector4 kCoreBlastColor_ = {1.0f, 0.5f, 0.0f, 1.0f}; // 撃破のときにコアが爆発する色
   std::vector<CameraEvent> cameraEvents_; // まだ受け取られていないカメラの出来事
 
   std::unique_ptr<ActionState> action_; // 今の動き
   float stateTimer_ = 0.0f;              // 今の動き（形態変化の間は形態変化）に入ってからの秒数
-  static constexpr float kFrameSeconds_ = 1.0f / 60.0f;      // 1 フレームの秒数
-  static constexpr float kDashCooldownSeconds_ = 1.5f;       // 突進のあとに隙を晒す秒数
-  static constexpr int kPatternMissile_ = 1;                 // attackPattern_ のミサイル
-  static constexpr int kPatternDash_ = 2;                    // attackPattern_ の突進
-  static constexpr Vector4 kTelegraphColor_ = {1.0f, 0.5f, 0.0f, 1.0f};     // 予兆の体の色（オレンジ）
-  static constexpr Vector4 kDashTelegraphColor_ = {1.0f, 0.0f, 0.0f, 1.0f}; // 突進の予兆の体の色（赤）
-  int attackStep_ = 0;
-  int attackPattern_ = 0; // 0: 通常弾, 1: ミサイル, 2: 突進
+  static constexpr float kFrameSeconds = Engine::kFixedDeltaTime;      // 1 フレームの秒数
+  static constexpr int kAttackStepBeforeFirst = -1; // 形態変化のあと、まだ 1 回も攻撃していないときの attackStep_
+  int attackStep_ = 0;                                // 形態変化のあとに出した攻撃の回数
+  BossAttackPattern attackPattern_ = BossAttackPattern::Barrage; // 次に出す攻撃
   int dashCooldown_ = 0;  // 突進のクールダウン管理用
-  Vector3 startPos_ = {0.0f, 0.0f, 0.0f};
-  Vector3 targetPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 startPos_ = {0.0f, 0.0f, 0.0f};
+  Engine::Vector3 targetPos_ = {0.0f, 0.0f, 0.0f};
 
   // --- UI ---
-  std::unique_ptr<Sprite> dangerUI_; // 突進時の警告UI
+  std::unique_ptr<Engine::Sprite> dangerUI_; // 突進時の警告UI
   bool isUIInitialized_ = false;
 
   // ミサイル用2Dロックオンレティクル (9パーツで構成: 外枠4, 内枠4, センター1)
-  std::array<std::unique_ptr<Sprite>, 9> reticleSprites_;
+  std::array<std::unique_ptr<Engine::Sprite>, 9> reticleSprites_;
 
   // Callback
   // --- 動的移動用のスプライン制御点 ---
-  std::array<Vector3, 4> hoverWaypoints_;
+  std::array<Engine::Vector3, 4> hoverWaypoints_;
 
   // --- 撃破の見た目 ---
   bool isDyingControlled_ = false;              // 撃破の見た目を外から進めているか
-  Vector4 dyingFlashColor_ = {1.0f, 0.0f, 0.0f, 1.0f}; // 赤く光らせる色
+  Engine::Vector4 dyingFlashColor_ = {1.0f, 0.0f, 0.0f, 1.0f}; // 赤く光らせる色
   float dyingFlashAmount_ = 0.0f;               // 赤く光らせる割合（0〜1）
-  std::function<void(const Vector3 &)>
+  std::function<void(const Engine::Vector3 &)>
       onDyingStartedCallback_; // Dyingフェーズに入った瞬間のコールバック
 
   // --- 部位（装甲）管理 ---
@@ -212,12 +229,12 @@ private:
   std::vector<BossWeakPoint*> activeWeakPoints_;
 
   // --- コア（装甲の奥の弱点）。撃破のときに爆発させて消す ---
-  std::vector<ActorRef<BossCore>> cores_;
+  std::vector<Engine::ActorRef<BossCore>> cores_;
 
 public:
   // 最後の一撃（Dying に入った瞬間）に、ボスの位置を渡して呼ぶ
-  void SetOnDyingStartedCallback(std::function<void(const Vector3 &)> cb) {
-    onDyingStartedCallback_ = cb;
+  void SetOnDyingStartedCallback(std::function<void(const Engine::Vector3 &)> cb) {
+    onDyingStartedCallback_ = std::move(cb);
   }
 
   // ビットが死んだときにリストから削除するコールバック関数

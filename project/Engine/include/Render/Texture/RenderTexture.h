@@ -5,6 +5,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace Engine {
+
 class RenderTexture {
 public:
   /// <summary>
@@ -16,22 +18,22 @@ public:
   /// <param name="height">テクスチャ縦幅</param>
   /// <param name="clearColor">クリアする色（デフォルトは黒）</param>
   /// <param name="format">テクスチャのフォーマット（デフォルトはR8G8B8A8_UNORM_SRGB）</param>
-  void Initialize(Dx12Core* dx12Core, SrvManager* srvManager, uint32_t width, uint32_t height, const Vector4& clearColor = {0.0f, 0.0f, 0.0f, 1.0f}, DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
+  void Initialize(Engine::Dx12Core* dx12Core, Engine::SrvManager* srvManager, uint32_t width, uint32_t height, const Engine::Vector4& clearColor = {0.0f, 0.0f, 0.0f, 1.0f}, DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
 
   /// <summary>
   /// 指定したクリアカラーでテクスチャを塗りつぶす
   /// </summary>
-  void Clear(Dx12Core* dx12Core);
+  void Clear(Engine::Dx12Core* dx12Core);
 
   /// <summary>
   /// リソースステートを描画対象（RENDER_TARGET）に変更
   /// </summary>
-  void TransitionToRenderTarget(Dx12Core* dx12Core);
+  void TransitionToRenderTarget(Engine::Dx12Core* dx12Core);
 
   /// <summary>
   /// リソースステートを読み込み対象（PIXEL_SHADER_RESOURCE）に変更
   /// </summary>
-  void TransitionToShaderResource(Dx12Core* dx12Core);
+  void TransitionToShaderResource(Engine::Dx12Core* dx12Core);
 
   // Getter
   uint32_t GetSrvIndex() const { return srv_.Index(); }
@@ -42,7 +44,9 @@ public:
 private:
   Microsoft::WRL::ComPtr<ID3D12Resource> resource_;
   uint32_t rtvIndex_ = 0;
-  SrvHandle srv_;
+  Engine::SrvHandle srv_;
   D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle_{};
-  Vector4 clearColor_;
+  Engine::Vector4 clearColor_;
 };
+
+} // namespace Engine

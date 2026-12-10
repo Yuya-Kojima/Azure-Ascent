@@ -1,5 +1,7 @@
 #pragma once
 
+namespace Engine {
+
 class InputMouseState {
 
 public:
@@ -23,3 +25,5 @@ private:
   int prevX_ = 0;
   int prevY_ = 0;
 };
+
+} // namespace Engine

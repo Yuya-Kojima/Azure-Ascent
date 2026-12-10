@@ -6,6 +6,8 @@
 #include <Xinput.h>
 #include <array>
 
+namespace Engine {
+
 using KeyCode = InputKeyState::KeyCode;
 
 using PadButton = InputPadState::PadButton;
@@ -66,7 +68,9 @@ private:
   std::array<InputPadState, 4> pads_{};
 
 private:
-  void UpdateKeyboard_();
-  void UpdateMouse_();
-  void UpdatePad_();
+  void UpdateKeyboard();
+  void UpdateMouse();
+  void UpdatePad();
 };
+
+} // namespace Engine

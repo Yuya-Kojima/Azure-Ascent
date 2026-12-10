@@ -2,7 +2,7 @@
 #include "Scene/AbstractSceneFactory.h"
 #include <memory>
 
-class SceneFactory : public AbstractSceneFactory {
+class SceneFactory : public Engine::AbstractSceneFactory {
 
 public:
   /// <summary>
@@ -10,5 +10,5 @@ public:
   /// </summary>
   /// <param name="sceneName"></param>
   /// <returns></returns>
-  std::unique_ptr<BaseScene> CreateScene(const std::string &sceneName) override;
+  std::unique_ptr<Engine::BaseScene> CreateScene(const std::string &sceneName) override;
 };

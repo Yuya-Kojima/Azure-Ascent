@@ -1,6 +1,9 @@
 #include "Camera/SerpentCameraDirector.h"
+#include "Framework/JsonFile.h"
 #include "Camera/RailCamera.h"
 #include "../../externals/nlohmann/json.hpp"
+#include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -11,12 +14,33 @@
 namespace {
 const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/SerpentCameraConfig.json";
+
+// 出来事 1 つぶんの揺れ
+struct EventShake {
+  MechSerpent::Event event; // 揺らす出来事
+  float intensity;          // 揺れの強さ
+  float seconds;            // 揺れる秒数
+};
 } // namespace
 
 void SerpentCameraDirector::Initialize() { LoadConfig(); }
 
 void SerpentCameraDirector::OnEvent(MechSerpent::Event event, const MechSerpent &serpent,
                                     RailCamera &railCamera) {
+  // 出来事ごとの揺れの表（表にない出来事では揺らさない）
+  const std::array<EventShake, 3> eventShakes = {{
+      {MechSerpent::Event::SegmentExploded, segmentShakeIntensity_, segmentShakeSeconds_}, // 体の節 1 個の爆発
+      {MechSerpent::Event::HeadExploded, headShakeIntensity_, headShakeSeconds_},          // 頭の爆発
+      {MechSerpent::Event::WallRumbled, wallShakeIntensity_, wallShakeSeconds_},           // 前触れで壁が揺れた
+  }};
+  // 表にある出来事なら、その強さと秒数で揺らす
+  const auto shake = std::find_if(eventShakes.begin(), eventShakes.end(),
+                                  [event](const EventShake &s) { return s.event == event; });
+  if (shake != eventShakes.end()) {
+    railCamera.Shake(shake->intensity, shake->seconds);
+  }
+
+  // 出番の始まり・溜め・終わりでは、画角・レールの速さ・顔の向きを動かす
   switch (event) {
   case MechSerpent::Event::Appeared:
     // 最後の見せ場なら、終わるまで顔の向きのキーを止める
@@ -38,14 +62,7 @@ void SerpentCameraDirector::OnEvent(MechSerpent::Event event, const MechSerpent 
       railCamera.ReleaseLook(climaxLookReleaseSeconds_);
     }
     break;
-  case MechSerpent::Event::SegmentExploded:
-    railCamera.Shake(kSegmentExplosionShake_, kExplosionShakeSeconds_);
-    break;
-  case MechSerpent::Event::HeadExploded:
-    railCamera.Shake(kHeadExplosionShake_, kExplosionShakeSeconds_);
-    break;
-  case MechSerpent::Event::WallRumbled:
-    railCamera.Shake(kWallRumbleShakeIntensity_, kWallRumbleShakeSeconds_);
+  default:
     break;
   }
 }
@@ -62,6 +79,12 @@ void SerpentCameraDirector::VisitConfigValues(
   visit("climaxRestoreSeconds", climaxRestoreSeconds_);
   visit("climaxLookHoldT", climaxLookHoldT_);
   visit("climaxLookReleaseSeconds", climaxLookReleaseSeconds_);
+  visit("segmentShakeIntensity", segmentShakeIntensity_);
+  visit("segmentShakeSeconds", segmentShakeSeconds_);
+  visit("headShakeIntensity", headShakeIntensity_);
+  visit("headShakeSeconds", headShakeSeconds_);
+  visit("wallShakeIntensity", wallShakeIntensity_);
+  visit("wallShakeSeconds", wallShakeSeconds_);
 }
 
 #ifdef USE_IMGUI
@@ -80,6 +103,10 @@ void SerpentCameraDirector::DrawImGui() {
   ImGui::DragFloat("速さを戻す秒", &climaxRestoreSeconds_, 0.01f, 0.0f, 5.0f, "%.2f");
   ImGui::DragFloat("顔の向きを止める t", &climaxLookHoldT_, 0.01f, 0.0f, 0.0f, "%.2f");
   ImGui::DragFloat("顔の向きを戻す秒", &climaxLookReleaseSeconds_, 0.01f, 0.0f, 10.0f, "%.2f");
+  ImGui::TextDisabled("出来事ごとの揺れ（強さ・秒数）");
+  ImGui::DragFloat2("体の節の爆発", &segmentShakeIntensity_, 0.01f, 0.0f, 5.0f, "%.2f");
+  ImGui::DragFloat2("頭の爆発", &headShakeIntensity_, 0.01f, 0.0f, 5.0f, "%.2f");
+  ImGui::DragFloat2("前触れの壁の揺れ", &wallShakeIntensity_, 0.01f, 0.0f, 5.0f, "%.2f");
   if (ImGui::Button("大蛇のカメラを保存")) {
     SaveConfig();
   }
@@ -93,14 +120,8 @@ void SerpentCameraDirector::DrawImGui() {
 #endif
 
 void SerpentCameraDirector::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -113,12 +134,6 @@ void SerpentCameraDirector::LoadConfig() {
 
 void SerpentCameraDirector::SaveConfig() {
   nlohmann::json root;
-  VisitConfigValues([&](const std::string &key, float &value) { root[key] = value; });
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  VisitConfigValues([&](const std::string &key, float value) { root[key] = value; });
+  SaveJsonFile(kConfigPath, root);
 }

@@ -23,10 +23,13 @@ StructuredBuffer<SpotLight> gSpotLights : register(t1);
 Texture2D<float> gDepth : register(t2);
 RWStructuredBuffer<uint> gTileLights : register(u0);
 
+// マスの 4 辺（左・右・上・下）の面の数
+static const uint kTilePlaneCount = 4;
+
 // マスの中で一番遠い深さ（0〜1 の float を uint として持つ。正の float は uint にしても大小の順が同じ）
 groupshared uint gsMaxDepth;
 // マスの 4 辺の面の内向きの法線（面はカメラの位置＝原点を通る）
-groupshared float3 gsPlaneNormals[4];
+groupshared float3 gsPlaneNormals[kTilePlaneCount];
 // マスの奥行きの奥の端（カメラ空間の z）
 groupshared float gsMaxZ;
 // このマスに入るライトの数と番号
@@ -52,7 +55,7 @@ float DepthToViewZ(float depth) {
 // カメラ空間の球（中心 center・半径 radius）が、マスの 4 面の内側と奥行きの範囲に少しでも入るか
 bool IsSphereInTile(float3 center, float radius) {
 	[unroll]
-	for (uint i = 0; i < 4; ++i) {
+	for (uint i = 0; i < kTilePlaneCount; ++i) {
 		if (dot(gsPlaneNormals[i], center) < -radius) {
 			return false;
 		}
@@ -90,14 +93,14 @@ void main(uint3 groupId : SV_GroupID, uint3 dispatchThreadId : SV_DispatchThread
 		float3 center = PixelToViewOnFarPlane((tileMin + tileMax) * 0.5f);
 
 		// 隣り合う 2 つの角と原点を通る面。法線はマスの中心の側（内側）を向くようにそろえる
-		float3 normals[4] = {
+		float3 normals[kTilePlaneCount] = {
 			normalize(cross(topLeft, bottomLeft)),    // 左
 			normalize(cross(bottomRight, topRight)),  // 右
 			normalize(cross(topRight, topLeft)),      // 上
 			normalize(cross(bottomLeft, bottomRight)) // 下
 		};
 		[unroll]
-		for (uint i = 0; i < 4; ++i) {
+		for (uint i = 0; i < kTilePlaneCount; ++i) {
 			gsPlaneNormals[i] = dot(normals[i], center) < 0.0f ? -normals[i] : normals[i];
 		}
 

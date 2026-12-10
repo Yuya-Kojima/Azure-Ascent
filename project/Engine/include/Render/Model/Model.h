@@ -11,6 +11,8 @@
 #include <map>
 #include <wrl.h>
 
+namespace Engine {
+
 class ModelRenderer;
 class Dx12Core;
 struct SkinCluster;
@@ -19,9 +21,9 @@ class Model {
 
 public:
   struct VertexData {
-    Vector4 position;
-    Vector2 texcoord;
-    Vector3 normal;
+    Engine::Vector4 position;
+    Engine::Vector2 texcoord;
+    Engine::Vector3 normal;
   };
   struct MaterialData {
     std::string textureFilePath;
@@ -30,8 +32,8 @@ public:
 
 public:
   struct Node {
-    QuaternionTransform transform;
-    Matrix4x4 localMatrix;
+    Engine::QuaternionTransform transform;
+    Engine::Matrix4x4 localMatrix;
     std::string name;
     std::vector<Node> children;
   };
@@ -43,7 +45,7 @@ public:
   };
 
   struct JointWeightData {
-      Matrix4x4 inverseBindPoseMatrix;
+      Engine::Matrix4x4 inverseBindPoseMatrix;
       std::vector<VertexWeightData> vertexWeights;
   };
 
@@ -57,47 +59,47 @@ public:
 
   // 頂点を囲む、軸にそろった箱（モデルの頂点の座標系）
   struct Bounds {
-    Vector3 min;
-    Vector3 max;
+    Engine::Vector3 min;
+    Engine::Vector3 max;
   };
 
 public:
   struct Material {
-    Vector4 color;
+    Engine::Vector4 color;
     int32_t enableLighting;
     float padding[3];
-    Matrix4x4 uvTransform;
+    Engine::Matrix4x4 uvTransform;
     float shininess;
     float environmentCoefficient;
     int32_t enableDissolve;
     float dissolveThreshold;
     float dissolveEdgeRange;
-    Vector2 maskTransform;
+    Engine::Vector2 maskTransform;
     float dissolveNoise = 0.0f; // 距離のディゾルブで、境目を模様の画像でずらす幅（ワールドの長さ）
-    Vector4 dissolveEdgeColor;
+    Engine::Vector4 dissolveEdgeColor;
     // リムライト（縁の発光）: rgb=色, w=強度(0で無効)
-    Vector4 rimColor = {0.0f, 0.0f, 0.0f, 0.0f};
+    Engine::Vector4 rimColor = {0.0f, 0.0f, 0.0f, 0.0f};
     float rimPower = 3.0f; // 大きいほど縁の細い範囲だけ光る
     float backRimScale = 0.0f; // 平行光源の逆光の縁を掛ける倍率（0で無効）
     float specularScale = 1.0f; // 鏡面反射の倍率（0で鏡面反射なし）
     // ライティングなしのときの描き方: 0=中心が白く光る描き方, 1=色をそのまま出す
     float flatUnlit = 0.0f;
     // 模様の光（テクスチャの水色の所に足す光）: rgb=色, w=強さ(0で無効)
-    Vector4 patternGlow = {0.0f, 0.0f, 0.0f, 0.0f};
+    Engine::Vector4 patternGlow = {0.0f, 0.0f, 0.0f, 0.0f};
     // 模様とみなす水色らしさ（min(緑, 青) − 赤。リニアの色）: x=光り始める値, y=光りきる値, zw=未使用
-    Vector4 patternRange = {0.45f, 0.6f, 0.0f, 0.0f};
+    Engine::Vector4 patternRange = {0.45f, 0.6f, 0.0f, 0.0f};
     // 傷の中心: xyz=ワールド座標, w=穴の半径（ワールドの長さ）
-    Vector4 woundCenter = {0.0f, 0.0f, 0.0f, 0.0f};
+    Engine::Vector4 woundCenter = {0.0f, 0.0f, 0.0f, 0.0f};
     // 傷の外向きの向き: xyz=単位ベクトル, w=ひびの長さ（中心から。ワールドの長さ）
-    Vector4 woundNormal = {0.0f, 1.0f, 0.0f, 0.0f};
+    Engine::Vector4 woundNormal = {0.0f, 1.0f, 0.0f, 0.0f};
     // 傷の面に沿った向き（ひびの向きの基準）: xyz=単位ベクトル, w=開いた割合（0で傷なし、1で開ききる）
-    Vector4 woundTangent = {1.0f, 0.0f, 0.0f, 0.0f};
+    Engine::Vector4 woundTangent = {1.0f, 0.0f, 0.0f, 0.0f};
     // 傷から漏れる光: rgb=色, w=強さ（0で穴とひびは暗いまま）
-    Vector4 woundGlow = {0.0f, 0.0f, 0.0f, 0.0f};
+    Engine::Vector4 woundGlow = {0.0f, 0.0f, 0.0f, 0.0f};
     // 傷の形: x=ひびの根元の太さ（ワールドの長さ）, y=縁の欠けた殻の幅（穴の半径に対する割合）, z=縁のぎざぎざの深さ（穴の半径に対する割合）, w=周りの面ににじむ光の強さ
-    Vector4 woundShape = {0.0f, 0.0f, 0.0f, 0.0f};
+    Engine::Vector4 woundShape = {0.0f, 0.0f, 0.0f, 0.0f};
     // 距離のディゾルブ: xyz=距離を測る点（ワールド座標）, w=この距離より近い所を消す半径（ワールドの長さ）
-    Vector4 dissolveSphere = {0.0f, 0.0f, 0.0f, 0.0f};
+    Engine::Vector4 dissolveSphere = {0.0f, 0.0f, 0.0f, 0.0f};
   };
 
   /// <summary>
@@ -127,7 +129,7 @@ public:
 private:
   ModelRenderer *modelRenderer_;
 
-  Dx12Core *dx12Core_ = nullptr;
+  Engine::Dx12Core *dx12Core_ = nullptr;
 
   // Objファイルのデータ
   ModelData modelData_;
@@ -159,10 +161,10 @@ private:
   -----------------------------*/
 
   // バッファリソース
-  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_ = nullptr;
 
   // バッファリソース内のデータを指すポインタ
-  VertexData *vertexData = nullptr;
+  VertexData *vertexData_ = nullptr;
 
   // バッファリソースの使い道を補足するバッファビュー
   D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
@@ -177,18 +179,23 @@ private:
   /// </summary>
   void CreateVertexData();
 
+  /// <summary>
+  /// 既定のマテリアル（白・ライティングあり）に戻す
+  /// </summary>
+  void ResetDefaultMaterial();
+
 private:
   Material defaultMaterial_;
 
 public:
   const Material &GetDefaultMaterial() const { return defaultMaterial_; }
-  ID3D12Resource *GetVertexResource() const { return vertexResource.Get(); }
+  ID3D12Resource *GetVertexResource() const { return vertexResource_.Get(); }
 
 private:
   Node ReadNode(aiNode *node);
 
 public:
-  const Matrix4x4 &GetRootLocalMatrix() const {
+  const Engine::Matrix4x4 &GetRootLocalMatrix() const {
     return modelData_.rootNode.localMatrix;
   }
 
@@ -200,7 +207,9 @@ public:
 Animation LoadAnimationFile(const std::string &directoryPath,
                             const std::string &filename);
 
-Vector3 CalculateValue(const std::vector<KeyframeVector3> &keyframes,
+Engine::Vector3 CalculateValue(const std::vector<KeyframeVector3> &keyframes,
                        float time);
-Quaternion CalculateValue(const std::vector<KeyframeQuaternion> &keyframes,
+Engine::Quaternion CalculateValue(const std::vector<KeyframeQuaternion> &keyframes,
                           float time);
+
+} // namespace Engine

@@ -5,12 +5,14 @@
 #include <cstdlib>
 #include <format>
 
+namespace Engine {
+
 const uint32_t SrvManager::kMaxSRVCount = 2048;
 
 SrvManager::~SrvManager() {
   // まだ返されていない番号があれば、その数をログに出す
   if (usedCount_ != 0) {
-    Logger::Log(std::format(
+    Engine::Logger::Log(std::format(
         "SrvManager destroyed with {} SRV descriptors still allocated\n",
         usedCount_));
   }
@@ -23,11 +25,11 @@ void SrvManager::Initialize(Dx12Core *dx12Core) {
   freeIndices_.reserve(kMaxSRVCount);
 
   // ディスクリプタヒープの生成
-  descriptorHeap = dx12Core_->CreateDescriptorHeap(
+  descriptorHeap_ = dx12Core_->CreateDescriptorHeap(
       D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kMaxSRVCount, true);
 
   // ディスクリプタ一個分のサイズを取得して記録
-  descriptorSize = dx12Core_->GetDevice()->GetDescriptorHandleIncrementSize(
+  descriptorSize_ = dx12Core_->GetDevice()->GetDescriptorHandleIncrementSize(
       D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 }
 
@@ -38,7 +40,7 @@ SrvHandle SrvManager::Allocate() {
     const std::string message =
         std::format("Out of SRV descriptors (used {} / capacity {})\n",
                     usedCount_, kMaxSRVCount);
-    Logger::Log(message);
+    Engine::Logger::Log(message);
     MessageBoxA(nullptr, message.c_str(), "SRV Error", MB_OK | MB_ICONERROR);
     std::abort();
   }
@@ -73,15 +75,15 @@ void SrvManager::Free(uint32_t index) {
 
 D3D12_CPU_DESCRIPTOR_HANDLE SrvManager::GetCPUDescriptorHandle(uint32_t index) {
   D3D12_CPU_DESCRIPTOR_HANDLE handleCPU =
-      descriptorHeap->GetCPUDescriptorHandleForHeapStart();
-  handleCPU.ptr += (descriptorSize * index);
+      descriptorHeap_->GetCPUDescriptorHandleForHeapStart();
+  handleCPU.ptr += (descriptorSize_ * index);
   return handleCPU;
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE SrvManager::GetGPUDescriptorHandle(uint32_t index) {
   D3D12_GPU_DESCRIPTOR_HANDLE handleGPU =
-      descriptorHeap->GetGPUDescriptorHandleForHeapStart();
-  handleGPU.ptr += (descriptorSize * index);
+      descriptorHeap_->GetGPUDescriptorHandleForHeapStart();
+  handleGPU.ptr += (descriptorSize_ * index);
   return handleGPU;
 }
 
@@ -162,7 +164,7 @@ void SrvManager::PreDraw() { PreDraw(dx12Core_->GetCommandList()); }
 void SrvManager::PreDraw(ID3D12GraphicsCommandList *commandList) {
 
   // 描画用のDescriptorHeapの設定
-  ID3D12DescriptorHeap *descriptorHeaps[] = {descriptorHeap.Get()};
+  ID3D12DescriptorHeap *descriptorHeaps[] = {descriptorHeap_.Get()};
   commandList->SetDescriptorHeaps(1, descriptorHeaps);
 }
 
@@ -171,3 +173,5 @@ void SrvManager::SetGraphicsRootDescriptorTable(UINT rootParameterIndex,
   dx12Core_->GetCommandList()->SetGraphicsRootDescriptorTable(
       rootParameterIndex, GetGPUDescriptorHandle(srvIndex));
 }
+
+} // namespace Engine

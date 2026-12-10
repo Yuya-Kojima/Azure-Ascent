@@ -10,6 +10,8 @@
 #include <string>
 #include <thread>
 
+namespace Engine {
+
 namespace Logger {
 namespace {
 
@@ -126,12 +128,18 @@ void ClearConsoleLog() {
 
 } // namespace Logger
 
+} // namespace Engine
+
 #else
+
+namespace Engine {
 
 namespace Logger {
 void Log(const std::string &message) { (void)message; }
 std::string GetConsoleLog() { return ""; }
 void ClearConsoleLog() {}
 } // namespace Logger
+
+} // namespace Engine
 
 #endif

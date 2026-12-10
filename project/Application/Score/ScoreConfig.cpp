@@ -1,4 +1,5 @@
 #include "ScoreConfig.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -27,17 +28,25 @@ int BorderIndex(Rank rank) {
   }
   return -1;
 }
+
+// ランクの数（C・B・A・S）
+constexpr size_t kRankCount = static_cast<size_t>(Rank::S) + 1;
+// ランクごとの文字の画像（Rank の番号で引く。C, B, A, S の順）
+const std::array<std::string, kRankCount> kRankTexturePaths = {
+    "resources/UI/Score/rank_c.png",
+    "resources/UI/Score/rank_b.png",
+    "resources/UI/Score/rank_a.png",
+    "resources/UI/Score/rank_s.png",
+};
 } // namespace
 
+const std::string &GetRankTexturePath(Rank rank) {
+  return kRankTexturePaths[static_cast<size_t>(rank)];
+}
+
 void ScoreConfig::Load() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   auto read = [&root](const char *key, auto &value) {
@@ -71,13 +80,7 @@ void ScoreConfig::Save() const {
   root["bossPoint"] = bossPoint;
   root["scoreBorders"] = scoreBorders;
   root["killRateBorders"] = killRateBorders;
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void ScoreConfig::DrawImGui() {

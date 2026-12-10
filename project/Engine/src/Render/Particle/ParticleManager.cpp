@@ -1,4 +1,5 @@
 #include "Particle/ParticleManager.h"
+#include "Core/FrameTime.h"
 #include "Particle/IParticleEmitter.h"
 #include "Core/SrvManager.h"
 #include "Debug/Logger.h"
@@ -10,12 +11,14 @@
 #include <cassert>
 #include <numbers>
 
+namespace Engine {
+
 ParticleManager *ParticleManager::GetInstance() {
   static ParticleManager instance;
   return &instance;
 }
 
-void ParticleManager::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
+void ParticleManager::Initialize(Engine::Dx12Core *dx12Core, Engine::SrvManager *srvManager) {
 
   // ポインタを受け取ってメンバ変数に記録
   dx12Core_ = dx12Core;
@@ -31,7 +34,7 @@ void ParticleManager::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
   // パイプライン生成
   CreatePSO();
 
-  gpuTimer_ = std::make_unique<GpuTimer>();
+  gpuTimer_ = std::make_unique<Engine::GpuTimer>();
   gpuTimer_->Initialize(dx12Core_);
 }
 
@@ -72,19 +75,17 @@ void ParticleManager::Finalize() {
 // Old clear and emit methods removed
 void ParticleManager::CreateRootSignature() {
 
-  HRESULT hr;
-
   // RootSignatureを作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags =
       D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
   // Particle用のRootParameter作成。
-  D3D12_ROOT_PARAMETER rootParameters[4] = {};
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; // CBVを使う
-  rootParameters[0].ShaderVisibility =
+  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount] = {};
+  rootParameters[kRootMaterial].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; // CBVを使う
+  rootParameters[kRootMaterial].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_ALL;                 // 全シェーダーで使う
-  rootParameters[0].Descriptor.ShaderRegister = 1; // レジスタ番号1(b1)とバインド
+  rootParameters[kRootMaterial].Descriptor.ShaderRegister = 1; // レジスタ番号1(b1)とバインド
 
   D3D12_DESCRIPTOR_RANGE descriptorRangeForInstancing[1] = {};
   descriptorRangeForInstancing[0].BaseShaderRegister = 0; // 0から始まる
@@ -94,13 +95,13 @@ void ParticleManager::CreateRootSignature() {
   descriptorRangeForInstancing[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[1].ParameterType =
+  rootParameters[kRootInstancing].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // DescriptorTableを使う
-  rootParameters[1].ShaderVisibility =
+  rootParameters[kRootInstancing].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_VERTEX; // VertexShaderで使う
-  rootParameters[1].DescriptorTable.pDescriptorRanges =
+  rootParameters[kRootInstancing].DescriptorTable.pDescriptorRanges =
       descriptorRangeForInstancing; // Tableの中身の配列を指定
-  rootParameters[1].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kRootInstancing].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeForInstancing); // Tableで利用する数
 
   D3D12_DESCRIPTOR_RANGE descriptorRangeParticle[1] = {};
@@ -111,19 +112,19 @@ void ParticleManager::CreateRootSignature() {
   descriptorRangeParticle[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND; // Offsetを自動計算
 
-  rootParameters[2].ParameterType =
+  rootParameters[kRootTexture].ParameterType =
       D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; // DescriptorTableを使う
-  rootParameters[2].ShaderVisibility =
+  rootParameters[kRootTexture].ShaderVisibility =
       D3D12_SHADER_VISIBILITY_PIXEL; // PixelShaderで使う
-  rootParameters[2].DescriptorTable.pDescriptorRanges =
+  rootParameters[kRootTexture].DescriptorTable.pDescriptorRanges =
       descriptorRangeParticle; // Tableの中身の配列を指定
-  rootParameters[2].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kRootTexture].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeParticle); // Tableで利用する数
 
   // VSとPS用のPerView(CBV)
-  rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[3].Descriptor.ShaderRegister = 0; // レジスタ番号b0
+  rootParameters[kRootPerView].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kRootPerView].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kRootPerView].Descriptor.ShaderRegister = 0; // レジスタ番号b0
 
   D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
   staticSamplers[0].Filter =
@@ -143,23 +144,7 @@ void ParticleManager::CreateRootSignature() {
   descriptionRootSignature.pStaticSamplers = staticSamplers;
   descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-  ID3DBlob *signatureBlobPart = nullptr;
-  ID3DBlob *errorBlobPart = nullptr;
-  hr = D3D12SerializeRootSignature(
-      &descriptionRootSignature, // Particle 用記述子を渡す
-      D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlobPart, &errorBlobPart);
-
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlobPart->GetBufferPointer()));
-    assert(false);
-  }
-
-  rootSignature_ = nullptr;
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlobPart->GetBufferPointer(),
-      signatureBlobPart->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-
-  assert(SUCCEEDED(hr));
+  rootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 }
 
 void ParticleManager::CreatePSO() {
@@ -169,21 +154,15 @@ void ParticleManager::CreatePSO() {
   CreateRootSignature();
 
   // inputLayout
-  D3D12_INPUT_ELEMENT_DESC inputElementDescs[3] = {};
-  inputElementDescs[0].SemanticName = "POSITION";
-  inputElementDescs[0].SemanticIndex = 0;
-  inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-  inputElementDescs[0].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-  inputElementDescs[1].SemanticName = "TEXCOORD";
-  inputElementDescs[1].SemanticIndex = 0;
-  inputElementDescs[1].Format = DXGI_FORMAT_R32G32_FLOAT;
-  inputElementDescs[1].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
-
-  inputElementDescs[2].SemanticName = "NORMAL";
-  inputElementDescs[2].SemanticIndex = 0;
-  inputElementDescs[2].Format = DXGI_FORMAT_R32G32B32_FLOAT;
-  inputElementDescs[2].AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT;
+  // 頂点 1 つぶんの並び（意味の名前・番号・形式・置き場所は前の要素の直後）
+  const D3D12_INPUT_ELEMENT_DESC inputElementDescs[] = {
+      {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+      {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+  };
 
   D3D12_INPUT_LAYOUT_DESC inputLayoutDesc{};
   inputLayoutDesc.pInputElementDescs = inputElementDescs;
@@ -224,10 +203,10 @@ void ParticleManager::CreatePSO() {
   rasterizerDesc.FillMode = D3D12_FILL_MODE_SOLID;
 
   // shaderをcompileする
-  IDxcBlob *particleVertexShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> particleVertexShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Particle.VS.hlsl", L"vs_6_0");
 
-  IDxcBlob *particlePixelShaderBlob = dx12Core_->CompileShader(
+  Microsoft::WRL::ComPtr<IDxcBlob> particlePixelShaderBlob = dx12Core_->CompileShader(
       L"resources/shaders/Particle.PS.hlsl", L"ps_6_0");
 
   // DepthStencilStateの設定
@@ -295,13 +274,11 @@ void ParticleManager::CreatePSO() {
 }
 
 void ParticleManager::CreateComputePipeline() {
-  HRESULT hr;
-
   // Compute用のRootSignature作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
-  D3D12_ROOT_PARAMETER rootParameters[3] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kInitRootParameterCount] = {};
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
 
   // UAV用のRange (u0)
@@ -311,55 +288,29 @@ void ParticleManager::CreateComputePipeline() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[0].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameters[0].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kInitRootParticles].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kInitRootParticles].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kInitRootParticles].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameters[kInitRootParticles].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   // フリーリストインデックス UAV (RootUAV, u1)
-  rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-  rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[1].Descriptor.ShaderRegister = 1; // u1
+  rootParameters[kInitRootFreeListIndex].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+  rootParameters[kInitRootFreeListIndex].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kInitRootFreeListIndex].Descriptor.ShaderRegister = 1; // u1
 
   // フリーリスト UAV (RootUAV, u2)
-  rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-  rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[2].Descriptor.ShaderRegister = 2; // u2
+  rootParameters[kInitRootFreeList].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+  rootParameters[kInitRootFreeList].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kInitRootFreeList].Descriptor.ShaderRegister = 2; // u2
 
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  ID3DBlob *signatureBlob = nullptr;
-  ID3DBlob *errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    assert(false);
-  }
-
-  computeRootSignature_ = nullptr;
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&computeRootSignature_));
-  assert(SUCCEEDED(hr));
+  computeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 
   // ComputeShaderのコンパイルとPSO作成
-  IDxcBlob *computeShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/InitializeParticle.CS.hlsl", L"cs_6_0");
-
-  D3D12_COMPUTE_PIPELINE_STATE_DESC computePipeLineStateDesc{};
-  computePipeLineStateDesc.pRootSignature = computeRootSignature_.Get();
-  computePipeLineStateDesc.CS = {computeShaderBlob->GetBufferPointer(),
-                                 computeShaderBlob->GetBufferSize()};
-
-  initializeComputePipelineState_ = nullptr;
-  hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &computePipeLineStateDesc,
-      IID_PPV_ARGS(&initializeComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  initializeComputePipelineState_ = dx12Core_->CreateComputePipeline(computeRootSignature_, L"resources/shaders/InitializeParticle.CS.hlsl");
 }
 
 void ParticleManager::InitializeSharedResources() {
@@ -367,8 +318,8 @@ void ParticleManager::InitializeSharedResources() {
   // 3. PerView用のResourceを確保 (CBV用)
   perViewResource_ = dx12Core_->CreateBufferResource(sizeof(PerView));
   perViewResource_->Map(0, nullptr, reinterpret_cast<void **>(&perViewData_));
-  perViewData_->viewProjection = MakeIdentity4x4();
-  perViewData_->billboardMatrix = MakeIdentity4x4();
+  perViewData_->viewProjection = Engine::MakeIdentity4x4();
+  perViewData_->billboardMatrix = Engine::MakeIdentity4x4();
 
 	// 4. EmitterSphere用のResourceは各 GPUParticleEmitter に移動したため削除
 
@@ -397,14 +348,14 @@ void ParticleManager::InitializeEmitter(IParticleEmitter* emitter, bool isFirstI
   commandList->SetPipelineState(initializeComputePipelineState_.Get());
 
   commandList->SetComputeRootDescriptorTable(
-      0, srvManager_->GetGPUDescriptorHandle(emitter->GetGPUParticleUavIndex()));
+      kInitRootParticles, srvManager_->GetGPUDescriptorHandle(emitter->GetGPUParticleUavIndex()));
   commandList->SetComputeRootUnorderedAccessView(
-      1, emitter->GetFreeListIndexResource()->GetGPUVirtualAddress());
+      kInitRootFreeListIndex, emitter->GetFreeListIndexResource()->GetGPUVirtualAddress());
   commandList->SetComputeRootUnorderedAccessView(
-      2, emitter->GetFreeListResource()->GetGPUVirtualAddress());
+      kInitRootFreeList, emitter->GetFreeListResource()->GetGPUVirtualAddress());
 
   // 1 グループ 1024 スレッドで、上限の数だけ初期化する
-  commandList->Dispatch((emitter->GetMaxParticles() + kParticleGroupSize_ - 1) / kParticleGroupSize_, 1, 1);
+  commandList->Dispatch((emitter->GetMaxParticles() + kParticleGroupSize - 1) / kParticleGroupSize, 1, 1);
 
   // ResourceBarrier: UNORDERED_ACCESS -> NON_PIXEL_SHADER_RESOURCE
   dx12Core_->TransitionResource(emitter->GetGPUParticleResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -412,15 +363,12 @@ void ParticleManager::InitializeEmitter(IParticleEmitter* emitter, bool isFirstI
 
 void ParticleManager::Update() {
   if (perFrameData_) {
-    const float kDeltaTime = 1.0f / 60.0f;
-    perFrameData_->deltaTime = kDeltaTime;
-    perFrameData_->time += kDeltaTime;
+    perFrameData_->deltaTime = Engine::kFixedDeltaTime;
+    perFrameData_->time += Engine::kFixedDeltaTime;
   }
 }
 
 void ParticleManager::CreateEmitComputePipeline() {
-  HRESULT hr = S_FALSE;
-
   // 1. RootSignature の作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
@@ -432,71 +380,44 @@ void ParticleManager::CreateEmitComputePipeline() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  D3D12_ROOT_PARAMETER rootParameters[5] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kEmitRootParameterCount] = {};
   // パラメータ0: UAV (DescriptorTable)
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[0].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameters[0].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kEmitRootParticles].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kEmitRootParticles].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kEmitRootParticles].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameters[kEmitRootParticles].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   // パラメータ1: 出す頼みの列 (RootSRV)
-  rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
-  rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[1].Descriptor.ShaderRegister = 0; // t0
+  rootParameters[kEmitRootRequests].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  rootParameters[kEmitRootRequests].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kEmitRootRequests].Descriptor.ShaderRegister = 0; // t0
 
   // パラメータ2: PerFrame (CBV)
-  rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[2].Descriptor.ShaderRegister = 1; // b1
+  rootParameters[kEmitRootPerFrame].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kEmitRootPerFrame].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kEmitRootPerFrame].Descriptor.ShaderRegister = 1; // b1
 
   // パラメータ3: フリーリストインデックス (RootUAV)
-  rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-  rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[3].Descriptor.ShaderRegister = 1; // u1
+  rootParameters[kEmitRootFreeListIndex].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+  rootParameters[kEmitRootFreeListIndex].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kEmitRootFreeListIndex].Descriptor.ShaderRegister = 1; // u1
 
   // パラメータ4: フリーリスト (RootUAV)
-  rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-  rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[4].Descriptor.ShaderRegister = 2; // u2
+  rootParameters[kEmitRootFreeList].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+  rootParameters[kEmitRootFreeList].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kEmitRootFreeList].Descriptor.ShaderRegister = 2; // u2
 
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    assert(false);
-  }
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&emitComputeRootSignature_));
-  assert(SUCCEEDED(hr));
+  emitComputeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 
   // 2. Compute Shader のコンパイル
-  Microsoft::WRL::ComPtr<IDxcBlob> computeShaderBlob = nullptr;
-  computeShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/EmitParticle.CS.hlsl", L"cs_6_0");
-  assert(computeShaderBlob != nullptr);
-
-  // 3. PSO の作成
-  D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc = {};
-  psoDesc.pRootSignature = emitComputeRootSignature_.Get();
-  psoDesc.CS = {computeShaderBlob->GetBufferPointer(),
-                computeShaderBlob->GetBufferSize()};
-
-  hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &psoDesc, IID_PPV_ARGS(&emitComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  emitComputePipelineState_ = dx12Core_->CreateComputePipeline(emitComputeRootSignature_, L"resources/shaders/EmitParticle.CS.hlsl");
 }
 
 void ParticleManager::CreateUpdateComputePipeline() {
-  HRESULT hr;
-
   // Update用のRootSignature作成
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
@@ -509,66 +430,41 @@ void ParticleManager::CreateUpdateComputePipeline() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  D3D12_ROOT_PARAMETER rootParameters[5] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kUpdateRootParameterCount] = {};
   // パラメータ0: UAV (DescriptorTable)
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[0].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameters[0].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kUpdateRootParticles].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kUpdateRootParticles].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kUpdateRootParticles].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameters[kUpdateRootParticles].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   // パラメータ1: PerFrame (CBV)
-  rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[1].Descriptor.ShaderRegister = 0; // b0
+  rootParameters[kUpdateRootPerFrame].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kUpdateRootPerFrame].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kUpdateRootPerFrame].Descriptor.ShaderRegister = 0; // b0
 
   // パラメータ2: フリーリストインデックス (RootUAV)
-  rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-  rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[2].Descriptor.ShaderRegister = 1; // u1
+  rootParameters[kUpdateRootFreeListIndex].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+  rootParameters[kUpdateRootFreeListIndex].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kUpdateRootFreeListIndex].Descriptor.ShaderRegister = 1; // u1
 
   // パラメータ3: フリーリスト (RootUAV)
-  rootParameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-  rootParameters[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[3].Descriptor.ShaderRegister = 2; // u2
+  rootParameters[kUpdateRootFreeList].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
+  rootParameters[kUpdateRootFreeList].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kUpdateRootFreeList].Descriptor.ShaderRegister = 2; // u2
 
   // パラメータ4: 粒にかかる力 ParticleMotion (CBV)
-  rootParameters[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[4].Descriptor.ShaderRegister = 1; // b1
+  rootParameters[kUpdateRootMotion].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kUpdateRootMotion].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kUpdateRootMotion].Descriptor.ShaderRegister = 1; // b1
 
   descriptionRootSignature.pParameters = rootParameters;
   descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-  Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-  Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-  hr = D3D12SerializeRootSignature(&descriptionRootSignature,
-                                   D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob,
-                                   &errorBlob);
-  if (FAILED(hr)) {
-    Logger::Log(reinterpret_cast<char *>(errorBlob->GetBufferPointer()));
-    assert(false);
-  }
-  hr = dx12Core_->GetDevice()->CreateRootSignature(
-      0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-      IID_PPV_ARGS(&updateComputeRootSignature_));
-  assert(SUCCEEDED(hr));
+  updateComputeRootSignature_ = dx12Core_->CreateRootSignature(descriptionRootSignature);
 
   // Compute Shader のコンパイル
-  Microsoft::WRL::ComPtr<IDxcBlob> computeShaderBlob = nullptr;
-  computeShaderBlob = dx12Core_->CompileShader(
-      L"resources/shaders/UpdateParticle.CS.hlsl", L"cs_6_0");
-  assert(computeShaderBlob != nullptr);
-
-  // PSO の作成
-  D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc = {};
-  psoDesc.pRootSignature = updateComputeRootSignature_.Get();
-  psoDesc.CS = {computeShaderBlob->GetBufferPointer(),
-                computeShaderBlob->GetBufferSize()};
-
-  hr = dx12Core_->GetDevice()->CreateComputePipelineState(
-      &psoDesc, IID_PPV_ARGS(&updateComputePipelineState_));
-  assert(SUCCEEDED(hr));
+  updateComputePipelineState_ = dx12Core_->CreateComputePipeline(updateComputeRootSignature_, L"resources/shaders/UpdateParticle.CS.hlsl");
 }
 
 void ParticleManager::Emit() {
@@ -601,18 +497,18 @@ void ParticleManager::Emit() {
   for (auto emitter : emitters_) {
       if (!emitter) continue;
       commandList->SetComputeRootDescriptorTable(
-          0, srvManager_->GetGPUDescriptorHandle(emitter->GetGPUParticleUavIndex()));
+          kUpdateRootParticles, srvManager_->GetGPUDescriptorHandle(emitter->GetGPUParticleUavIndex()));
       commandList->SetComputeRootConstantBufferView(
-          1, perFrameResource_->GetGPUVirtualAddress());
+          kUpdateRootPerFrame, perFrameResource_->GetGPUVirtualAddress());
       commandList->SetComputeRootUnorderedAccessView(
-          2, emitter->GetFreeListIndexResource()->GetGPUVirtualAddress());
+          kUpdateRootFreeListIndex, emitter->GetFreeListIndexResource()->GetGPUVirtualAddress());
       commandList->SetComputeRootUnorderedAccessView(
-          3, emitter->GetFreeListResource()->GetGPUVirtualAddress());
+          kUpdateRootFreeList, emitter->GetFreeListResource()->GetGPUVirtualAddress());
       commandList->SetComputeRootConstantBufferView(
-          4, emitter->GetMotionResource()->GetGPUVirtualAddress());
+          kUpdateRootMotion, emitter->GetMotionResource()->GetGPUVirtualAddress());
       
       // 1 グループ 1024 スレッドで、上限の数だけ動かす
-      commandList->Dispatch((emitter->GetMaxParticles() + kParticleGroupSize_ - 1) / kParticleGroupSize_, 1, 1);
+      commandList->Dispatch((emitter->GetMaxParticles() + kParticleGroupSize - 1) / kParticleGroupSize, 1, 1);
   }
 
   // --- UAVバリア（書き込み完了待ち） ---
@@ -653,18 +549,18 @@ void ParticleManager::Emit() {
     if (requestCount == 0 || maxCount == 0) continue;
 
     commandList->SetComputeRootDescriptorTable(
-        0, srvManager_->GetGPUDescriptorHandle(emitter->GetGPUParticleUavIndex()));
+        kEmitRootParticles, srvManager_->GetGPUDescriptorHandle(emitter->GetGPUParticleUavIndex()));
     commandList->SetComputeRootShaderResourceView(
-        1, emitter->GetEmitRequestResource()->GetGPUVirtualAddress());
+        kEmitRootRequests, emitter->GetEmitRequestResource()->GetGPUVirtualAddress());
     commandList->SetComputeRootConstantBufferView(
-        2, perFrameResource_->GetGPUVirtualAddress());
+        kEmitRootPerFrame, perFrameResource_->GetGPUVirtualAddress());
     commandList->SetComputeRootUnorderedAccessView(
-        3, emitter->GetFreeListIndexResource()->GetGPUVirtualAddress());
+        kEmitRootFreeListIndex, emitter->GetFreeListIndexResource()->GetGPUVirtualAddress());
     commandList->SetComputeRootUnorderedAccessView(
-        4, emitter->GetFreeListResource()->GetGPUVirtualAddress());
+        kEmitRootFreeList, emitter->GetFreeListResource()->GetGPUVirtualAddress());
 
     // X: 頼みの中の何粒目か（一番多い頼みに合わせる）、Y: 何番目の頼みか
-    commandList->Dispatch((maxCount + kEmitGroupSize_ - 1) / kEmitGroupSize_, requestCount, 1);
+    commandList->Dispatch((maxCount + kEmitGroupSize - 1) / kEmitGroupSize, requestCount, 1);
   }
 
   // このフレームの数を残し、これまでの最大を更新する
@@ -679,3 +575,5 @@ void ParticleManager::Emit() {
       dx12Core_->TransitionResource(emitter->GetGPUParticleResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
   }
 }
+
+} // namespace Engine

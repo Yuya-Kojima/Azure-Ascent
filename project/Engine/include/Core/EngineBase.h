@@ -17,6 +17,8 @@
 #include <wrl.h>
 #include <xaudio2.h>
 
+namespace Engine {
+
 class WindowSystem;
 class Dx12Core;
 class GameCamera;
@@ -106,3 +108,5 @@ protected:
   // シーンファクトリー
   std::unique_ptr<AbstractSceneFactory> sceneFactory_ = nullptr;
 };
+
+} // namespace Engine

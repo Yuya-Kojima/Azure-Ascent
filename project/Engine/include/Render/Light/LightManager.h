@@ -6,6 +6,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace Engine {
+
 class TiledLightCuller;
 
 /// <summary>
@@ -17,8 +19,8 @@ class LightManager {
 public:
 	// シェーダーの StructuredBuffer<PointLight> と同じ並び（48 バイト）
 	struct PointLight {
-		Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f}; // 色（rgb を使う）
-		Vector3 position = {};                    // 位置
+		Engine::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f}; // 色（rgb を使う）
+		Engine::Vector3 position = {};                    // 位置
 		float intensity = 1.0f;                   // 輝度
 		float radius = 5.0f;                      // ライトの届く最大距離
 		float decay = 2.0f;                       // 減衰率
@@ -27,10 +29,10 @@ public:
 
 	// シェーダーの StructuredBuffer<SpotLight> と同じ並び（64 バイト）
 	struct SpotLight {
-		Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f}; // 色（rgb を使う）
-		Vector3 position = {};                    // 位置
+		Engine::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f}; // 色（rgb を使う）
+		Engine::Vector3 position = {};                    // 位置
 		float intensity = 1.0f;                   // 輝度
-		Vector3 direction = {0.0f, -1.0f, 0.0f};  // 照らす向き（長さ 1）
+		Engine::Vector3 direction = {0.0f, -1.0f, 0.0f};  // 照らす向き（長さ 1）
 		float distance = 7.0f;                    // ライトの届く最大距離
 		float decay = 2.0f;                       // 減衰率
 		float cosAngle = 0.5f;                    // 光の円錐の半分の角度の余弦
@@ -38,13 +40,13 @@ public:
 	};
 
 	// 名簿に書ける数の上限
-	static constexpr uint32_t kMaxPointLights_ = 256;
-	static constexpr uint32_t kMaxSpotLights_ = 64;
+	static constexpr uint32_t kMaxPointLights = 256;
+	static constexpr uint32_t kMaxSpotLights = 64;
 
 	/// <summary>
 	/// 上限の大きさで GPU のバッファを作り、書き込み先を開いたままにする
 	/// </summary>
-	void Initialize(Dx12Core *dx12Core);
+	void Initialize(Engine::Dx12Core *dx12Core);
 
 	/// <summary>
 	/// 名簿を白紙にする（毎フレーム、シーンの Update より前に呼ぶ）
@@ -103,9 +105,9 @@ private:
 	};
 
 	// 範囲の線の円 1 周の分割数
-	static constexpr int kRangeCircleSegments_ = 32;
+	static constexpr int kRangeCircleSegments = 32;
 
-	Dx12Core *dx12Core_ = nullptr;
+	Engine::Dx12Core *dx12Core_ = nullptr;
 	TiledLightCuller *tiledLightCuller_ = nullptr;
 
 	// CPU 側の名簿
@@ -126,3 +128,5 @@ private:
 	// 届く範囲を線で描くか
 	bool showRanges_ = false;
 };
+
+} // namespace Engine

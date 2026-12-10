@@ -1,6 +1,8 @@
 #pragma once
 #include "Vector3.h"
 
+namespace Engine {
+
 // 球 (Sphere)
 struct Sphere {
   Vector3 center; // 中心点
@@ -31,3 +33,5 @@ struct Ray {
   Vector3 origin; // 始点
   Vector3 diff;   // 方向ベクトル
 };
+
+} // namespace Engine
