@@ -1,5 +1,6 @@
 #include "Render/Mesh/MeshGenerator.h"
 #include "Math/MathUtil.h"
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -22,6 +23,16 @@ void AppendGridIndices(std::vector<uint32_t>& indices, uint32_t slices, uint32_t
       indices.push_back(rb);
       indices.push_back(rt);
     }
+  }
+}
+
+// 四角 1 つを三角形 2 枚にする頂点の並び（四角の最初の頂点の番号からのずれ）。0 と 3 を対角にして CW
+constexpr std::array<uint32_t, 6> kQuadOffsets = {0, 2, 3, 0, 3, 1};
+
+// 最初の頂点の番号 base から、四角 1 つぶんの添字を足す
+void AppendQuadIndices(std::vector<uint32_t>& indices, uint32_t base) {
+  for (uint32_t offset : kQuadOffsets) {
+    indices.push_back(base + offset);
   }
 }
 } // namespace
@@ -101,12 +112,7 @@ Model::ModelData MeshGenerator::GenerateBox(float width, float height, float dep
       }
     }
     // CW winding
-    data.indices.push_back(baseIdx + 0);
-    data.indices.push_back(baseIdx + 2);
-    data.indices.push_back(baseIdx + 3);
-    data.indices.push_back(baseIdx + 0);
-    data.indices.push_back(baseIdx + 3);
-    data.indices.push_back(baseIdx + 1);
+    AppendQuadIndices(data.indices, baseIdx);
   }
 
   data.rootNode.name = "Box";
@@ -164,13 +170,7 @@ Model::ModelData MeshGenerator::GenerateRing(float innerRadius, float outerRadiu
   }
 
   for (uint32_t i = 0; i < segments; ++i) {
-    uint32_t base = i * 2;
-    data.indices.push_back(base + 0);
-    data.indices.push_back(base + 2);
-    data.indices.push_back(base + 3);
-    data.indices.push_back(base + 0);
-    data.indices.push_back(base + 3);
-    data.indices.push_back(base + 1);
+    AppendQuadIndices(data.indices, i * 2);
   }
 
   data.rootNode.name = "Ring";
@@ -234,13 +234,7 @@ Model::ModelData MeshGenerator::GenerateCylinder(float radius, float height, uin
   }
 
   for (uint32_t i = 0; i < segments; ++i) {
-    uint32_t base = i * 2;
-    data.indices.push_back(base + 0);
-    data.indices.push_back(base + 3);
-    data.indices.push_back(base + 1);
-    data.indices.push_back(base + 0);
-    data.indices.push_back(base + 2);
-    data.indices.push_back(base + 3);
+    AppendQuadIndices(data.indices, i * 2);
   }
 
   // 先端キャップ (+Z)

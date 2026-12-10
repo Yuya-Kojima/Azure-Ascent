@@ -16,6 +16,7 @@
 #include "Renderer/PostProcess.h"
 #include "Scene/StageLighting.h"
 #include "../../externals/nlohmann/json.hpp"
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -52,9 +53,18 @@ const int kRowCount = 5;
 // 背景の板: 敵の後ろの距離・大きさ・明るさの目安（区間ごとの画面の平均の明るさに近い色）
 const float kBackdropBehind = 150.0f;
 const float kBackdropSize = 4000.0f;
-const Vector3 kBackdropSection1 = {0.19f, 0.21f, 0.24f};
-const Vector3 kBackdropSection2 = {0.12f, 0.13f, 0.155f};
-const Vector3 kBackdropSection3 = {0.085f, 0.094f, 0.11f};
+
+// 背景の板の色の目安 1 つぶん
+struct BackdropPreset {
+  const char *label; // ImGui のボタンの名前
+  Vector3 color;     // 板の色
+};
+// 区間ごとの背景の板の色の表（最初の色を起動時の色にする）
+const std::array<BackdropPreset, 3> kBackdropPresets = {{
+    {"区間1 の明るさ", {0.19f, 0.21f, 0.24f}},
+    {"区間2", {0.12f, 0.13f, 0.155f}},
+    {"区間3", {0.085f, 0.094f, 0.11f}},
+}};
 
 // 向きの角度
 const float kPi = std::numbers::pi_v<float>;
@@ -64,6 +74,21 @@ const float kSpinPitch = -0.35f;
 // B を斜めから見るときの傾きと向き
 const float kAngledPitch = -0.5f;
 const float kAngledYaw = 0.75f * std::numbers::pi_v<float>;
+
+// 「A と B を並べる」ときの B の向き 1 つぶん
+struct ArrowFacingInfo {
+  const char *label; // ImGui の選択肢の名前
+  Vector3 rotate;    // 前 +Z を回す角度
+  bool spins;        // 回し続けるか（回した角度を Y に足す）
+};
+// B の向きの表。ZakoViewScene::ArrowFacing の並びと同じ
+const std::array<ArrowFacingInfo, 5> kArrowFacings = {{
+    {"正面", {0.0f, kPi, 0.0f}, false},
+    {"真横", {0.0f, kPi * 0.5f, 0.0f}, false},
+    {"真上", {-kPi * 0.5f, 0.0f, 0.0f}, false}, // 背中（+Y）をカメラ（-Z）へ
+    {"斜め", {kAngledPitch, kAngledYaw, 0.0f}, false},
+    {"回す", {kSpinPitch, 0.0f, 0.0f}, true},
+}};
 
 // 被弾の点滅をくり返す間隔（フレーム）
 const int kHitFlashInterval = 60;
@@ -128,7 +153,7 @@ void ZakoViewScene::Initialize(EngineBase *engine) {
   backdrop_->SetEnableLighting(false);
   backdrop_->SetFlatUnlit(true);
   backdrop_->SetScale({kBackdropSize, kBackdropSize, 1.0f});
-  backdropColor_ = kBackdropSection1;
+  backdropColor_ = kBackdropPresets.front().color;
 
   LoadLook();
   Respawn();
@@ -211,22 +236,10 @@ void ZakoViewScene::ApplyToEnemies() {
       if (layout_ == Layout::kArrowRow) {
         rotate = {0.0f, -kPi * 0.5f, 0.0f}; // 鼻先を左（-X）へ
       } else {
-        switch (arrowFacing_) {
-        case ArrowFacing::kFront:
-          rotate = {0.0f, kPi, 0.0f};
-          break;
-        case ArrowFacing::kSide:
-          rotate = {0.0f, kPi * 0.5f, 0.0f};
-          break;
-        case ArrowFacing::kTop:
-          rotate = {-kPi * 0.5f, 0.0f, 0.0f}; // 背中（+Y）をカメラ（-Z）へ
-          break;
-        case ArrowFacing::kAngled:
-          rotate = {kAngledPitch, kAngledYaw, 0.0f};
-          break;
-        case ArrowFacing::kSpin:
-          rotate = {kSpinPitch, spinAngle_, 0.0f};
-          break;
+        const ArrowFacingInfo &facing = kArrowFacings[static_cast<size_t>(arrowFacing_)];
+        rotate = facing.rotate;
+        if (facing.spins) {
+          rotate.y += spinAngle_;
         }
       }
     }
@@ -332,15 +345,12 @@ void ZakoViewScene::DrawDebugUI() {
   if (layout_ == Layout::kSideBySide) {
     int facing = static_cast<int>(arrowFacing_);
     ImGui::Text("B の向き");
-    ImGui::RadioButton("正面", &facing, static_cast<int>(ArrowFacing::kFront));
-    ImGui::SameLine();
-    ImGui::RadioButton("真横", &facing, static_cast<int>(ArrowFacing::kSide));
-    ImGui::SameLine();
-    ImGui::RadioButton("真上", &facing, static_cast<int>(ArrowFacing::kTop));
-    ImGui::SameLine();
-    ImGui::RadioButton("斜め", &facing, static_cast<int>(ArrowFacing::kAngled));
-    ImGui::SameLine();
-    ImGui::RadioButton("回す", &facing, static_cast<int>(ArrowFacing::kSpin));
+    for (size_t i = 0; i < kArrowFacings.size(); ++i) {
+      if (i > 0) {
+        ImGui::SameLine();
+      }
+      ImGui::RadioButton(kArrowFacings[i].label, &facing, static_cast<int>(i));
+    }
     arrowFacing_ = static_cast<ArrowFacing>(facing);
   }
   if (layout_ == Layout::kArrowRow) {
@@ -349,16 +359,13 @@ void ZakoViewScene::DrawDebugUI() {
 
   ImGui::SeparatorText("背景");
   ImGui::Checkbox("背景の板を置く", &showBackdrop_);
-  if (ImGui::Button("区間1 の明るさ")) {
-    backdropColor_ = kBackdropSection1;
-  }
-  ImGui::SameLine();
-  if (ImGui::Button("区間2")) {
-    backdropColor_ = kBackdropSection2;
-  }
-  ImGui::SameLine();
-  if (ImGui::Button("区間3")) {
-    backdropColor_ = kBackdropSection3;
+  for (size_t i = 0; i < kBackdropPresets.size(); ++i) {
+    if (i > 0) {
+      ImGui::SameLine();
+    }
+    if (ImGui::Button(kBackdropPresets[i].label)) {
+      backdropColor_ = kBackdropPresets[i].color;
+    }
   }
   ImGui::ColorEdit3("板の色", &backdropColor_.x, ImGuiColorEditFlags_Float);
   ImGui::DragFloat("空の時刻", &skyTime_, 0.5f, 0.0f, 600.0f, "%.0f");

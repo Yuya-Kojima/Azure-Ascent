@@ -2,6 +2,7 @@
 #include "../../externals/nlohmann/json.hpp"
 #include "Math/MathUtil.h"
 #include "Sprite/Sprite.h"
+#include <array>
 #include <fstream>
 
 namespace {
@@ -11,20 +12,12 @@ const Transform kUvTransform = {
 // 空白の幅（数字 1 文字の送り幅に対する割合）
 const float kSpaceAdvanceRate = 0.5f;
 
-/// <summary>
-/// 数字の色ごとの画像の名前（resources/UI/Score/ の .png と .json）
-/// </summary>
-const char *StyleName(DigitText::Style style) {
-  switch (style) {
-  case DigitText::Style::Glow:
-    return "digits_glow";
-  case DigitText::Style::Pale:
-    return "digits_pale";
-  case DigitText::Style::Gold:
-  default:
-    return "digits_gold";
-  }
-}
+// 数字の色ごとの画像の名前（resources/UI/Score/ の .png と .json）。DigitText::Style の並びと同じ
+constexpr std::array<const char *, 3> kStyleNames = {
+    "digits_gold", // Gold
+    "digits_glow", // Glow
+    "digits_pale", // Pale
+};
 } // namespace
 
 DigitText::DigitText() = default;
@@ -33,7 +26,8 @@ DigitText::~DigitText() = default;
 
 void DigitText::Initialize(SpriteRenderer *spriteRenderer, Style style,
                            size_t maxChars) {
-  const std::string base = std::string("resources/UI/Score/") + StyleName(style);
+  const std::string base =
+      std::string("resources/UI/Score/") + kStyleNames[static_cast<size_t>(style)];
   texturePath_ = base + ".png";
 
   // 文字ごとの位置を読む

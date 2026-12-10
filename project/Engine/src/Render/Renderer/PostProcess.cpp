@@ -3,6 +3,8 @@
 #include "Debug/Logger.h"
 #include "Math/MathUtil.h"
 #include "Texture/TextureManager.h"
+#include <algorithm>
+#include <array>
 #ifdef USE_IMGUI
 #include <imgui.h>
 #endif
@@ -12,6 +14,32 @@ namespace {
 // 最初の1回だけコンパイルし、以降はこれを使って PSO を作る
 Microsoft::WRL::ComPtr<IDxcBlob> gVertexShaderBlob;
 Microsoft::WRL::ComPtr<IDxcBlob> gPixelShaderBlob;
+
+#ifdef USE_IMGUI
+// モノトーンの既定の色 1 つぶん
+struct MonotonePreset {
+  const char *name; // ImGui の選択肢の名前
+  float color[3];   // 掛ける色（rgb）
+};
+// モノトーンの既定の表（選択肢では「Off」の次に並び、最後に「Custom」が付く）
+constexpr std::array<MonotonePreset, 2> kMonotonePresets = {{
+    {"Grayscale", {1.0f, 1.0f, 1.0f}},
+    {"Sepia", {1.0f, 74.0f / 107.0f, 43.0f / 107.0f}},
+}};
+
+// ビネットの既定の形 1 つぶん
+struct VignettePreset {
+  const char *name; // ImGui の選択肢の名前
+  float scale;      // 暗くなり始める広さ
+  float exponent;   // 暗くなる強さ
+};
+// ビネットの既定の表（選択肢では「Off」の次に並び、最後に「Custom」が付く）
+constexpr std::array<VignettePreset, 3> kVignettePresets = {{
+    {"Mild", 16.0f, 0.8f},
+    {"Strong", 16.0f, 1.5f},
+    {"Pinhole", 5.0f, 1.2f},
+}};
+#endif
 } // namespace
 
 void PostProcess::Initialize(Dx12Core *dx12Core) {
@@ -456,68 +484,71 @@ void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
     ImGui::Separator();
     ImGui::Text("Color Grading");
 
-    // Grayscale
-    int monotoneType = useGrayscale_ ? 1 : 0;
-    if (monotoneColor_[0] == 1.0f && monotoneColor_[1] == 1.0f &&
-        monotoneColor_[2] == 1.0f)
-      monotoneType = 1;
-    else if (monotoneColor_[0] == 1.0f && monotoneColor_[1] == 74.0f / 107.0f &&
-             monotoneColor_[2] == 43.0f / 107.0f)
-      monotoneType = 2;
-    else
-      monotoneType = 3;
-    if (!useGrayscale_)
-      monotoneType = 0;
-
-    const char *monotoneItems[] = {"Normal (Off)", "Grayscale", "Sepia",
-                                   "Custom"};
-    if (ImGui::Combo("Monotone", &monotoneType, monotoneItems,
-                     IM_ARRAYSIZE(monotoneItems))) {
-      useGrayscale_ = (monotoneType != 0);
-      if (monotoneType == 1) {
-        monotoneColor_[0] = 1.0f;
-        monotoneColor_[1] = 1.0f;
-        monotoneColor_[2] = 1.0f;
-      } else if (monotoneType == 2) {
-        monotoneColor_[0] = 1.0f;
-        monotoneColor_[1] = 74.0f / 107.0f;
-        monotoneColor_[2] = 43.0f / 107.0f;
+    // 選択肢の番号：0 は Off、1〜表の数は既定、最後は Custom
+    const int monotoneCustom = static_cast<int>(kMonotonePresets.size()) + 1;
+    int monotoneType = 0;
+    if (useGrayscale_) {
+      monotoneType = monotoneCustom;
+      for (size_t i = 0; i < kMonotonePresets.size(); ++i) {
+        const float *color = kMonotonePresets[i].color;
+        if (monotoneColor_[0] == color[0] && monotoneColor_[1] == color[1] &&
+            monotoneColor_[2] == color[2]) {
+          monotoneType = static_cast<int>(i) + 1;
+          break;
+        }
       }
     }
-    if (monotoneType == 3) {
+
+    std::array<const char *, kMonotonePresets.size() + 2> monotoneItems{};
+    monotoneItems.front() = "Normal (Off)";
+    for (size_t i = 0; i < kMonotonePresets.size(); ++i) {
+      monotoneItems[i + 1] = kMonotonePresets[i].name;
+    }
+    monotoneItems.back() = "Custom";
+    if (ImGui::Combo("Monotone", &monotoneType, monotoneItems.data(),
+                     static_cast<int>(monotoneItems.size()))) {
+      useGrayscale_ = (monotoneType != 0);
+      if (monotoneType > 0 && monotoneType < monotoneCustom) {
+        const float *color = kMonotonePresets[monotoneType - 1].color;
+        std::copy(color, color + 3, monotoneColor_);
+      }
+    }
+    if (monotoneType == monotoneCustom) {
       ImGui::ColorEdit3("Custom Color", monotoneColor_);
     }
 
     // --- Vignette ---
     ImGui::Separator();
     ImGui::Text("Vignette");
-    int vignetteType = useVignette_ ? 4 : 0;
+    // 選択肢の番号：0 は Off、1〜表の数は既定、最後は Custom
+    const int vignetteCustom = static_cast<int>(kVignettePresets.size()) + 1;
+    int vignetteType = 0;
     if (useVignette_) {
-      if (vignetteScale_ == 16.0f && vignetteExponent_ == 0.8f)
-        vignetteType = 1;
-      else if (vignetteScale_ == 16.0f && vignetteExponent_ == 1.5f)
-        vignetteType = 2;
-      else if (vignetteScale_ == 5.0f && vignetteExponent_ == 1.2f)
-        vignetteType = 3;
-    }
-
-    const char *vignetteItems[] = {"Normal (Off)", "Mild", "Strong", "Pinhole",
-                                   "Custom"};
-    if (ImGui::Combo("Vignette", &vignetteType, vignetteItems,
-                     IM_ARRAYSIZE(vignetteItems))) {
-      useVignette_ = (vignetteType != 0);
-      if (vignetteType == 1) {
-        vignetteScale_ = 16.0f;
-        vignetteExponent_ = 0.8f;
-      } else if (vignetteType == 2) {
-        vignetteScale_ = 16.0f;
-        vignetteExponent_ = 1.5f;
-      } else if (vignetteType == 3) {
-        vignetteScale_ = 5.0f;
-        vignetteExponent_ = 1.2f;
+      vignetteType = vignetteCustom;
+      for (size_t i = 0; i < kVignettePresets.size(); ++i) {
+        if (vignetteScale_ == kVignettePresets[i].scale &&
+            vignetteExponent_ == kVignettePresets[i].exponent) {
+          vignetteType = static_cast<int>(i) + 1;
+          break;
+        }
       }
     }
-    if (vignetteType == 4) {
+
+    std::array<const char *, kVignettePresets.size() + 2> vignetteItems{};
+    vignetteItems.front() = "Normal (Off)";
+    for (size_t i = 0; i < kVignettePresets.size(); ++i) {
+      vignetteItems[i + 1] = kVignettePresets[i].name;
+    }
+    vignetteItems.back() = "Custom";
+    if (ImGui::Combo("Vignette", &vignetteType, vignetteItems.data(),
+                     static_cast<int>(vignetteItems.size()))) {
+      useVignette_ = (vignetteType != 0);
+      if (vignetteType > 0 && vignetteType < vignetteCustom) {
+        vignetteScale_ = kVignettePresets[vignetteType - 1].scale;
+        vignetteExponent_ = kVignettePresets[vignetteType - 1].exponent;
+      }
+    }
+    if (vignetteType == vignetteCustom) {
       ImGui::DragFloat("Scale", &vignetteScale_, 0.1f, 1.0f, 100.0f);
       ImGui::DragFloat("Exponent", &vignetteExponent_, 0.05f, 0.1f, 5.0f);
     }

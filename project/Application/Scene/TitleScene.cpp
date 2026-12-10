@@ -15,6 +15,7 @@
 #include "Renderer/TrailRenderer.h"
 #include "Scene/SceneManager.h"
 #include "Texture/TextureManager.h"
+#include <array>
 #include <cmath>
 
 // ImGuiを使用するためのインクルード
@@ -206,12 +207,12 @@ void TitleScene::Initialize(EngineBase *engine) {
   //===========================
   // オーディオファイルの読み込み
   //===========================
-  SoundManager::GetInstance()->Load("title_start",
-                                    "resources/Sounds/start.mp3");
-  SoundManager::GetInstance()->Load("start_wind",
-                                    "resources/Sounds/start_wind.mp3");
-  SoundManager::GetInstance()->Load("title_bgm",
-                                    "resources/Sounds/title_bgm.mp3");
+  static constexpr std::array<SoundManager::SoundAsset, 3> kSounds = {{
+      {"title_start", "resources/Sounds/start.mp3"},
+      {"start_wind", "resources/Sounds/start_wind.mp3"},
+      {"title_bgm", "resources/Sounds/title_bgm.mp3"},
+  }};
+  SoundManager::GetInstance()->Load(kSounds);
 
   //===========================
   // スプライト関係の初期化

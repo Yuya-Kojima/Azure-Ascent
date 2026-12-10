@@ -32,6 +32,9 @@ BYTE ToDIK(KeyCode k) {
   }
   return kDikTable[index];
 }
+
+// マウスのボタンごとの仮想キー番号（InputMouseState のボタンの番号と同じ順：0 左・1 右）
+constexpr int kMouseVirtualKeys[] = {VK_LBUTTON, VK_RBUTTON};
 } // namespace
 
 namespace {
@@ -65,31 +68,30 @@ inline void FillButtonsFromXInput(
 
   using B = InputPadState::PadButton;
 
-  out[static_cast<size_t>(B::A)] = (wButtons & XINPUT_GAMEPAD_A) != 0;
-  out[static_cast<size_t>(B::B)] = (wButtons & XINPUT_GAMEPAD_B) != 0;
-  out[static_cast<size_t>(B::X)] = (wButtons & XINPUT_GAMEPAD_X) != 0;
-  out[static_cast<size_t>(B::Y)] = (wButtons & XINPUT_GAMEPAD_Y) != 0;
-
-  out[static_cast<size_t>(B::LB)] =
-      (wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
-  out[static_cast<size_t>(B::RB)] =
-      (wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
-
-  out[static_cast<size_t>(B::Back)] = (wButtons & XINPUT_GAMEPAD_BACK) != 0;
-  out[static_cast<size_t>(B::Start)] = (wButtons & XINPUT_GAMEPAD_START) != 0;
-
-  out[static_cast<size_t>(B::LS)] = (wButtons & XINPUT_GAMEPAD_LEFT_THUMB) != 0;
-  out[static_cast<size_t>(B::RS)] =
-      (wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0;
-
-  out[static_cast<size_t>(B::DPadUp)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_UP) != 0;
-  out[static_cast<size_t>(B::DPadDown)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_DOWN) != 0;
-  out[static_cast<size_t>(B::DPadLeft)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_LEFT) != 0;
-  out[static_cast<size_t>(B::DPadRight)] =
-      (wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) != 0;
+  // パッドのボタンと、XInput の押下ビットの対応表
+  struct PadButtonBit {
+    B button; // ボタン
+    WORD bit; // XInput の wButtons の中のビット
+  };
+  static constexpr PadButtonBit kPadButtonBits[] = {
+      {B::A, XINPUT_GAMEPAD_A},
+      {B::B, XINPUT_GAMEPAD_B},
+      {B::X, XINPUT_GAMEPAD_X},
+      {B::Y, XINPUT_GAMEPAD_Y},
+      {B::LB, XINPUT_GAMEPAD_LEFT_SHOULDER},
+      {B::RB, XINPUT_GAMEPAD_RIGHT_SHOULDER},
+      {B::Back, XINPUT_GAMEPAD_BACK},
+      {B::Start, XINPUT_GAMEPAD_START},
+      {B::LS, XINPUT_GAMEPAD_LEFT_THUMB},
+      {B::RS, XINPUT_GAMEPAD_RIGHT_THUMB},
+      {B::DPadUp, XINPUT_GAMEPAD_DPAD_UP},
+      {B::DPadDown, XINPUT_GAMEPAD_DPAD_DOWN},
+      {B::DPadLeft, XINPUT_GAMEPAD_DPAD_LEFT},
+      {B::DPadRight, XINPUT_GAMEPAD_DPAD_RIGHT},
+  };
+  for (const PadButtonBit &entry : kPadButtonBits) {
+    out[static_cast<size_t>(entry.button)] = (wButtons & entry.bit) != 0;
+  }
 }
 
 } // namespace
@@ -180,9 +182,10 @@ void Input::UpdateKeyboard_() {
 }
 
 void Input::UpdateMouse_() {
-  char buttons[2];
-  buttons[0] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? 1 : 0;
-  buttons[1] = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ? 1 : 0;
+  char buttons[std::size(kMouseVirtualKeys)];
+  for (size_t i = 0; i < std::size(kMouseVirtualKeys); ++i) {
+    buttons[i] = (GetAsyncKeyState(kMouseVirtualKeys[i]) & 0x8000) ? 1 : 0;
+  }
 
   POINT p{};
   GetCursorPos(&p);

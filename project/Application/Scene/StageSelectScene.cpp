@@ -19,6 +19,7 @@
 #include "Scene/StageSelectReturn.h"
 #include "Scene/StageSelectReturnSky.h"
 #include "Texture/TextureManager.h"
+#include <array>
 
 #ifdef USE_IMGUI
 #include "Debug/ImGuiManager.h"
@@ -75,10 +76,11 @@ void StageSelectScene::Initialize(EngineBase *engine) {
   UIManager::GetInstance()->Load("resources/UI/StageSelectUI.json");
 
   // オーディオ読み込み
-  SoundManager::GetInstance()->Load("ui_decide",
-                                    "resources/Sounds/ui_decide.wav");
-  SoundManager::GetInstance()->Load("title_bgm",
-                                    "resources/Sounds/title_bgm.mp3");
+  static constexpr std::array<SoundManager::SoundAsset, 2> kSounds = {{
+      {"ui_decide", "resources/Sounds/ui_decide.wav"},
+      {"title_bgm", "resources/Sounds/title_bgm.mp3"},
+  }};
+  SoundManager::GetInstance()->Load(kSounds);
 
   // 出撃前の確認画面
   scoreConfig_.Load();

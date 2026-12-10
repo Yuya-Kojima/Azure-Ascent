@@ -53,6 +53,7 @@
 #include "Spawn/ZakoSpawner.h"
 #include "SkipHold.h"
 #include "Texture/TextureManager.h"
+#include <array>
 #include <filesystem>
 #include <fstream>
 
@@ -175,38 +176,26 @@ void GamePlayScene::PreloadResources(EngineBase *engine) {
         ModelManager::GetInstance()->FindModel(modelPath));
   }
 
-  // 効果音・BGM（読み込み済みなら何もしない）
-  SoundManager::GetInstance()->Load("boss_explosion",
-                                    "resources/Sounds/explosion.mp3");
-  SoundManager::GetInstance()->Load("laser_shot",
-                                    "resources/Sounds/laser_shot.wav");
-  SoundManager::GetInstance()->Load("lockon", "resources/Sounds/lockon.wav");
-  SoundManager::GetInstance()->Load("lockon_fire",
-                                    "resources/Sounds/lockon_fire.wav");
-  SoundManager::GetInstance()->Load("enemy_hit",
-                                    "resources/Sounds/enemy_hit.wav");
-  SoundManager::GetInstance()->Load("enemy_destroy",
-                                    "resources/Sounds/enemy_destroy.wav");
-  SoundManager::GetInstance()->Load("player_damage",
-                                    "resources/Sounds/player_damage.wav");
-  SoundManager::GetInstance()->Load("boss_charge",
-                                    "resources/Sounds/boss_charge.wav");
-  SoundManager::GetInstance()->Load("intercept_warn",
-                                    "resources/Sounds/intercept_warn.wav");
-  SoundManager::GetInstance()->Load("intercept_lock",
-                                    "resources/Sounds/intercept_lock.wav");
-  SoundManager::GetInstance()->Load("boss_counter",
-                                    "resources/Sounds/boss_counter.mp3");
-  SoundManager::GetInstance()->Load("ui_decide",
-                                    "resources/Sounds/ui_decide.wav");
-  SoundManager::GetInstance()->Load("stage_bgm",
-                                    "resources/Sounds/stage_bgm.mp3");
-  SoundManager::GetInstance()->Load("boss_bgm",
-                                    "resources/Sounds/boss_bgm.mp3");
-  SoundManager::GetInstance()->Load("victory_jingle",
-                                    "resources/Sounds/victory_jingle.mp3");
-  SoundManager::GetInstance()->Load("dragon_roar",
-                                    "resources/Sounds/dragon-cry2.mp3");
+  // 効果音・BGM の表（読み込み済みなら何もしない）
+  static constexpr std::array<SoundManager::SoundAsset, 16> kSounds = {{
+      {"boss_explosion", "resources/Sounds/explosion.mp3"},
+      {"laser_shot", "resources/Sounds/laser_shot.wav"},
+      {"lockon", "resources/Sounds/lockon.wav"},
+      {"lockon_fire", "resources/Sounds/lockon_fire.wav"},
+      {"enemy_hit", "resources/Sounds/enemy_hit.wav"},
+      {"enemy_destroy", "resources/Sounds/enemy_destroy.wav"},
+      {"player_damage", "resources/Sounds/player_damage.wav"},
+      {"boss_charge", "resources/Sounds/boss_charge.wav"},
+      {"intercept_warn", "resources/Sounds/intercept_warn.wav"},
+      {"intercept_lock", "resources/Sounds/intercept_lock.wav"},
+      {"boss_counter", "resources/Sounds/boss_counter.mp3"},
+      {"ui_decide", "resources/Sounds/ui_decide.wav"},
+      {"stage_bgm", "resources/Sounds/stage_bgm.mp3"},
+      {"boss_bgm", "resources/Sounds/boss_bgm.mp3"},
+      {"victory_jingle", "resources/Sounds/victory_jingle.mp3"},
+      {"dragon_roar", "resources/Sounds/dragon-cry2.mp3"},
+  }};
+  SoundManager::GetInstance()->Load(kSounds);
 }
 
 void GamePlayScene::Initialize(EngineBase *engine) {
@@ -1743,16 +1732,13 @@ void GamePlayScene::DrawEditorUI() {
       }
       s_wasUsingGizmo = isUsingGizmo;
 
-      // 3D空間へのゴーストの描画
-      engine_->GetLineRenderer()->DrawLine(ghostWorldPos - Vector3{1, 0, 0},
-                                           ghostWorldPos + Vector3{1, 0, 0},
-                                           {1, 0, 1, 1});
-      engine_->GetLineRenderer()->DrawLine(ghostWorldPos - Vector3{0, 1, 0},
-                                           ghostWorldPos + Vector3{0, 1, 0},
-                                           {1, 0, 1, 1});
-      engine_->GetLineRenderer()->DrawLine(ghostWorldPos - Vector3{0, 0, 1},
-                                           ghostWorldPos + Vector3{0, 0, 1},
-                                           {1, 0, 1, 1});
+      // 3D空間へのゴーストの描画（X・Y・Z の 3 本の軸で十字を描く）
+      static const std::array<Vector3, 3> kGhostAxes = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+      const Vector4 kGhostColor = {1, 0, 1, 1}; // マゼンタ
+      for (const Vector3 &axis : kGhostAxes) {
+        engine_->GetLineRenderer()->DrawLine(ghostWorldPos - axis, ghostWorldPos + axis,
+                                             kGhostColor);
+      }
     }
   }
 
@@ -2710,14 +2696,20 @@ void GamePlayScene::CountEnemyForScore(Enemy *enemy, float spawnTime) {
 }
 
 EnemySpawner &GamePlayScene::SelectSpawner(const std::string &prefabName) {
-  if (prefabName == kBossPrefabName_) {
-    return *bossSpawner_;
-  }
-  if (prefabName == kFortressPrefabName_) {
-    return *fortressSpawner_;
-  }
-  if (prefabName == kSerpentPrefabName_) {
-    return *serpentSpawner_;
+  // 出し方の名前と出し手の表（表にない名前は雑魚敵の出し手が出す）
+  struct NamedSpawner {
+    const std::string &prefabName; // 出し方の名前
+    EnemySpawner &spawner;         // その名前の敵を出す出し手
+  };
+  const std::array<NamedSpawner, 3> namedSpawners = {{
+      {kBossPrefabName_, *bossSpawner_},
+      {kFortressPrefabName_, *fortressSpawner_},
+      {kSerpentPrefabName_, *serpentSpawner_},
+  }};
+  for (const NamedSpawner &entry : namedSpawners) {
+    if (prefabName == entry.prefabName) {
+      return entry.spawner;
+    }
   }
   return *zakoSpawner_;
 }

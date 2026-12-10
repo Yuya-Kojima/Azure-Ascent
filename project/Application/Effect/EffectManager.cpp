@@ -28,6 +28,85 @@ constexpr DeathGroupSpec kDeathGroupSpecs[BigEnemyDeath::kLayerCount] = {
     {"resources/death_fire.png", 30000, IParticleEmitter::BlendMode::Premultiplied, IParticleEmitter::FireMode::Flame}, // 燃え続ける炎
 };
 constexpr float kDeathFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
+
+// エミッター 1 つぶんの初期値（大きさ・速さ・範囲は x・y・z に同じ値を入れる）
+struct EmitterSpec {
+  float halfSize;       // 発生範囲（AABB の半分）
+  int count;            // 一度に出す数
+  float baseVelocity;   // 初速
+  float velocityRandom; // 初速のばらつき（±）
+  float lifeMin;        // 最短寿命（秒）
+  float lifeMax;        // 最長寿命（秒）
+  float baseScale;      // 出たときの大きさ
+  float scaleRandom;    // 大きさのばらつき
+  float scaleVelocity;  // 1 秒あたりの大きさの変化
+  Vector4 color;        // 色
+  bool isConverge;      // 発生位置から中心へ向かって飛ぶか
+};
+
+// ボス：通常弾の予兆。広い範囲から中心へ吸い込まれ、着く頃に縮んで消える赤・オレンジの光
+const EmitterSpec kBossTelegraphSpec = {40.0f, 1, 0.0f, 0.0f, 0.5f, 0.5f,
+                                        3.0f, 2.0f, -3.0f, {5.0f, 1.0f, 0.2f, 1.0f}, true};
+// ボス：攻撃時。一瞬で膨らむ白・黄色のフラッシュ
+const EmitterSpec kBossBurstSpec = {0.0f, 1, 0.0f, 0.0f, 0.3f, 0.3f,
+                                    10.0f, 0.0f, 400.0f, {4.0f, 3.0f, 1.0f, 0.8f}, false};
+// 雑魚敵：死亡時のコア
+const EmitterSpec kDeathCoreSpec = {0.0f, 1, 0.0f, 0.0f, 0.5f, 0.5f,
+                                    20.0f, 0.0f, -20.0f, {1.0f, 0.8f, 0.8f, 1.0f}, false};
+// 雑魚敵：死亡時に散る火花
+const EmitterSpec kDeathFlareSpec = {0.5f, 40, -30.0f, 30.0f, 0.4f, 0.6f,
+                                     0.8f, 0.0f, -1.0f, {2.0f, 0.6f, 0.1f, 1.0f}, false};
+// 雑魚敵：死亡時のリング衝撃波
+const EmitterSpec kDeathRingSpec = {0.0f, 1, 0.0f, 0.0f, 0.7f, 0.7f,
+                                    0.1f, 0.0f, 80.0f, {2.0f, 0.2f, 0.1f, 1.0f}, false};
+// ホーミング弾の着弾のグリント
+const EmitterSpec kHitGlintSpec = {0.0f, 1, 0.0f, 0.0f, 0.2f, 0.2f,
+                                   32.0f, 0.0f, -10.0f, {1.0f, 1.0f, 1.0f, 1.0f}, false};
+
+/// <summary>
+/// spec の初期値で、group へ粒を出すエミッターを作る（中心は原点、出すのは手動）
+/// </summary>
+std::unique_ptr<ParticleEmitter> CreateEmitter(IParticleEmitter *group, const EmitterSpec &spec) {
+  const auto uniform = [](float v) { return Vector3{v, v, v}; };
+  auto emitter = std::make_unique<ParticleEmitter>(
+      group, Vector3{0.0f, 0.0f, 0.0f}, uniform(spec.halfSize), spec.count, 0.0f,
+      uniform(spec.baseVelocity), uniform(spec.velocityRandom), spec.lifeMin, spec.lifeMax);
+  emitter->SetBaseScale(uniform(spec.baseScale));
+  emitter->SetScaleRandom(uniform(spec.scaleRandom));
+  emitter->SetScaleVelocity(uniform(spec.scaleVelocity));
+  emitter->SetColor(spec.color);
+  emitter->SetIsConverge(spec.isConverge);
+  return emitter;
+}
+
+// 着弾・撃破の演出 1 種類ぶんの名前とテスト再生の色
+struct EffectTypeInfo {
+  const char *key;   // EffectsConfig.json のキー
+  const char *label; // ImGui の選択肢の名前
+  Vector4 testColor; // ImGui のテスト再生で使う色
+};
+// 着弾・撃破の演出の名前の表。EffectType の並びと同じ
+const std::array<EffectTypeInfo, static_cast<size_t>(EffectType::Count)> kEffectTypeInfos = {{
+    {"HitSpark", "HitSpark (通常弾着弾)", {2.0f, 1.4f, 0.4f, 1.0f}},              // オレンジの火花
+    {"HomingHit", "HomingHit (ホーミング着弾グリント)", {0.6f, 2.5f, 4.0f, 1.0f}}, // 明るいシアンブルー
+    {"EnemyDeath", "EnemyDeath (大爆発)", {1.0f, 0.6f, 0.2f, 1.0f}},
+    {"EnemyDeathSimple", "EnemyDeathSimple (中爆発)", {1.0f, 0.6f, 0.2f, 1.0f}},
+    {"MuzzleRing", "MuzzleRing (急発進リング)", {1.0f, 1.0f, 1.0f, 1.0f}},
+}};
+
+// 着弾・撃破の演出の既定値。EffectType の並びと同じ（ファイルにある値で上書きする）
+const std::array<EffectPresetConfig, static_cast<size_t>(EffectType::Count)> kDefaultEffectPresets = {{
+    // HitSpark（通常弾の着弾）
+    {{true, 12.0f, -20.0f, 0.25f}, {true, 16, 1.2f, -1.0f, 22.0f, 0.25f, 0.40f}, {true, 1, 0.2f, 50.0f, 0.20f}, false},
+    // HomingHit（ホーミング弾の着弾）：0.2 秒残る十字のグリント・8 本の速い火花・0.16 秒で大きく広がるリング
+    {{true, 32.0f, -10.0f, 0.20f}, {true, 8, 1.2f, -1.5f, 40.0f, 0.15f, 0.25f}, {true, 1, 0.50f, 90.0f, 0.16f}, false},
+    // EnemyDeath（雑魚敵の撃破）
+    {{true, 20.0f, -20.0f, 0.50f}, {true, 40, 0.8f, -1.0f, 30.0f, 0.40f, 0.60f}, {true, 1, 0.1f, 80.0f, 0.70f}, true},
+    // EnemyDeathSimple（雑魚敵の撃破・中）
+    {{true, 30.0f, -20.0f, 0.50f}, {true, 30, 2.5f, -1.0f, 20.0f, 0.40f, 0.60f}, {false, 0, 0.1f, 0.0f, 0.0f}, false},
+    // MuzzleRing（急発進のリング 3 重）
+    {{false, 0.0f, 0.0f, 0.0f}, {false, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, {true, 3, 0.2f, 15.0f, 0.50f}, false},
+}};
 } // namespace
 
 EffectManager *EffectManager::GetInstance() {
@@ -53,79 +132,17 @@ void EffectManager::Initialize() {
     ClearParticleGroups();
   }
 
-  // ==========================================
-  // ボス用エフェクト
-  // ==========================================
+  // ボス：通常弾の予兆・攻撃時
+  bossTelegraphNormalEmitter_ =
+      CreateEmitter(bossTelegraphNormalParticleGroup_.get(), kBossTelegraphSpec);
+  bossBurstEmitter_ = CreateEmitter(bossBurstParticleGroup_.get(), kBossBurstSpec);
 
-  // 通常弾の予兆
-  bossTelegraphNormalEmitter_ = std::make_unique<ParticleEmitter>(
-      bossTelegraphNormalParticleGroup_.get(), Vector3{0.0f, 0.0f, 0.0f},
-      Vector3{0.0f, 0.0f, 0.0f}, 1, 0.0f, Vector3{0.0f, 0.0f, 0.0f},
-      Vector3{0.0f, 0.0f, 0.0f}, 0.5f, 0.5f);                    // 寿命0.5秒
-  bossTelegraphNormalEmitter_->SetBaseScale({3.0f, 3.0f, 3.0f}); // 小さめ
-  bossTelegraphNormalEmitter_->SetScaleRandom({2.0f, 2.0f, 2.0f});
-  bossTelegraphNormalEmitter_->SetColor(
-      {5.0f, 1.0f, 0.2f, 1.0f}); // 赤・オレンジ系の強い光
-  bossTelegraphNormalEmitter_->SetScaleVelocity(
-      {-3.0f, -3.0f, -3.0f}); // 中心に到達する頃には消えるように縮小
-  bossTelegraphNormalEmitter_->SetHalfSize(
-      {40.0f, 40.0f, 40.0f}); // 広い範囲から発生
-  bossTelegraphNormalEmitter_->SetIsConverge(
-      true); // 発生位置から中心に向かって飛ぶ
-
-  // 攻撃時エフェクト
-  bossBurstEmitter_ = std::make_unique<ParticleEmitter>(
-      bossBurstParticleGroup_.get(), Vector3{0.0f, 0.0f, 0.0f},
-      Vector3{0.0f, 0.0f, 0.0f}, 1, 0.0f, Vector3{0.0f, 0.0f, 0.0f},
-      Vector3{0.0f, 0.0f, 0.0f}, 0.3f, 0.3f); // 発散エフェクトの寿命
-  bossBurstEmitter_->SetBaseScale({10.0f, 10.0f, 10.0f}); // 最初は小さめ
-  bossBurstEmitter_->SetColor(
-      {4.0f, 3.0f, 1.0f, 0.8f}); // 強い白・黄色系でフラッシュ
-  bossBurstEmitter_->SetScaleVelocity(
-      {400.0f, 400.0f, 400.0f}); // 超高速で膨張する（発散）
-
-  // ==========================================
-  // 雑魚敵用エフェクト
-  // ==========================================
-
-  // 死亡時エフェクト
+  // 雑魚敵：着弾・死亡時（同時に出せる数だけ作る）
   for (int i = 0; i < kMaxHitEffects; ++i) {
-
-    // 1. コア
-    deathCoreEmitters_[i] = std::make_unique<ParticleEmitter>(
-        hitCoreParticleGroups_[i].get(), Vector3{0.0f, 0.0f, 0.0f},
-        Vector3{0.0f, 0.0f, 0.0f}, 1, 0.0f, Vector3{0.0f, 0.0f, 0.0f},
-        Vector3{0.0f, 0.0f, 0.0f}, 0.5f, 0.5f);
-    deathCoreEmitters_[i]->SetBaseScale({20.0f, 20.0f, 20.0f});
-    deathCoreEmitters_[i]->SetColor({1.0f, 0.8f, 0.8f, 1.0f});
-    deathCoreEmitters_[i]->SetScaleVelocity({-20.0f, -20.0f, -20.0f});
-
-    // 2. フレア
-    deathFlareEmitters_[i] = std::make_unique<ParticleEmitter>(
-        hitFlareParticleGroups_[i].get(), Vector3{0.0f, 0.0f, 0.0f},
-        Vector3{0.5f, 0.5f, 0.5f}, 40, 0.0f, Vector3{-30.0f, -30.0f, -30.0f},
-        Vector3{30.0f, 30.0f, 30.0f}, 0.4f, 0.6f);
-    deathFlareEmitters_[i]->SetBaseScale({0.8f, 0.8f, 0.8f});
-    deathFlareEmitters_[i]->SetColor({2.0f, 0.6f, 0.1f, 1.0f});
-    deathFlareEmitters_[i]->SetScaleVelocity({-1.0f, -1.0f, -1.0f});
-
-    // 3. リング衝撃波
-    deathRingEmitters_[i] = std::make_unique<ParticleEmitter>(
-        hitRingParticleGroups_[i].get(), Vector3{0.0f, 0.0f, 0.0f},
-        Vector3{0.0f, 0.0f, 0.0f}, 1, 0.0f, Vector3{0.0f, 0.0f, 0.0f},
-        Vector3{0.0f, 0.0f, 0.0f}, 0.7f, 0.7f);
-    deathRingEmitters_[i]->SetBaseScale({0.1f, 0.1f, 0.1f});
-    deathRingEmitters_[i]->SetColor({2.0f, 0.2f, 0.1f, 1.0f});
-    deathRingEmitters_[i]->SetScaleVelocity({80.0f, 80.0f, 80.0f});
-
-    // 4. ホーミング用グリントエミッター
-    hitGlintEmitters_[i] = std::make_unique<ParticleEmitter>(
-        hitGlintParticleGroups_[i].get(), Vector3{0.0f, 0.0f, 0.0f},
-        Vector3{0.0f, 0.0f, 0.0f}, 1, 0.0f, Vector3{0.0f, 0.0f, 0.0f},
-        Vector3{0.0f, 0.0f, 0.0f}, 0.20f, 0.20f);
-    hitGlintEmitters_[i]->SetBaseScale({32.0f, 32.0f, 32.0f});
-    hitGlintEmitters_[i]->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-    hitGlintEmitters_[i]->SetScaleVelocity({-10.0f, -10.0f, -10.0f});
+    deathCoreEmitters_[i] = CreateEmitter(hitCoreParticleGroups_[i].get(), kDeathCoreSpec);
+    deathFlareEmitters_[i] = CreateEmitter(hitFlareParticleGroups_[i].get(), kDeathFlareSpec);
+    deathRingEmitters_[i] = CreateEmitter(hitRingParticleGroups_[i].get(), kDeathRingSpec);
+    hitGlintEmitters_[i] = CreateEmitter(hitGlintParticleGroups_[i].get(), kHitGlintSpec);
   }
 }
 
@@ -524,16 +541,8 @@ void EffectManager::DrawEditorUI(RailCamera *railCamera) {
       const ICamera::WorldAxes cameraAxes = railCamera->GetWorldAxes();
       Vector3 testPos = cameraAxes.position + cameraAxes.forward * 25.0f;
 
-      EffectType selectedType = static_cast<EffectType>(selectedEffectIndex_);
-      Vector4 testColor = {1.0f, 1.0f, 1.0f, 1.0f};
-      if (selectedType == EffectType::HitSpark) {
-        testColor = {2.0f, 1.4f, 0.4f, 1.0f}; // 通常弾用：オレンジ火花
-      } else if (selectedType == EffectType::HomingHit) {
-        testColor = {0.6f, 2.5f, 4.0f, 1.0f}; // ホーミング用：高輝度シアンブルーム
-      } else if (selectedType == EffectType::EnemyDeath || selectedType == EffectType::EnemyDeathSimple) {
-        testColor = {1.0f, 0.6f, 0.2f, 1.0f};
-      }
-      PlayEffect(selectedType, testPos, testColor);
+      PlayEffect(static_cast<EffectType>(selectedEffectIndex_), testPos,
+                 kEffectTypeInfos[selectedEffectIndex_].testColor);
     }
   }
   ImGui::PopStyleColor();
@@ -541,14 +550,12 @@ void EffectManager::DrawEditorUI(RailCamera *railCamera) {
   ImGui::Spacing();
 
   // エフェクト選択
-  const char *effectNames[] = {
-      "HitSpark (通常弾着弾)",
-      "HomingHit (ホーミング着弾グリント)",
-      "EnemyDeath (大爆発)",
-      "EnemyDeathSimple (中爆発)",
-      "MuzzleRing (急発進リング)"
-  };
-  ImGui::Combo((const char *)u8"対象エフェクト", &selectedEffectIndex_, effectNames, IM_ARRAYSIZE(effectNames));
+  std::array<const char *, static_cast<size_t>(EffectType::Count)> effectNames{};
+  for (size_t i = 0; i < kEffectTypeInfos.size(); ++i) {
+    effectNames[i] = kEffectTypeInfos[i].label;
+  }
+  ImGui::Combo((const char *)u8"対象エフェクト", &selectedEffectIndex_, effectNames.data(),
+               static_cast<int>(effectNames.size()));
 
   if (selectedEffectIndex_ >= 0 && selectedEffectIndex_ < static_cast<int>(EffectType::Count)) {
     auto &preset = effectConfigs_[selectedEffectIndex_];
@@ -651,7 +658,6 @@ void EffectManager::LoadShockwaveConfig() {
 
 void EffectManager::SaveEffectsConfig() {
   nlohmann::json root;
-  const char *keys[] = {"HitSpark", "HomingHit", "EnemyDeath", "EnemyDeathSimple", "MuzzleRing"};
 
   for (size_t i = 0; i < static_cast<size_t>(EffectType::Count); ++i) {
     const auto &preset = effectConfigs_[i];
@@ -678,7 +684,7 @@ void EffectManager::SaveEffectsConfig() {
     item["ring"]["expandSpeed"] = preset.ring.expandSpeed;
     item["ring"]["life"] = preset.ring.life;
 
-    root[keys[i]] = item;
+    root[kEffectTypeInfos[i].key] = item;
   }
 
   if (SaveJsonFile("resources/config/EffectsConfig.json", root)) {
@@ -687,47 +693,8 @@ void EffectManager::SaveEffectsConfig() {
 }
 
 void EffectManager::LoadEffectsConfig() {
-  // デフォルト値設定
-  // 1. HitSpark (通常弾着弾)
-  {
-    auto &p = effectConfigs_[static_cast<size_t>(EffectType::HitSpark)];
-    p.enableShockwave = false;
-    p.core = {true, 12.0f, -20.0f, 0.25f};
-    p.flare = {true, 16, 1.2f, -1.0f, 22.0f, 0.25f, 0.40f};
-    p.ring = {true, 1, 0.2f, 50.0f, 0.20f};
-  }
-  // 2. HomingHit (ホーミング弾着弾：太く鋭い十字グリント＋極少数の高速火花＋高速プラズマリング)
-  {
-    auto &p = effectConfigs_[static_cast<size_t>(EffectType::HomingHit)];
-    p.enableShockwave = false;
-    p.core = {true, 32.0f, -10.0f, 0.20f};                 // 0.20秒持続し、十字のシルエットが目に残る
-    p.flare = {true, 8, 1.2f, -1.5f, 40.0f, 0.15f, 0.25f}; // 8本の高速火花
-    p.ring = {true, 1, 0.50f, 90.0f, 0.16f};               // 0.16秒で特大拡散するリング
-  }
-  // 3. EnemyDeath
-  {
-    auto &p = effectConfigs_[static_cast<size_t>(EffectType::EnemyDeath)];
-    p.enableShockwave = true;
-    p.core = {true, 20.0f, -20.0f, 0.50f};
-    p.flare = {true, 40, 0.8f, -1.0f, 30.0f, 0.40f, 0.60f};
-    p.ring = {true, 1, 0.1f, 80.0f, 0.70f};
-  }
-  // 4. EnemyDeathSimple
-  {
-    auto &p = effectConfigs_[static_cast<size_t>(EffectType::EnemyDeathSimple)];
-    p.enableShockwave = false;
-    p.core = {true, 30.0f, -20.0f, 0.50f};
-    p.flare = {true, 30, 2.5f, -1.0f, 20.0f, 0.40f, 0.60f};
-    p.ring = {false, 0, 0.1f, 0.0f, 0.0f};
-  }
-  // 5. MuzzleRing
-  {
-    auto &p = effectConfigs_[static_cast<size_t>(EffectType::MuzzleRing)];
-    p.enableShockwave = false;
-    p.core = {false, 0.0f, 0.0f, 0.0f};
-    p.flare = {false, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    p.ring = {true, 3, 0.2f, 15.0f, 0.50f};
-  }
+  // 既定値を入れてから、ファイルにある値で上書きする
+  effectConfigs_ = kDefaultEffectPresets;
 
   // ファイルから上書きロード
   std::ifstream file("resources/config/EffectsConfig.json");
@@ -735,10 +702,9 @@ void EffectManager::LoadEffectsConfig() {
     nlohmann::json root;
     try {
       file >> root;
-      const char *keys[] = {"HitSpark", "HomingHit", "EnemyDeath", "EnemyDeathSimple", "MuzzleRing"};
 
       for (size_t i = 0; i < static_cast<size_t>(EffectType::Count); ++i) {
-        const char *key = keys[i];
+        const char *key = kEffectTypeInfos[i].key;
         if (root.contains(key)) {
           auto &preset = effectConfigs_[i];
           const auto &item = root[key];

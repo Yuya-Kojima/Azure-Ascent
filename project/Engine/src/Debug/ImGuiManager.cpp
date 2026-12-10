@@ -136,14 +136,24 @@ void ImGuiManager::Begin() {
 
           ImGuiID dock_id_right_bottom = ImGui::DockBuilderSplitNode(dock_id_right, ImGuiDir_Down, 0.5f, nullptr, &dock_id_right);
 
-          ImGui::DockBuilderDockWindow("Main Toolbar", dock_id_top);
-          ImGui::DockBuilderDockWindow("Game View", dock_main_id);
-          ImGui::DockBuilderDockWindow("Hierarchy", dock_id_left);
-          ImGui::DockBuilderDockWindow("Inspector", dock_id_right);
-          ImGui::DockBuilderDockWindow("World Settings", dock_id_right_bottom);
-          ImGui::DockBuilderDockWindow("Project", dock_id_bottom);
-          ImGui::DockBuilderDockWindow("Timeline & Sequencer", dock_id_bottom);
-          ImGui::DockBuilderDockWindow("Console", dock_id_bottom);
+          // ウィンドウ名と、そのウィンドウを置く区画の対応表
+          struct WindowDock {
+              const char* windowName; // ウィンドウ名
+              ImGuiID dockId;         // 置く区画
+          };
+          const WindowDock windowDocks[] = {
+              {"Main Toolbar", dock_id_top},
+              {"Game View", dock_main_id},
+              {"Hierarchy", dock_id_left},
+              {"Inspector", dock_id_right},
+              {"World Settings", dock_id_right_bottom},
+              {"Project", dock_id_bottom},
+              {"Timeline & Sequencer", dock_id_bottom},
+              {"Console", dock_id_bottom},
+          };
+          for (const WindowDock& entry : windowDocks) {
+              ImGui::DockBuilderDockWindow(entry.windowName, entry.dockId);
+          }
           
           ImGui::DockBuilderFinish(dockspace_id);
       }

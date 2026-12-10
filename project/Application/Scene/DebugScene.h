@@ -14,6 +14,7 @@
 #include "Scene/BaseScene.h"
 #include "Scene/LevelData.h"
 #include "Sprite/Sprite.h"
+#include <array>
 #include <memory>
 #include <vector>
 #include "Camera/RailCamera.h"
@@ -269,8 +270,7 @@ private: // メンバ変数(システム用)
   //========================
   // PostProcess用
   //========================
-  uint32_t noise0TextureIndex_ = 0;
-  uint32_t noise1TextureIndex_ = 0;
+  std::array<uint32_t, 2> noiseTextureIndices_{}; // ディゾルブの模様の画像の SRV 番号（kNoiseTextures の並び）
   int useNoiseTextureType_ = 0;
   float elapsedTime_ = 0.0f;
 };

@@ -2,6 +2,8 @@
 #include <cassert>
 #include <cstring>
 #include <fstream>
+#include <span>
+#include <string>
 #include <unordered_map>
 #include <vector>
 #include <xaudio2.h>
@@ -32,6 +34,12 @@ public:
     }
   };
 
+  // 読み込む音 1 つぶん
+  struct SoundAsset {
+    const char *key;  // 鳴らすときに使う名前
+    const char *path; // 音のファイル
+  };
+
   /// <summary>
   /// インスタンス取得
   /// </summary>
@@ -53,6 +61,10 @@ public:
   void Update();
 
   void Load(const std::string &key, const std::string &filename);
+  /// <summary>
+  /// 表の音を順に読み込む（読み込み済みの名前は飛ばす）
+  /// </summary>
+  void Load(std::span<const SoundAsset> assets);
   void Unload(const std::string &key);
 
   void PlaySE(const std::string &key, float volume = 1.0f, float pitchRatio = 1.0f);

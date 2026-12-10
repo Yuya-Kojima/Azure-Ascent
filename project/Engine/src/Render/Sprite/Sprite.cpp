@@ -3,6 +3,8 @@
 #include "Math/MathUtil.h"
 #include "Renderer/SpriteRenderer.h"
 #include "Texture/TextureManager.h"
+#include <algorithm>
+#include <array>
 
 std::unique_ptr<Sprite> Sprite::Create(SpriteRenderer *spriteRenderer,
                                        const std::string &textureFilePath,
@@ -266,12 +268,9 @@ void Sprite::CreateVertexData() {
   assert(indexData);
 
   // インデックスリソースにデータを書き込む(6点分)
-  indexData[0] = 0; // 左下
-  indexData[1] = 1; // 左上
-  indexData[2] = 2; // 右下
-  indexData[3] = 1;
-  indexData[4] = 3; // 右上
-  indexData[5] = 2;
+  // 頂点の番号は 0 左下・1 左上・2 右下・3 右上。三角形 2 枚ぶん
+  constexpr std::array<uint32_t, 6> kQuadIndices = {0, 1, 2, 1, 3, 2};
+  std::copy(kQuadIndices.begin(), kQuadIndices.end(), indexData);
 }
 
 void Sprite::CreateMaterialData() {

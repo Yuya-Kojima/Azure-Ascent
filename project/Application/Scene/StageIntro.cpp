@@ -30,6 +30,23 @@ CaptionCard::Settings MakeObjectiveCardSettings() {
   settings.lowerY = 150.0f;
   return settings;
 }
+
+// 雲の粒の出し方 1 つぶんの決まった値（大きさは x・y・z に同じ値を入れる）
+struct CloudPuffSpec {
+  uint32_t count;         // 一度に出す数
+  Vector3 velocityRandom; // 初速のばらつき（±）
+  float lifeMin;          // 最短寿命（秒）
+  float lifeMax;          // 最長寿命（秒）
+  float baseScale;        // 生まれたときの大きさ
+  float scaleRandom;      // 大きさのばらつき
+  float scaleVelocity;    // 1 秒あたりに広がる量
+};
+// 突き破った瞬間：一度にたくさん、大きくはね上げる
+const CloudPuffSpec kBurstPuff = {36, {3.0f, 2.0f, 3.0f}, 0.5f, 1.0f, 0.4f, 0.5f, 2.5f};
+// 盛り上がり：細い湯気を 1 粒ずつ
+const CloudPuffSpec kSwellPuff = {1, {0.5f, 0.8f, 0.5f}, 0.4f, 0.7f, 0.4f, 0.3f, 1.2f};
+// 突き破った直後：上昇するドラゴンの後ろに 2 粒ずつ
+const CloudPuffSpec kTrailPuff = {2, {0.8f, 0.8f, 0.8f}, 0.3f, 0.5f, 0.3f, 0.3f, 1.0f};
 } // namespace
 
 StageIntro::StageIntro() : camera_(std::make_unique<GameCamera>()) {}
@@ -482,9 +499,24 @@ void StageIntro::EmitCloudParticles() {
 
   // 粒は小さく生んで広げる（不透明度は生まれたときが最大で、寿命に合わせて下がる）
   // 速さには、カメラから遠ざかる向き（awayFromCamera_）を乱れの幅より大きく入れる
-  ParticleEmitDesc desc{};
-  desc.color = {puffColor_.x, puffColor_.y, puffColor_.z, 1.0f};
-  desc.rotateRandom = {0.0f, 0.0f, kFullTurn};
+  // spec の決まった値に、場面ごとに計算した位置・出る範囲・初速を足して粒を出す
+  const auto emitPuff = [&](const CloudPuffSpec &spec, const Vector3 &position,
+                            const Vector3 &spawnRandom, const Vector3 &baseVelocity) {
+    ParticleEmitDesc desc{};
+    desc.color = {puffColor_.x, puffColor_.y, puffColor_.z, 1.0f};
+    desc.rotateRandom = {0.0f, 0.0f, kFullTurn};
+    desc.position = position;
+    desc.count = spec.count;
+    desc.spawnRandom = spawnRandom;
+    desc.baseVelocity = baseVelocity;
+    desc.velocityRandom = spec.velocityRandom;
+    desc.lifeMin = spec.lifeMin;
+    desc.lifeMax = spec.lifeMax;
+    desc.baseScale = {spec.baseScale, spec.baseScale, spec.baseScale};
+    desc.scaleRandom = {spec.scaleRandom, spec.scaleRandom, spec.scaleRandom};
+    desc.scaleVelocity = {spec.scaleVelocity, spec.scaleVelocity, spec.scaleVelocity};
+    cloudParticles_->Emit(desc);
+  };
 
   if (!hasBurst_ && timer_ >= burstTime_) {
     //===========================
@@ -493,17 +525,8 @@ void StageIntro::EmitCloudParticles() {
     const float kAwaySpeed = 4.0f; // カメラから遠ざかる速さ
     const float kUpSpeed = 6.0f;   // 上へ向かう速さ
     hasBurst_ = true;
-    desc.position = burstPos_;
-    desc.count = 36;
-    desc.spawnRandom = {1.5f, 0.2f, 1.5f};
-    desc.baseVelocity = awayFromCamera_ * kAwaySpeed + kWorldUp * kUpSpeed;
-    desc.velocityRandom = {3.0f, 2.0f, 3.0f};
-    desc.lifeMin = 0.5f;
-    desc.lifeMax = 1.0f;
-    desc.baseScale = {0.4f, 0.4f, 0.4f};
-    desc.scaleRandom = {0.5f, 0.5f, 0.5f};
-    desc.scaleVelocity = {2.5f, 2.5f, 2.5f};
-    cloudParticles_->Emit(desc);
+    emitPuff(kBurstPuff, burstPos_, {1.5f, 0.2f, 1.5f},
+             awayFromCamera_ * kAwaySpeed + kWorldUp * kUpSpeed);
   } else if (timer_ >= swellStartTime && timer_ < burstTime_) {
     //===========================
     // S4 盛り上がり：突き破る点から細い湯気が立ちのぼり、だんだん広く・速くなる
@@ -511,35 +534,16 @@ void StageIntro::EmitCloudParticles() {
     const float kAwaySpeed = 1.0f; // カメラから遠ざかる速さ
     float swell = (timer_ - swellStartTime) / swellLeadSec_;
     float spread = 0.5f + 0.5f * swell;
-    desc.position = burstPos_;
-    desc.count = 1;
-    desc.spawnRandom = {spread, 0.0f, spread};
-    desc.baseVelocity =
-        awayFromCamera_ * kAwaySpeed + kWorldUp * (2.0f + 3.0f * swell);
-    desc.velocityRandom = {0.5f, 0.8f, 0.5f};
-    desc.lifeMin = 0.4f;
-    desc.lifeMax = 0.7f;
-    desc.baseScale = {0.4f, 0.4f, 0.4f};
-    desc.scaleRandom = {0.3f, 0.3f, 0.3f};
-    desc.scaleVelocity = {1.2f, 1.2f, 1.2f};
-    cloudParticles_->Emit(desc);
+    emitPuff(kSwellPuff, burstPos_, {spread, 0.0f, spread},
+             awayFromCamera_ * kAwaySpeed + kWorldUp * (2.0f + 3.0f * swell));
   } else if (hasBurst_ && timer_ < burstTime_ + kTrailSec) {
     //===========================
     // 突き破った直後：上昇するドラゴンの後ろ（下側）に雲の粒を引く
     //===========================
     const float kAwaySpeed = 1.5f; // カメラから遠ざかる速さ
     const float kFallSpeed = 3.0f; // 下へ落ちる速さ
-    desc.position = dragonPos_ - kWorldUp * kTailDistance;
-    desc.count = 2;
-    desc.spawnRandom = {0.5f, 0.5f, 0.5f};
-    desc.baseVelocity = awayFromCamera_ * kAwaySpeed - kWorldUp * kFallSpeed;
-    desc.velocityRandom = {0.8f, 0.8f, 0.8f};
-    desc.lifeMin = 0.3f;
-    desc.lifeMax = 0.5f;
-    desc.baseScale = {0.3f, 0.3f, 0.3f};
-    desc.scaleRandom = {0.3f, 0.3f, 0.3f};
-    desc.scaleVelocity = {1.0f, 1.0f, 1.0f};
-    cloudParticles_->Emit(desc);
+    emitPuff(kTrailPuff, dragonPos_ - kWorldUp * kTailDistance, {0.5f, 0.5f, 0.5f},
+             awayFromCamera_ * kAwaySpeed - kWorldUp * kFallSpeed);
   }
 }
 

@@ -390,14 +390,15 @@ void Dx12Core::InitializeDevice() {
 
   if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
 
-    // ヤバいエラー時に止まる
-    infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
-
-    // エラー時に止まる
-    infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
-
-    // 警告時に止まる
-    infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, true);
+    // この重大度のメッセージが出たら止まる（ヤバいエラー・エラー・警告）
+    const D3D12_MESSAGE_SEVERITY breakSeverities[] = {
+        D3D12_MESSAGE_SEVERITY_CORRUPTION,
+        D3D12_MESSAGE_SEVERITY_ERROR,
+        D3D12_MESSAGE_SEVERITY_WARNING,
+    };
+    for (D3D12_MESSAGE_SEVERITY severity : breakSeverities) {
+      infoQueue->SetBreakOnSeverity(severity, true);
+    }
 
     // 抑制するメッセージのID
     D3D12_MESSAGE_ID denyIds[] = {

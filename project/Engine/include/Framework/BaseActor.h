@@ -1,5 +1,6 @@
 #pragma once
 #include "Math/Transform.h"
+#include <array>
 #include <memory>
 #include <string>
 
@@ -13,22 +14,36 @@ enum class ActorTag {
     ShotTarget  // ロックオンはできず、通常ショットの狙いの助けだけが効く相手
 };
 
+// 目印 1 つぶんの名前（Prefab の JSON に書く文字列）
+struct ActorTagName {
+    ActorTag tag;     // 目印
+    const char* name; // JSON に書く名前
+};
+
+// 目印と名前の表（表にない名前・目印は Untagged として扱う）
+inline constexpr std::array<ActorTagName, 5> kActorTagNames = {{
+    {ActorTag::Untagged, "Untagged"},
+    {ActorTag::Player, "Player"},
+    {ActorTag::Enemy, "Enemy"},
+    {ActorTag::LockOnTarget, "LockOnTarget"},
+    {ActorTag::ShotTarget, "ShotTarget"},
+}};
+
 inline std::string ActorTagToString(ActorTag tag) {
-    switch(tag) {
-        case ActorTag::Player: return "Player";
-        case ActorTag::Enemy: return "Enemy";
-        case ActorTag::LockOnTarget: return "LockOnTarget";
-        case ActorTag::ShotTarget: return "ShotTarget";
-        case ActorTag::Untagged:
-        default: return "Untagged";
+    for (const ActorTagName& entry : kActorTagNames) {
+        if (entry.tag == tag) {
+            return entry.name;
+        }
     }
+    return "Untagged";
 }
 
 inline ActorTag StringToActorTag(const std::string& str) {
-    if (str == "Player") return ActorTag::Player;
-    if (str == "Enemy") return ActorTag::Enemy;
-    if (str == "LockOnTarget") return ActorTag::LockOnTarget;
-    if (str == "ShotTarget") return ActorTag::ShotTarget;
+    for (const ActorTagName& entry : kActorTagNames) {
+        if (str == entry.name) {
+            return entry.tag;
+        }
+    }
     return ActorTag::Untagged;
 }
 

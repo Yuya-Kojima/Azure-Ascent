@@ -79,11 +79,8 @@ private:
   FadeType type_ = FadeType::Solid;
   EasingType easing_ = EasingType::EaseOutCubic;
 
-  void ApplySolid_(float eased);
-  void ApplyWipeLeft_(float eased);
-  void ApplyWipeRight_(float eased);
-  void ApplyWipeUp_(float eased);
-  void ApplyWipeDown_(float eased);
+  // 板 1 枚で覆う遷移（Solid・Wipe）を、種類ごとの置き方の表で描く
+  void ApplyPlate_(float eased);
   void ApplyCloud_(float eased);
   bool IsCloudType_() const;
   void ApplyToSprite_();

@@ -11,6 +11,7 @@
 #include "Scene/ClearFlight.h"
 #include "../../externals/nlohmann/json.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -1039,26 +1040,29 @@ bool ClearSequence::GetTopView(Vector3 &translate, Vector3 &rotate) const {
 
 void ClearSequence::DrawImGui() {
 #ifdef USE_IMGUI
-  // 今の場面の名前
+  // 場面の終わりの時刻と名前の表（時刻の順）。どの場面も過ぎたら Result
+  struct SceneSpan {
+    float end;        // この場面が終わる時刻（秒）
+    const char *name; // 場面の名前
+  };
+  const std::array<SceneSpan, 9> sceneSpans = {{
+      {ApproachStart(), "0 Hit"},
+      {BlastStart(), "1 Break"},
+      {GatherStart(), "2 Blast"},
+      {PillarStart(), "3 Gather"},
+      {ConvergeStart(), "4 Pillar"},
+      {HoldStart(), "5 Converge"},
+      {BurstStart(), "6 Hold"},
+      {AfterglowStart(), "7 Burst"},
+      {ResultTime(), "8 Afterglow"},
+  }};
+  // 今の場面の名前（まだ終わっていない最初の場面）
   const char *scene = "Result";
-  if (timer_ < ApproachStart()) {
-    scene = "0 Hit";
-  } else if (timer_ < BlastStart()) {
-    scene = "1 Break";
-  } else if (timer_ < GatherStart()) {
-    scene = "2 Blast";
-  } else if (timer_ < PillarStart()) {
-    scene = "3 Gather";
-  } else if (timer_ < ConvergeStart()) {
-    scene = "4 Pillar";
-  } else if (timer_ < HoldStart()) {
-    scene = "5 Converge";
-  } else if (timer_ < BurstStart()) {
-    scene = "6 Hold";
-  } else if (timer_ < AfterglowStart()) {
-    scene = "7 Burst";
-  } else if (timer_ < ResultTime()) {
-    scene = "8 Afterglow";
+  for (const SceneSpan &span : sceneSpans) {
+    if (timer_ < span.end) {
+      scene = span.name;
+      break;
+    }
   }
   ImGui::Text("Time %.2f / %.2f  [%s]  scale %.2f", timer_, ResultTime(), scene,
               GetTimeScale());

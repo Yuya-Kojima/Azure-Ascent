@@ -4,7 +4,38 @@
 #include "Sprite/Sprite.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
+
+namespace {
+// 板 1 枚で画面を覆う遷移 1 種類ぶんの置き方
+struct PlateLayout {
+  Vector2 anchor;   // 板のアンカー。画面の同じ割合の位置に置く
+  bool growsWidth;  // 進行度に合わせて幅を伸ばすか
+  bool growsHeight; // 進行度に合わせて高さを伸ばすか
+  bool fadesAlpha;  // 進行度をそのまま不透明度にするか（しないときは不透明）
+};
+
+// 板で覆う遷移の表。Fade::FadeType の Solid〜WipeDown の並びと同じ
+constexpr std::array<PlateLayout, 5> kPlateLayouts = {{
+    {{0.0f, 0.0f}, false, false, true}, // Solid：全画面で不透明度を上げる
+    {{0.0f, 0.0f}, true, false, false}, // WipeLeft：左端を固定して右へ伸ばす
+    {{1.0f, 0.0f}, true, false, false}, // WipeRight：右端を固定して左へ伸ばす
+    {{0.0f, 1.0f}, false, true, false}, // WipeUp：下端を固定して上へ伸ばす
+    {{0.0f, 0.0f}, false, true, false}, // WipeDown：上端を固定して下へ伸ばす
+}};
+
+// 緩急なし（t をそのまま返す）
+float EaseLinear(float t) { return t; }
+
+// 緩急の種類ごとの関数の表。Fade::EasingType の並びと同じ
+constexpr std::array<float (*)(float), 4> kEasingFunctions = {
+    EaseLinear,     // Linear
+    EaseOutCubic,   // EaseOutCubic
+    EaseInOutCubic, // EaseInOutCubic
+    EaseOutQuint,   // EaseOutQuint
+};
+} // namespace
 
 void Fade::Initialize(SpriteRenderer *spriteRenderer,
                       const std::string &texturePath) {
@@ -168,73 +199,20 @@ Fade::Fade() = default;
 
 Fade::~Fade() = default;
 
-void Fade::ApplySolid_(float eased) {
-  sprite_->SetAnchorPoint({0.0f, 0.0f});
+void Fade::ApplyPlate_(float eased) {
+  const PlateLayout &layout = kPlateLayouts[static_cast<size_t>(type_)];
+  const float screenWidth = float(WindowSystem::kClientWidth);
+  const float screenHeight = float(WindowSystem::kClientHeight);
 
   Vector4 c = color_;
-  c.w = eased;
+  c.w = layout.fadesAlpha ? eased : 1.0f;
   sprite_->SetColor(c);
 
-  // フルスクリーン
-  sprite_->SetPosition({0.0f, 0.0f});
-  sprite_->SetSize(
-      {float(WindowSystem::kClientWidth), float(WindowSystem::kClientHeight)});
-}
-
-void Fade::ApplyWipeLeft_(float eased) {
-  sprite_->SetAnchorPoint({0.0f, 0.0f});
-
-  Vector4 c = color_;
-  c.w = 1.0f;
-  sprite_->SetColor(c);
-
-  float width = WindowSystem::kClientWidth * eased;
-
-  // 左上から右に伸びる
-  sprite_->SetPosition({0.0f, 0.0f});
-  sprite_->SetSize({width, float(WindowSystem::kClientHeight)});
-}
-
-void Fade::ApplyWipeRight_(float eased) {
-  Vector4 c = color_;
-  c.w = 1.0f;
-  sprite_->SetColor(c);
-
-  float w = float(WindowSystem::kClientWidth) * eased;
-  float h = float(WindowSystem::kClientHeight);
-
-  // 右上から左に伸びる（右端を固定）
-  sprite_->SetAnchorPoint({1.0f, 0.0f});
-  sprite_->SetPosition({float(WindowSystem::kClientWidth), 0.0f});
-  sprite_->SetSize({w, h});
-}
-
-void Fade::ApplyWipeUp_(float eased) {
-  Vector4 c = color_;
-  c.w = 1.0f;
-  sprite_->SetColor(c);
-
-  float w = float(WindowSystem::kClientWidth);
-  float h = float(WindowSystem::kClientHeight) * eased;
-
-  // 下から上に伸びる（下端を固定）
-  sprite_->SetAnchorPoint({0.0f, 1.0f});
-  sprite_->SetPosition({0.0f, float(WindowSystem::kClientHeight)});
-  sprite_->SetSize({w, h});
-}
-
-void Fade::ApplyWipeDown_(float eased) {
-  Vector4 c = color_;
-  c.w = 1.0f;
-  sprite_->SetColor(c);
-
-  float w = float(WindowSystem::kClientWidth);
-  float h = float(WindowSystem::kClientHeight) * eased;
-
-  // 上から下に伸びる
-  sprite_->SetAnchorPoint({0.0f, 0.0f});
-  sprite_->SetPosition({0.0f, 0.0f});
-  sprite_->SetSize({w, h});
+  // アンカーの点を画面の同じ割合の位置に置き、伸ばす辺だけ進行度を掛ける
+  sprite_->SetAnchorPoint(layout.anchor);
+  sprite_->SetPosition({screenWidth * layout.anchor.x, screenHeight * layout.anchor.y});
+  sprite_->SetSize({layout.growsWidth ? screenWidth * eased : screenWidth,
+                    layout.growsHeight ? screenHeight * eased : screenHeight});
 }
 
 void Fade::ApplyCloud_(float eased) {
@@ -274,44 +252,13 @@ void Fade::ApplyToSprite_() {
 
 float Fade::ApplyEasing_(float t, EasingType easing) {
   t = std::clamp(t, 0.0f, 1.0f);
-  switch (easing) {
-  case EasingType::Linear:
-    return t;
-  case EasingType::EaseOutCubic:
-    return EaseOutCubic(t);
-  case EasingType::EaseInOutCubic:
-    return EaseInOutCubic(t);
-  case EasingType::EaseOutQuint:
-    return EaseOutQuint(t);
-  }
-  return t;
+  return kEasingFunctions[static_cast<size_t>(easing)](t);
 }
 
 void Fade::ApplyByType_(float eased) {
-  switch (type_) {
-  case FadeType::Solid:
-    ApplySolid_(eased);
-    break;
-
-  case FadeType::WipeLeft:
-    ApplyWipeLeft_(eased);
-    break;
-
-  case FadeType::WipeRight:
-    ApplyWipeRight_(eased);
-    break;
-
-  case FadeType::WipeUp:
-    ApplyWipeUp_(eased);
-    break;
-
-  case FadeType::WipeDown:
-    ApplyWipeDown_(eased);
-    break;
-
-  case FadeType::Cloud:
-  case FadeType::CloudDescend:
+  if (IsCloudType_()) {
     ApplyCloud_(eased);
-    break;
+  } else {
+    ApplyPlate_(eased);
   }
 }

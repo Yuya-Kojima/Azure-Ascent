@@ -346,6 +346,12 @@ void SoundManager::Load(const std::string &key, const std::string &filename) {
   sounds_.emplace(key, std::move(sd));
 }
 
+void SoundManager::Load(std::span<const SoundAsset> assets) {
+  for (const SoundAsset &asset : assets) {
+    Load(asset.key, asset.path);
+  }
+}
+
 void SoundManager::Unload(const std::string &key) {
   auto it = sounds_.find(key);
   if (it == sounds_.end()) {

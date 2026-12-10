@@ -7,6 +7,7 @@
 #include "Render/Texture/TextureManager.h"
 #include "stb_truetype.h"
 #include <algorithm>
+#include <array>
 
 void Text::Initialize(SpriteRenderer *spriteRenderer,
                       const std::string &fontName) {
@@ -26,13 +27,12 @@ void Text::CreateBuffers() {
       dx12Core_->CreateBufferResource(sizeof(uint32_t) * kMaxCharacters * 6);
   indexResource->Map(0, nullptr, reinterpret_cast<void **>(&indexData));
 
+  // 1 文字の四角形の中の頂点の番号（0 左下・1 左上・2 右下・3 右上）。三角形 2 枚ぶん
+  constexpr std::array<uint32_t, 6> kQuadIndices = {0, 1, 2, 1, 3, 2};
   for (int i = 0; i < kMaxCharacters; ++i) {
-    indexData[i * 6 + 0] = i * 4 + 0;
-    indexData[i * 6 + 1] = i * 4 + 1;
-    indexData[i * 6 + 2] = i * 4 + 2;
-    indexData[i * 6 + 3] = i * 4 + 1;
-    indexData[i * 6 + 4] = i * 4 + 3;
-    indexData[i * 6 + 5] = i * 4 + 2;
+    for (size_t j = 0; j < kQuadIndices.size(); ++j) {
+      indexData[i * 6 + j] = static_cast<uint32_t>(i * 4) + kQuadIndices[j];
+    }
   }
 
   vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();

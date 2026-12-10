@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <span>
 #include "Math/Vector2.h"
 #include "Collision/CollisionManager.h"
 #include "Core/ResourceObject.h"
@@ -108,17 +109,23 @@ struct AssetKind {
   std::vector<std::string> extensions; // この種類に入る拡張子
   ImVec4 color;                        // 名前の文字の色
   const char *icon;                    // 名前の前につける印
+  bool canPlace;                       // 画面へ引いて置けるか
 };
-// ファイルの種類の表（表にない拡張子は白・印なし）
+// Project 窓のファイルの種類の表（表にない拡張子は白・印なし）
 const std::array<AssetKind, 4> kAssetKinds = {{
-    {{".obj", ".gltf"}, ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "[M] "},          // モデル（緑）
-    {{".png", ".dds"}, ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "[T] "},           // テクスチャ（水色）
-    {{".mtl", ".json", ".bin"}, ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "[D] "},  // データ（灰色）
-    {{".wav", ".mp3"}, ImVec4(1.0f, 0.6f, 0.8f, 1.0f), "[A] "},           // 音（ピンク）
+    {{".obj", ".gltf"}, ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "[M] ", true},          // モデル（緑）
+    {{".png", ".dds"}, ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "[T] ", false},          // テクスチャ（水色）
+    {{".mtl", ".json", ".bin"}, ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "[D] ", false}, // データ（灰色）
+    {{".wav", ".mp3"}, ImVec4(1.0f, 0.6f, 0.8f, 1.0f), "[A] ", false},          // 音（ピンク）
 }};
-// 拡張子が入る種類を探す。見つからなければ nullptr
-const AssetKind *FindAssetKind(const std::string &ext) {
-  for (const AssetKind &kind : kAssetKinds) {
+// Palette 窓のファイルの種類の表（表にない拡張子は出さない）
+const std::array<AssetKind, 2> kPaletteKinds = {{
+    {{".obj", ".gltf"}, ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "[M] ", true}, // モデル（緑）
+    {{".json"}, ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "[P] ", true},         // Prefab（灰色）
+}};
+// 拡張子が入る種類を kinds から探す。見つからなければ nullptr
+const AssetKind *FindAssetKind(std::span<const AssetKind> kinds, const std::string &ext) {
+  for (const AssetKind &kind : kinds) {
     if (std::find(kind.extensions.begin(), kind.extensions.end(), ext) !=
         kind.extensions.end()) {
       return &kind;
@@ -191,7 +198,8 @@ static void DrawProjectFile(const std::filesystem::directory_entry &entry) {
   // 表にない拡張子は白・印なし
   ImVec4 color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
   std::string icon = "  ";
-  if (const AssetKind *kind = FindAssetKind(ext)) {
+  const AssetKind *kind = FindAssetKind(kAssetKinds, ext);
+  if (kind) {
     color = kind->color;
     icon = kind->icon;
   }
@@ -205,7 +213,7 @@ static void DrawProjectFile(const std::filesystem::directory_entry &entry) {
   }
   ImGui::PopStyleColor();
 
-  if (ext == ".obj" || ext == ".gltf") {
+  if (kind && kind->canPlace) {
     BeginModelDragSource(relativePath, filename);
   }
 }
@@ -219,27 +227,20 @@ static void DrawPaletteFile(const std::filesystem::directory_entry &entry) {
   std::string relativePath = entry.path().string();
   std::replace(relativePath.begin(), relativePath.end(), '\\', '/');
 
-  // Paletteにはモデル(.obj, .gltf)とPrefab(.json)のみ表示
-  if (ext != ".obj" && ext != ".gltf" && ext != ".json") {
+  // 表にない拡張子は出さない
+  const AssetKind *kind = FindAssetKind(kPaletteKinds, ext);
+  if (!kind) {
     return;
   }
 
-  ImVec4 color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
-  std::string icon = "  ";
-  if (ext == ".obj" || ext == ".gltf") {
-    color = ImVec4(0.4f, 1.0f, 0.4f, 1.0f); // Green
-    icon = "[M] ";
-  } else if (ext == ".json") {
-    color = ImVec4(0.7f, 0.7f, 0.7f, 1.0f); // Gray
-    icon = "[P] "; // Prefab
-  }
-
-  std::string displayStr = icon + filename;
-  ImGui::PushStyleColor(ImGuiCol_Text, color);
+  std::string displayStr = kind->icon + filename;
+  ImGui::PushStyleColor(ImGuiCol_Text, kind->color);
   ImGui::Selectable(displayStr.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
   ImGui::PopStyleColor();
 
-  BeginModelDragSource(relativePath, filename);
+  if (kind->canPlace) {
+    BeginModelDragSource(relativePath, filename);
+  }
 }
 #endif
 

@@ -2,6 +2,8 @@
 #include "Framework/JsonFile.h"
 #include "Camera/RailCamera.h"
 #include "../../externals/nlohmann/json.hpp"
+#include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -12,12 +14,34 @@
 namespace {
 const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/SerpentCameraConfig.json";
+
+// 出来事 1 つぶんの揺れ
+struct EventShake {
+  MechSerpent::Event event; // 揺らす出来事
+  float intensity;          // 揺れの強さ
+  float seconds;            // 揺れる秒数
+};
+
+// 出来事ごとの揺れの表（表にない出来事では揺らさない）
+constexpr std::array<EventShake, 3> kEventShakes = {{
+    {MechSerpent::Event::SegmentExploded, 0.35f, 0.3f}, // 体の節 1 個の爆発
+    {MechSerpent::Event::HeadExploded, 0.8f, 0.3f},     // 頭の爆発
+    {MechSerpent::Event::WallRumbled, 0.2f, 0.3f},      // 前触れで壁が揺れた
+}};
 } // namespace
 
 void SerpentCameraDirector::Initialize() { LoadConfig(); }
 
 void SerpentCameraDirector::OnEvent(MechSerpent::Event event, const MechSerpent &serpent,
                                     RailCamera &railCamera) {
+  // 表にある出来事なら、その強さと秒数で揺らす
+  const auto shake = std::find_if(kEventShakes.begin(), kEventShakes.end(),
+                                  [event](const EventShake &s) { return s.event == event; });
+  if (shake != kEventShakes.end()) {
+    railCamera.Shake(shake->intensity, shake->seconds);
+  }
+
+  // 出番の始まり・溜め・終わりでは、画角・レールの速さ・顔の向きを動かす
   switch (event) {
   case MechSerpent::Event::Appeared:
     // 最後の見せ場なら、終わるまで顔の向きのキーを止める
@@ -39,14 +63,7 @@ void SerpentCameraDirector::OnEvent(MechSerpent::Event event, const MechSerpent 
       railCamera.ReleaseLook(climaxLookReleaseSeconds_);
     }
     break;
-  case MechSerpent::Event::SegmentExploded:
-    railCamera.Shake(kSegmentExplosionShake_, kExplosionShakeSeconds_);
-    break;
-  case MechSerpent::Event::HeadExploded:
-    railCamera.Shake(kHeadExplosionShake_, kExplosionShakeSeconds_);
-    break;
-  case MechSerpent::Event::WallRumbled:
-    railCamera.Shake(kWallRumbleShakeIntensity_, kWallRumbleShakeSeconds_);
+  default:
     break;
   }
 }

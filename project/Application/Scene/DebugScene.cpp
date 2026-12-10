@@ -20,10 +20,19 @@
 #include "Scene/SceneManager.h"
 #include "Texture/TextureManager.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <numbers>
 #include <imgui.h>
+
+namespace {
+// ディゾルブの模様の画像（resources/ の中の名前）。ImGui の選択肢もこの並び
+constexpr std::array<const char *, 2> kNoiseTextures = {"noise0.png", "noise1.png"};
+// 最初に読み込むモデル
+constexpr std::array<const char *, 3> kPreloadModels = {"terrain.obj", "suzanne.obj",
+                                                         "AnimatedCube.gltf"};
+} // namespace
 
 void DebugScene::Initialize(EngineBase *engine) {
 
@@ -34,12 +43,11 @@ void DebugScene::Initialize(EngineBase *engine) {
   ActorManager::GetInstance()->Initialize();
 
   // PostProcess用テクスチャ
-  TextureManager::GetInstance()->LoadTexture("resources/noise0.png");
-  TextureManager::GetInstance()->LoadTexture("resources/noise1.png");
-  noise0TextureIndex_ =
-      TextureManager::GetInstance()->GetSrvIndex("resources/noise0.png");
-  noise1TextureIndex_ =
-      TextureManager::GetInstance()->GetSrvIndex("resources/noise1.png");
+  for (size_t i = 0; i < kNoiseTextures.size(); ++i) {
+    const std::string path = std::string("resources/") + kNoiseTextures[i];
+    TextureManager::GetInstance()->LoadTexture(path);
+    noiseTextureIndices_[i] = TextureManager::GetInstance()->GetSrvIndex(path);
+  }
 
   //===========================
   // テクスチャファイルの読み込み
@@ -57,8 +65,11 @@ void DebugScene::Initialize(EngineBase *engine) {
   auto *sm = SoundManager::GetInstance();
 
   // Audioファイルを登録
-  sm->Load("mokugyo", "resources/mokugyo.wav");
-  sm->Load("se", "resources/fanfare.wav");
+  static constexpr std::array<SoundManager::SoundAsset, 2> kSounds = {{
+      {"mokugyo", "resources/mokugyo.wav"},
+      {"se", "resources/fanfare.wav"},
+  }};
+  sm->Load(kSounds);
 
   // bgm再生
   sm->PlayBGM("mokugyo");
@@ -173,11 +184,9 @@ void DebugScene::Initialize(EngineBase *engine) {
   debugCamera_->Initialize({0.0f, 4.0f, -10.0f});
 
   // モデルの読み込み
-  ModelManager::GetInstance()->LoadModel("terrain.obj");
-
-  ModelManager::GetInstance()->LoadModel("suzanne.obj");
-
-  ModelManager::GetInstance()->LoadModel("AnimatedCube.gltf");
+  for (const char *model : kPreloadModels) {
+    ModelManager::GetInstance()->LoadModel(model);
+  }
 
   // 【テスト用】Enemyの配置
   // auto testEnemy = std::make_unique<Enemy>();
@@ -1001,7 +1010,7 @@ void DebugScene::Update() {
     elapsedTime_ += 1.0f / 60.0f;
     postProcess_->SetTime(elapsedTime_);
     uint32_t currentMaskSrvIndex =
-        (useNoiseTextureType_ == 0) ? noise0TextureIndex_ : noise1TextureIndex_;
+        noiseTextureIndices_[static_cast<size_t>(useNoiseTextureType_)];
     postProcess_->SetMaskSrvIndex(currentMaskSrvIndex);
 
 #ifdef USE_IMGUI
@@ -1013,9 +1022,8 @@ void DebugScene::Update() {
 
     // Draw the extra noise texture combo box if Dissolve is selected
     if (postProcess_->GetPostEffectType() == 6) { // Dissolve
-      const char *noiseTypes[] = {"noise0.png", "noise1.png"};
-      ImGui::Combo("Noise Texture", &useNoiseTextureType_, noiseTypes,
-                   IM_ARRAYSIZE(noiseTypes));
+      ImGui::Combo("Noise Texture", &useNoiseTextureType_, kNoiseTextures.data(),
+                   static_cast<int>(kNoiseTextures.size()));
     }
 
     ImGui::End();

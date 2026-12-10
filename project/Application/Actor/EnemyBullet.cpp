@@ -12,8 +12,26 @@
 #include "Render/Object3d/Object3d.h"
 #include "Render/Renderer/Object3dRenderer.h"
 #include "Renderer/TrailRenderer.h"
+#include <array>
 #include <cmath>
 #include <numbers>
+
+namespace {
+// 弾 1 種類ぶんの見た目と強さ
+struct BulletLook {
+  Vector3 scale;        // 見た目の大きさ（ロックオン弾は結晶の大きさ）
+  Vector4 color;        // 色（自己発光）
+  float colliderRadius; // 当たりの半径
+  int hp;               // 壊れるまでの HP
+};
+
+// 弾の種類ごとの表。EnemyBulletType の並びと同じ
+const std::array<BulletLook, 3> kBulletLooks = {{
+    {{1.8f, 1.8f, 1.8f}, {4.0f, 1.8f, 0.2f, 1.0f}, 1.4f, 1},    // 通常ショットで壊せる弾（黄色）
+    {{2.6f, 2.6f, 3.8f}, {0.8f, 3.5f, 6.0f, 1.0f}, 2.2f, 1},    // ロックオンで壊せる結晶（シアンブルー）
+    {{3.5f, 3.5f, 3.5f}, {2.0f, 0.6f, 6.0f, 1.0f}, 2.8f, 9999}, // 壊せない弾（青紫）
+}};
+} // namespace
 
 EnemyBullet::EnemyBullet() {}
 EnemyBullet::~EnemyBullet() {
@@ -48,18 +66,9 @@ void EnemyBullet::Initialize(Object3dRenderer *renderer,
   // 自己発光モード（周囲の光に影響されず美しく発光）
   object3d_->SetEnableLighting(false);
 
-  float colliderRadius = 0.8f;
-
-  // タイプごとの見た目とHPの設定
-  if (type_ == EnemyBulletType::NormalDestructible) {
-    // 通常ショット破壊可能弾（黄色）
-    object3d_->SetModel("__builtin_sphere");
-    object3d_->SetScale({1.8f, 1.8f, 1.8f});
-    object3d_->SetColor({4.0f, 1.8f, 0.2f, 1.0f});
-    colliderRadius = 1.4f;
-    hp_ = 1;
-    SetTag(ActorTag::ShotTarget); // 通常ショットの狙いの助けの対象としてタグ付け
-  } else if (type_ == EnemyBulletType::LockOnDestructible) {
+  // 種類ごとの見た目・当たりの半径・HP を表から引く
+  const BulletLook &look = kBulletLooks[static_cast<size_t>(type_)];
+  if (type_ == EnemyBulletType::LockOnDestructible) {
     // 親オブジェクト（姿勢・移動）：メッシュ描画は行わない
     object3d_->SetScale({1.0f, 1.0f, 1.0f});
 
@@ -69,19 +78,18 @@ void EnemyBullet::Initialize(Object3dRenderer *renderer,
       crystalObject_->Initialize(renderer);
       crystalObject_->SetModel("__builtin_crystal");
     }
-    crystalObject_->SetScale({2.6f, 2.6f, 3.8f}); // 視認性確保のための大型結晶サイズ
-    crystalObject_->SetColor({0.8f, 3.5f, 6.0f, 1.0f}); // シアンブルー（自己発光）
+    crystalObject_->SetScale(look.scale);
+    crystalObject_->SetColor(look.color);
     crystalObject_->SetParent(object3d_.get());
-
-    colliderRadius = 2.2f;
-    hp_ = 1;
   } else {
-    // 破壊不可弾（青紫）
     object3d_->SetModel("__builtin_sphere");
-    object3d_->SetScale({3.5f, 3.5f, 3.5f});
-    object3d_->SetColor({2.0f, 0.6f, 6.0f, 1.0f});
-    colliderRadius = 2.8f;
-    hp_ = 9999;
+    object3d_->SetScale(look.scale);
+    object3d_->SetColor(look.color);
+  }
+  const float colliderRadius = look.colliderRadius;
+  hp_ = look.hp;
+  if (type_ == EnemyBulletType::NormalDestructible) {
+    SetTag(ActorTag::ShotTarget); // 通常ショットの狙いの助けの対象としてタグ付け
   }
 
   object3d_->SetTranslation(startPos);

@@ -52,11 +52,4 @@ private:
   // 最後の見せ場の間の顔の向き
   float climaxLookHoldT_ = 17.8f;      // 最後の見せ場の大蛇が出てから終わるまで、顔の向きのキーを止める t
   float climaxLookReleaseSeconds_ = 2.0f; // 最後の見せ場が終わってから顔の向きを今の t の値へ戻す秒数
-
-  // 揺れ
-  static constexpr float kSegmentExplosionShake_ = 0.35f;   // 体の節 1 個の爆発で揺らす強さ
-  static constexpr float kHeadExplosionShake_ = 0.8f;       // 頭の爆発で揺らす強さ
-  static constexpr float kExplosionShakeSeconds_ = 0.3f;    // 爆発で揺らす秒数
-  static constexpr float kWallRumbleShakeIntensity_ = 0.2f; // 前触れで壁が揺れたときに揺らす強さ
-  static constexpr float kWallRumbleShakeSeconds_ = 0.3f;   // 前触れで壁が揺れたときに揺らす秒数
 };

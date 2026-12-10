@@ -3,6 +3,7 @@
 #include "../../externals/nlohmann/json.hpp"
 #include "Render/CloudSea/CloudSea.h"
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -36,6 +37,17 @@ void ReadVector3(const nlohmann::json &root, const char *key, Vector3 &value) {
              (*it)[2].get<float>()};
   }
 }
+
+// 緩急なし（t をそのまま返す）
+float EaseLinear(float t) { return t; }
+
+// 緩急の種類ごとの関数の表。CloudSeaEvents::Ease の並びと同じ
+constexpr std::array<float (*)(float), 4> kEaseFunctions = {
+    EaseLinear,    // Linear
+    EaseInQuad,    // In
+    EaseOutQuad,   // Out
+    EaseInOutQuad, // InOut
+};
 } // namespace
 
 void CloudSeaEvents::Initialize() { LoadConfig(); }
@@ -53,16 +65,7 @@ void CloudSeaEvents::SetTime(float time) {
 }
 
 float CloudSeaEvents::ApplyEase(Ease ease, float t) {
-  switch (ease) {
-  case Ease::In:
-    return EaseInQuad(t);
-  case Ease::Out:
-    return EaseOutQuad(t);
-  case Ease::InOut:
-    return EaseInOutQuad(t);
-  default:
-    return t;
-  }
+  return kEaseFunctions[static_cast<size_t>(ease)](t);
 }
 
 float CloudSeaEvents::CalcStrength(const Event &event, float time) {
