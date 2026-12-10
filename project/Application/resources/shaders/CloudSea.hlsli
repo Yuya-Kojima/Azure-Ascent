@@ -78,6 +78,13 @@ SamplerState gNoiseSampler : register(s0);
 
 // 上の面の起伏のノイズ 1 枚に並ぶ一番大きな塊の数（一辺）。CloudTopNoise.CS.hlsl と同じ
 static const float kTopNoiseCells = 16.0;
+// 形状半径・縁の柔らかさの最小値（0除算防止）
+static const float kMinCloudSeaScale = 1e-3;
+// 上の面の起伏ノイズを持ち上げる基準と幅
+static const float kTopNoiseThreshold = 0.25;
+static const float kTopNoiseRange = 0.6;
+// 3段のWorleyノイズを重ねる重み（CloudNoise.CS.hlsl の kWorleyFbmWeights と同じ）
+static const float3 kWorleyFbmWeights = float3(0.625, 0.25, 0.125);
 
 float Remap(float value, float low, float high, float newLow, float newHigh) {
 	return newLow + (value - low) / (high - low) * (newHigh - newLow);
@@ -93,7 +100,7 @@ float CloudSeaBaseHeight(float2 xz) {
 	float2 p = (xz - gCloudSea.wind * gCloudSea.time) / size;
 	float n = gTopNoise.SampleLevel(gNoiseSampler, p / kTopNoiseCells, 0);
 	// 0〜1 のノイズを持ち上げて、塊の頭を丸くする
-	float b = saturate((n - 0.25) / 0.6);
+	float b = saturate((n - kTopNoiseThreshold) / kTopNoiseRange);
 	return gCloudSea.amplitude * (b * b * (3.0 - 2.0 * b) * 2.0 - 1.0);
 }
 
@@ -104,7 +111,7 @@ float CloudSeaTopHeight(float2 xz) {
 		CloudSeaShape s = gCloudSea.shapes[i];
 		if (s.kind == kShapeSwell) {
 			// 中心ほど高い丸い山
-			float d = length(xz - s.center) / max(s.radius, 1e-3);
+			float d = length(xz - s.center) / max(s.radius, kMinCloudSeaScale);
 			h += s.amount * exp(-d * d);
 		}
 	}
@@ -145,7 +152,7 @@ float CloudSeaDensity(float3 p, float top, bool useDetail) {
 		return 0.0;
 	}
 	// 高さによる形：上の面のすぐ下は薄く、edgeSoftness の深さで 1。底へ向けて薄く
-	float shape = saturate(depthBelow / max(gCloudSea.edgeSoftness, 1e-3));
+	float shape = saturate(depthBelow / max(gCloudSea.edgeSoftness, kMinCloudSeaScale));
 	shape *= saturate((p.y - CloudSeaBottomHeight()) / kBottomFade);
 	if (shape <= 0.0) {
 		return 0.0;
@@ -154,7 +161,7 @@ float CloudSeaDensity(float3 p, float top, bool useDetail) {
 	// 大きなノイズ：Perlin-Worley を Worley の重ねで削った塊
 	float3 windOffset = float3(gCloudSea.wind.x, 0.0, gCloudSea.wind.y) * gCloudSea.time;
 	float4 baseNoise = gBaseNoise.SampleLevel(gNoiseSampler, (p - windOffset) / gCloudSea.noiseSize, 0);
-	float worleyFbm = dot(baseNoise.gba, float3(0.625, 0.25, 0.125));
+	float worleyFbm = dot(baseNoise.gba, kWorleyFbmWeights);
 	float baseCloud = saturate(Remap(baseNoise.r, worleyFbm - 1.0, 1.0, 0.0, 1.0));
 
 	// 上の面に近い所（shape が小さい所）ほど、ノイズの高い所だけを残す
@@ -166,7 +173,7 @@ float CloudSeaDensity(float3 p, float top, bool useDetail) {
 	// 細かいノイズで、濃さの低い縁ほど強く削る
 	float3 detailOffset = windOffset + float3(0.0, kDetailRiseSpeed * gCloudSea.time, 0.0);
 	float3 detailNoise = gDetailNoise.SampleLevel(gNoiseSampler, (p - detailOffset) / gCloudSea.detailSize, 0).rgb;
-	float detailFbm = dot(detailNoise, float3(0.625, 0.25, 0.125));
+	float detailFbm = dot(detailNoise, kWorleyFbmWeights);
 	return saturate(Remap(density, detailFbm * gCloudSea.detailStrength, 1.0, 0.0, 1.0));
 }
 

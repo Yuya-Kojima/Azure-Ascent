@@ -1,5 +1,6 @@
 #include "StageSelectLightning.h"
 #include "Camera/ICamera.h"
+#include "Math/MathUtil.h"
 #include "Render/CloudSea/CloudSea.h"
 #include "Render/Light/LightManager.h"
 #include "Renderer/Object3dRenderer.h"
@@ -20,12 +21,14 @@
 namespace {
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
-const float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+const float kDegToRad = std::numbers::pi_v<float> / kHalfCircleDegrees;
 
 // 稲妻の帯に貼る画像（横の真ん中ほど不透明。縦は同じ）の登録名と大きさ（px）
 const char *const kBandTextureName = "StageSelectLightning.band";
 const int kBandTextureWidth = 64;
 const int kBandTextureHeight = 4;
+// 稲妻の帯の画像の 1 画素のバイト数（RGBA）
+constexpr int kBandBytesPerPixel = 4;
 
 // 区間を半分に割る回数（幹: 2^5 + 1 = 33 点、枝: 2^4 + 1 = 17 点）
 const int kTrunkLevels = 5;
@@ -38,6 +41,15 @@ const float kMinBoltBrightness = 1e-3f;
 const uint32_t kMaxWeakFlashes = 10000;
 // 弱い光の間隔の下限（秒）
 const float kMinWeakInterval = 0.5f;
+// 弱い光の値を決める Hash01 の用途の番号
+constexpr uint32_t kHashChannelAzimuth = 0; // 向き
+constexpr uint32_t kHashChannelDistance = 1; // 距離
+constexpr uint32_t kHashChannelInterval = 2; // 次の光までの間隔
+constexpr uint32_t kHashChannelYaw = 3; // 稲妻の向きのばらつき
+// 弱い光の稲妻の基準の向き（ドラゴンから見て横向き、度）
+constexpr float kWeakBoltSideYawDeg = 90.0f;
+// 線を帯として描くのに要る点の数の下限
+constexpr size_t kMinPathPoints = 2;
 
 /// <summary>
 /// 経過時間 elapsed での光の明るさ（0〜1）
@@ -109,13 +121,13 @@ std::vector<Vector3> MakeJaggedLine(const Vector3 &a, const Vector3 &b,
 
 void StageSelectLightning::Initialize() {
   // 稲妻の帯に貼る画像：横の真ん中ほど不透明（色は白）
-  std::array<uint8_t, kBandTextureWidth * kBandTextureHeight * 4> pixels{};
+  std::array<uint8_t, kBandTextureWidth * kBandTextureHeight * kBandBytesPerPixel> pixels{};
   for (int y = 0; y < kBandTextureHeight; ++y) {
     for (int x = 0; x < kBandTextureWidth; ++x) {
       const float u = (static_cast<float>(x) + 0.5f) / kBandTextureWidth;
       const float fromCenter = u * 2.0f - 1.0f;
       const float alpha = std::exp(-fromCenter * fromCenter * bandFalloff_);
-      uint8_t *pixel = &pixels[(y * kBandTextureWidth + x) * 4];
+      uint8_t *pixel = &pixels[(y * kBandTextureWidth + x) * kBandBytesPerPixel];
       pixel[0] = 255;
       pixel[1] = 255;
       pixel[2] = 255;
@@ -232,7 +244,7 @@ void StageSelectLightning::Update(float time, const Vector3 &dragonPos,
   float prevAzimuth = 0.0f;
   for (uint32_t k = 0; k < kMaxWeakFlashes && weakTime <= time; ++k) {
     // 向き：前の光と近すぎるときは、範囲の半分だけ回して離す
-    float azimuth = weakAzimuthMin_ + azimuthRange * Hash01(seed, k, 0);
+    float azimuth = weakAzimuthMin_ + azimuthRange * Hash01(seed, k, kHashChannelAzimuth);
     if (k > 0 && std::abs(azimuth - prevAzimuth) < weakMinSeparation_) {
       azimuth += azimuthRange * 0.5f;
       if (azimuth > weakAzimuthMax_) {
@@ -241,7 +253,7 @@ void StageSelectLightning::Update(float time, const Vector3 &dragonPos,
     }
     prevAzimuth = azimuth;
     const float distance =
-        Lerp(weakDistanceMin_, weakDistanceMax_, Hash01(seed, k, 1));
+        Lerp(weakDistanceMin_, weakDistanceMax_, Hash01(seed, k, kHashChannelDistance));
 
     const float brightness =
         Envelope(time - weakTime, weakRiseSec_, 0.0f, weakFadeSec_);
@@ -260,7 +272,7 @@ void StageSelectLightning::Update(float time, const Vector3 &dragonPos,
         weakBoltIndex_ = k;
       }
       const float yaw =
-          a + (90.0f + (Hash01(seed, k, 3) * 2.0f - 1.0f) * weakBoltYawJitter_) *
+          a + (kWeakBoltSideYawDeg + (Hash01(seed, k, kHashChannelYaw) * 2.0f - 1.0f) * weakBoltYawJitter_) *
                   kDegToRad;
       weakBolt_.center = ToWorld(offset, boltY);
       weakBolt_.axis = forward_ * std::cos(yaw) + right_ * std::sin(yaw);
@@ -271,7 +283,7 @@ void StageSelectLightning::Update(float time, const Vector3 &dragonPos,
     }
 
     // 次の時刻（降りてくる途中の光の次は、大きな雷から数える）
-    const float interval = Lerp(intervalMin, intervalMax, Hash01(seed, k, 2));
+    const float interval = Lerp(intervalMin, intervalMax, Hash01(seed, k, kHashChannelInterval));
     weakTime = (k == 0 ? (std::max)(strikeTime_, glimmerTime_) : weakTime) +
                interval;
   }
@@ -341,7 +353,7 @@ void StageSelectLightning::AddBoltTrails(const std::vector<BoltPath> &paths,
   std::vector<TrailRenderer::TrailNode> core;
   for (const BoltPath &path : paths) {
     const size_t count = path.points.size();
-    if (count < 2) {
+    if (count < kMinPathPoints) {
       continue;
     }
     halo.clear();

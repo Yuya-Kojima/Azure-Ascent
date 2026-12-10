@@ -1,4 +1,5 @@
 #include "ResultSequence.h"
+#include "Core/GameTime.h"
 #include "Framework/ConfigValue.h"
 #include "Framework/MenuInput.h"
 #include "Input/Input.h"
@@ -10,7 +11,7 @@
 namespace {
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 const std::string kDir = "resources/UI/Score/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
@@ -18,6 +19,9 @@ const float kTitlePad = 15.0f;
 const float kChoicePad = 15.0f;
 const float kRankPad = 30.0f;
 const float kRankImageSize = 120.0f; // ランクの文字の画像に描いた大きさ（px）
+constexpr float kRowLineCount = 4.0f; // 内訳の行の数（行）
+constexpr size_t kCountMaxChars = 6; // 内訳の数の補足・撃墜率の数字の最大文字数（文字）
+constexpr size_t kNumberMaxChars = 12; // 点数・撃墜数・ベストの数字の最大文字数（文字）
 
 /// <summary>
 /// リザルトの画面の調整値（resources/config/ResultConfig.json）
@@ -161,7 +165,7 @@ const char *const kConfigPath = "resources/config/ResultConfig.json";
 ResultConfig config;
 
 // 内訳の行が出そろう時刻（4 行）
-float RowsEnd() { return config.rowStart + config.rowInterval * 4.0f; }
+float RowsEnd() { return config.rowStart + config.rowInterval * kRowLineCount; }
 // スコアが出る時刻
 float ScoreTime() { return RowsEnd() + config.scoreDelay; }
 // 撃墜率が出る時刻
@@ -209,23 +213,23 @@ void ResultSequence::Initialize(SpriteRenderer *spriteRenderer) {
     if (units[i]) {
       rows_[i].unit = Sprite::Create(spriteRenderer, kDir + units[i] + ".png", kLeftCenter);
     }
-    rows_[i].count.Initialize(spriteRenderer, DigitText::Style::Pale, 6);
-    rows_[i].points.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
+    rows_[i].count.Initialize(spriteRenderer, DigitText::Style::Pale, kCountMaxChars);
+    rows_[i].points.Initialize(spriteRenderer, DigitText::Style::Gold, kNumberMaxChars);
   }
   divider_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
   scoreLabel_ = Sprite::Create(spriteRenderer, kDir + "label_score.png", kLeftCenter);
-  scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
+  scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kNumberMaxChars);
   scoreRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
   killRateLabel_ = Sprite::Create(spriteRenderer, kDir + "label_kill_rate.png", kLeftCenter);
-  killCountDigits_.Initialize(spriteRenderer, DigitText::Style::Pale, 12);
-  killRateDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, 6);
+  killCountDigits_.Initialize(spriteRenderer, DigitText::Style::Pale, kNumberMaxChars);
+  killRateDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kCountMaxChars);
   killRateRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
   totalLabel_ = Sprite::Create(spriteRenderer, kDir + "label_total.png", kLeftCenter);
   totalRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
   bestUpdate_ = Sprite::Create(spriteRenderer, kDir + "best_update.png", kLeftCenter);
   bestLabel_ = Sprite::Create(spriteRenderer, kDir + "label_best.png", kLeftCenter);
   prevLabel_ = Sprite::Create(spriteRenderer, kDir + "label_prev.png", kLeftCenter);
-  bestDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
+  bestDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kNumberMaxChars);
   hintLabel_ = Sprite::Create(spriteRenderer, kDir + "label_hint.png", kLeftCenter);
   for (size_t i = 0; i < hintSections_.size(); ++i) {
     hintSections_[i] = Sprite::Create(spriteRenderer, 

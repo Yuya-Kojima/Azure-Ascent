@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Actor/DragonWingAnimator.h"
 #include "Audio/SoundManager.h"
 #include "Core/EngineBase.h"
@@ -163,7 +164,7 @@ private: // メンバ変数(ゲーム用)
 
   // 羽ばたき
   DragonWingAnimator::State dragonWingState_; // 毎フレーム決めてドラゴンへ渡す状態
-  const float kWingDeltaTime_ = 1.0f / 60.0f; // 羽ばたきを進める1フレームの時間（秒）
+  const float kWingDeltaTime_ = kFixedDeltaTime; // 羽ばたきを進める1フレームの時間（秒）
   float openingTimer_ = 0.0f; // 起動時オープニング演出用タイマー
 
   // 連続飛行の調整用パラメータ

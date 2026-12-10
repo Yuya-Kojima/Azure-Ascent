@@ -102,7 +102,7 @@ private:
 
   float alpha_ = 1.0f; // 照準全体の不透明度
 
-  Vector2 position_ = { 640.0f, 360.0f }; // 2Dスクリーン座標（中央 1280x720 想定）
+  Vector2 position_ = {}; // 2Dスクリーン座標（Initialize で画面中央に初期化）
 
   Vector3 target3DPos_ = { 0.0f, 0.0f, 0.0f };  // 3D空間上の射撃目標地点
   Vector3 rayDirection_ = { 0.0f, 0.0f, 1.0f }; // 3D視線の単位方向ベクトル

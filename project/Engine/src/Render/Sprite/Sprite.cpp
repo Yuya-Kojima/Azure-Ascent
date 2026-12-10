@@ -6,6 +6,11 @@
 #include <algorithm>
 #include <array>
 
+namespace {
+constexpr size_t kQuadVertexCount = 4; // 四角の頂点の数
+constexpr size_t kQuadIndexCount = 6;  // 四角を 2 枚の三角形で描く頂点番号の数
+} // namespace
+
 std::unique_ptr<Sprite> Sprite::Create(SpriteRenderer *spriteRenderer,
                                        const std::string &textureFilePath,
                                        Vector2 anchor) {
@@ -111,7 +116,7 @@ void Sprite::Update(const Transform &uvTransform) {
   // ProjectionMatrixを作って並列投影行列を書き込む
   Matrix4x4 projectionMatrix =
       MakeOrthographicMatrix(0.0f, 0.0f, float(WindowSystem::kClientWidth),
-                             float(WindowSystem::kClientHeight), 0.0f, 100.0f);
+                             float(WindowSystem::kClientHeight), SpriteRenderer::kOrthoNear_, SpriteRenderer::kOrthoFar_);
 
   // Sprite用のWorldViewProjectionMatrixを作る
   Matrix4x4 worldViewProjectionMatrix =
@@ -149,18 +154,18 @@ void Sprite::Draw() {
 
   // マテリアルCBufferの場所を設定。球とは別のマテリアルを使う
   commandList_->SetGraphicsRootConstantBufferView(
-      0, materialResource->GetGPUVirtualAddress());
+      SpriteRenderer::kRootMaterial_, materialResource->GetGPUVirtualAddress());
 
   // TransformationMatrixCBufferの場所を設定
   commandList_->SetGraphicsRootConstantBufferView(
-      1, transformationMatrixResource->GetGPUVirtualAddress());
+      SpriteRenderer::kRootTransform_, transformationMatrixResource->GetGPUVirtualAddress());
 
   // SRVのDescriptorTableの先頭を設定(描画に使うテクスチャの設定)
   commandList_->SetGraphicsRootDescriptorTable(
-      2, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
+      SpriteRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
 
   // 描画(ドローコール)
-  commandList_->DrawIndexedInstanced(6, 1, 0, 0, 0);
+  commandList_->DrawIndexedInstanced(kQuadIndexCount, 1, 0, 0, 0);
 }
 
 void Sprite::DrawUIEffect() {
@@ -177,18 +182,18 @@ void Sprite::DrawUIEffect() {
   commandList_->IASetIndexBuffer(&indexBufferView);
 
   // b0: Material
-  commandList_->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
+  commandList_->SetGraphicsRootConstantBufferView(SpriteRenderer::kRootMaterial_, materialResource->GetGPUVirtualAddress());
 
   // b0 (VS): TransformationMatrix
-  commandList_->SetGraphicsRootConstantBufferView(1, transformationMatrixResource->GetGPUVirtualAddress());
+  commandList_->SetGraphicsRootConstantBufferView(SpriteRenderer::kRootTransform_, transformationMatrixResource->GetGPUVirtualAddress());
 
   // t0: Texture
-  commandList_->SetGraphicsRootDescriptorTable(2, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
+  commandList_->SetGraphicsRootDescriptorTable(SpriteRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
 
   // b1: UIEffectParams
-  commandList_->SetGraphicsRootConstantBufferView(3, uiEffectParamsResource_->GetGPUVirtualAddress());
+  commandList_->SetGraphicsRootConstantBufferView(SpriteRenderer::kRootUIEffectParams_, uiEffectParamsResource_->GetGPUVirtualAddress());
 
-  commandList_->DrawIndexedInstanced(6, 1, 0, 0, 0);
+  commandList_->DrawIndexedInstanced(kQuadIndexCount, 1, 0, 0, 0);
 }
 
 void Sprite::SetUIEffectParams(float time, int effectType, float splitY, float amplitude, float frequency, float speed) {
@@ -225,19 +230,19 @@ void Sprite::CreateVertexData() {
 
   // VertexResourceを作る
   //=========================
-  vertexResource = dx12Core_->CreateBufferResource(sizeof(VertexData) * 4);
+  vertexResource = dx12Core_->CreateBufferResource(sizeof(VertexData) * kQuadVertexCount);
 
   // IndexResourceを作る
   //=========================
-  indexResource = dx12Core_->CreateBufferResource(sizeof(uint32_t) * 6);
+  indexResource = dx12Core_->CreateBufferResource(sizeof(uint32_t) * kQuadIndexCount);
 
   // VertexBufferViewを作る(値を設定するだけ)
   //=======================================
   // リソースの先頭アドレスから使う
   vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
 
-  // 使用するリソースサイズは頂点六つ分のサイズ
-  vertexBufferView.SizeInBytes = sizeof(VertexData) * 4;
+  // 使用するリソースサイズは頂点四つ分のサイズ
+  vertexBufferView.SizeInBytes = sizeof(VertexData) * kQuadVertexCount;
 
   // 1頂点あたりのサイズ
   vertexBufferView.StrideInBytes = sizeof(VertexData);
@@ -248,7 +253,7 @@ void Sprite::CreateVertexData() {
   indexBufferView.BufferLocation = indexResource->GetGPUVirtualAddress();
 
   // 使用するリソースのサイズはインデックス六つ分
-  indexBufferView.SizeInBytes = sizeof(uint32_t) * 6;
+  indexBufferView.SizeInBytes = sizeof(uint32_t) * kQuadIndexCount;
 
   // インデックスはuint32_tとする
   indexBufferView.Format = DXGI_FORMAT_R32_UINT;
@@ -275,7 +280,7 @@ void Sprite::CreateVertexData() {
 
 void Sprite::CreateMaterialData() {
 
-  UINT materialSize = (sizeof(Material) + 255) & ~255;
+  UINT materialSize = AlignConstantBufferSize(sizeof(Material));
 
   // リソースを作る
   materialResource = dx12Core_->CreateBufferResource(materialSize);
@@ -294,7 +299,7 @@ void Sprite::CreateMaterialData() {
 void Sprite::CreateTransformationMatrixData() {
 
   // リソースサイズ
-  UINT transformationMatrixSize = (sizeof(TransformationMatrix) + 255) & ~255;
+  UINT transformationMatrixSize = AlignConstantBufferSize(sizeof(TransformationMatrix));
 
   // リソースを作る
   transformationMatrixResource =
@@ -318,17 +323,25 @@ void Sprite::CreateUIEffectParamsData() {
   assert(SUCCEEDED(hr));
   assert(uiEffectParamsData_);
 
+  constexpr float kDefaultSplitY = 0.5f;
+  constexpr float kDefaultAmplitude = 0.05f;
+  constexpr float kDefaultFrequency = 20.0f;
+  constexpr float kDefaultSpeed = 5.0f;
+  constexpr float kDefaultBlurWidth = 0.05f;
+  constexpr float kDefaultBoundaryAmp = 0.03f;
+  constexpr float kDefaultEdgeWidth = 0.05f;
+
   // デフォルト値を設定
   uiEffectParamsData_->time = 0.0f;
   uiEffectParamsData_->effectType = 0; // 通常
-  uiEffectParamsData_->splitY = 0.5f;
-  uiEffectParamsData_->amplitude = 0.05f;
-  uiEffectParamsData_->frequency = 20.0f;
-  uiEffectParamsData_->speed = 5.0f;
-  uiEffectParamsData_->blurWidth = 0.05f;
-  uiEffectParamsData_->boundaryAmp = 0.03f;
+  uiEffectParamsData_->splitY = kDefaultSplitY;
+  uiEffectParamsData_->amplitude = kDefaultAmplitude;
+  uiEffectParamsData_->frequency = kDefaultFrequency;
+  uiEffectParamsData_->speed = kDefaultSpeed;
+  uiEffectParamsData_->blurWidth = kDefaultBlurWidth;
+  uiEffectParamsData_->boundaryAmp = kDefaultBoundaryAmp;
   uiEffectParamsData_->progress = 0.0f;
-  uiEffectParamsData_->edgeWidth = 0.05f;
+  uiEffectParamsData_->edgeWidth = kDefaultEdgeWidth;
   uiEffectParamsData_->dissolveFlip = 0.0f;
   uiEffectParamsData_->glowStrength = 1.0f;
   uiEffectParamsData_->dissolveDescend = 0.0f;

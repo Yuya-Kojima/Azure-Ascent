@@ -1,4 +1,6 @@
 #include "GamePlayScene.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
@@ -147,6 +149,43 @@ public:
 namespace {
 // 雑魚の動きの調整値のファイル
 const char *const kZakoBehaviorConfigPath = "resources/config/ZakoBehaviorConfig.json";
+
+// レールカメラ・カメラ・スポーンの既定値
+const std::array<Vector3, 7> kDefaultWaypoints = {{
+    {0.0f, 4.0f, -10.0f}, {0.0f, 4.0f, 40.0f},  {0.0f, 4.0f, 90.0f},
+    {0.0f, 4.0f, 140.0f}, {0.0f, 4.0f, 190.0f}, {0.0f, 4.0f, 215.0f},
+    {0.0f, 4.0f, 230.0f},
+}};
+constexpr float kDefaultRailSpeed = 0.2f; // 通常時のレールカメラの進行速度
+constexpr float kBossRailSpeed = 0.05f;   // ボス戦開始時のレールカメラの進行速度
+const Transform kDefaultCameraTransform = {
+    {1.0f, 1.0f, 1.0f},
+    {0.3f, 0.0f, 0.0f},
+    {0.0f, 4.0f, -10.0f},
+};
+const Vector3 kDefaultDebugCameraPos = {0.0f, 10.0f, -30.0f}; // デバッグカメラの初期位置
+const Vector3 kDefaultSpawnOffset = {0.0f, 0.0f, 50.0f};    // スポーンイベントの既定オフセット
+constexpr float kDropDefaultDepth = 50.0f;                  // モデルをドロップ配置するカメラ前方の距離
+
+#ifdef USE_IMGUI
+const Vector3 kNewWaypointOffset = {0.0f, 0.0f, 10.0f}; // 新規ウェイポイント追加時の前方オフセット
+const ImVec4 kSavePrefabButtonColor = ImVec4(0.8f, 0.4f, 0.0f, 1.0f); // プレハブ保存ボタンの色
+constexpr float kSavePrefabButtonHeight = 30.0f;                      // プレハブ保存ボタンの高さ
+constexpr float kToolbarButtonWidth = 80.0f;                          // ツールバーの再生・停止ボタンの幅
+const ImVec4 kResumeButtonColor = ImVec4(0.2f, 0.7f, 0.2f, 1.0f);     // RESUME ボタンの色
+const ImVec4 kPauseStepButtonColor = ImVec4(0.7f, 0.7f, 0.2f, 1.0f);  // PAUSE / STEP ボタンの色
+const ImVec4 kKillBossButtonColor = ImVec4(0.8f, 0.2f, 0.2f, 1.0f);   // KILL BOSS ボタンの色
+constexpr float kTimelineTrackHeight = 40.0f;                         // タイムラインのトラックの高さ
+const ImU32 kTimelineBgColor = IM_COL32(50, 50, 50, 255);             // タイムライン背景色
+const ImU32 kTimelinePinSelectedColor = IM_COL32(255, 200, 0, 255);   // 選択中イベントピンの色
+const ImU32 kTimelinePinColor = IM_COL32(100, 150, 250, 255);         // イベントピンの色
+constexpr float kTimelinePinHalfSize = 8.0f;                          // イベントピンひし形の半径
+constexpr float kTimelinePinHitScale = 1.5f;                          // イベントピンのクリック判定倍率
+const ImU32 kTimelinePlayheadColor = IM_COL32(255, 0, 0, 255);        // タイムライン再生位置の線の色
+constexpr float kTimelinePlayheadThickness = 2.0f;                    // タイムライン再生位置の線の太さ
+constexpr float kRailLineSampleStep = 0.05f;                          // レール曲線デバッグ描画の刻み幅
+constexpr float kRailMarkerHalfSize = 2.0f;                           // 現在カメラ位置の十字マーカーの半径
+#endif
 } // namespace
 
 GamePlayScene::GamePlayScene() = default;
@@ -242,13 +281,10 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   //===========================
 
   // デバッグカメラの初期化（開発用の自由カメラ）真っ直ぐ奥へ進むだけの自然なレールに変更）
-  waypoints_ = {{0.0f, 4.0f, -10.0f}, {0.0f, 4.0f, 40.0f},
-                {0.0f, 4.0f, 90.0f},  {0.0f, 4.0f, 140.0f},
-                {0.0f, 4.0f, 190.0f}, {0.0f, 4.0f, 215.0f},
-                {0.0f, 4.0f, 230.0f}};
+  waypoints_.assign(kDefaultWaypoints.begin(), kDefaultWaypoints.end());
   railCamera_ = std::make_unique<RailCamera>();
   railCamera_->Initialize(waypoints_);
-  railCamera_->SetSpeed(0.2f); // スピードも少し落として照準を合わせやすくする
+  railCamera_->SetSpeed(kDefaultRailSpeed); // スピードも少し落として照準を合わせやすくする
 
 #ifdef USE_IMGUI
   // エディタモードの初期状態：デバッグカメラON、自動進行OFF
@@ -350,15 +386,11 @@ void GamePlayScene::Initialize(EngineBase *engine) {
                           engine_->GetSrvManager());
   player_->SetDragonModel(std::move(dragonModel));
 
-  cameraTransform_ = {
-      {1.0f, 1.0f, 1.0f},
-      {0.3f, 0.0f, 0.0f},
-      {0.0f, 4.0f, -10.0f},
-  };
+  cameraTransform_ = kDefaultCameraTransform;
 
   // デバッグカメラ
   debugCamera_ = std::make_unique<DebugCamera>();
-  debugCamera_->Initialize({0.0f, 10.0f, -30.0f});
+  debugCamera_->Initialize(kDefaultDebugCameraPos);
 
   // レベルデータのロード
   LoadLevel();
@@ -392,7 +424,7 @@ void GamePlayScene::Update() {
 
     if (railCamera_) {
       railCamera_->SetAutoMove(true);
-      railCamera_->SetSpeed(0.2f); // 速度リセット
+      railCamera_->SetSpeed(kDefaultRailSpeed); // 速度リセット
       playStartT_ = railCamera_->GetT();
     }
     for (auto &ev : spawnEvents_) {
@@ -754,7 +786,7 @@ void GamePlayScene::Update() {
 
   if (skybox_) {
     // ポーズ画面を開いている間は、空と雲海の時間も止める
-    const float kSkyTimeStep = isPauseMenuOpen ? 0.0f : 1.0f / 60.0f;
+    const float kSkyTimeStep = isPauseMenuOpen ? 0.0f : kFixedDeltaTime;
     skyTimer_ += kSkyTimeStep;
     // 開始演出の間は演出が出来事の時刻を決め、それ以外はここで進める
     if (stageIntro_->IsFinished()) {
@@ -969,7 +1001,7 @@ void GamePlayScene::Update() {
       {
         const ICamera *shownCamera = GetActiveCamera() ? GetActiveCamera() : railCamera_.get();
         const Vector2 screen = WorldToScreen(player_->GetTransform().translate,
-                                             shownCamera->GetViewProjectionMatrix(), 1280.0f, 720.0f);
+                                             shownCamera->GetViewProjectionMatrix(), WindowSystem::kClientWidthF, WindowSystem::kClientHeightF);
         const Vector2 offset = player_->GetFramingOffset();
         ImGui::Text((const char *)u8"自機の画面の位置 x %.0f  y %.0f（中央 640, 360）", screen.x, screen.y);
         ImGui::Text((const char *)u8"構図の中の位置 右 %.2f  上 %.2f m", offset.x, offset.y);
@@ -1022,7 +1054,7 @@ void GamePlayScene::Update() {
       }
       if (ImGui::Button("Add Waypoint")) {
         if (!waypoints.empty()) {
-          waypoints.push_back(waypoints.back() + Vector3{0, 0, 10.0f});
+          waypoints.push_back(waypoints.back() + kNewWaypointOffset);
         } else {
           waypoints.push_back({0, 0, 0});
         }
@@ -1267,9 +1299,9 @@ void GamePlayScene::Update() {
 
     ImGui::Spacing();
 
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.4f, 0.0f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, kSavePrefabButtonColor);
     if (ImGui::Button((const char *)u8"Save Prefab (上書き保存)",
-                      ImVec2(ImGui::GetContentRegionAvail().x, 30))) {
+                      ImVec2(ImGui::GetContentRegionAvail().x, kSavePrefabButtonHeight))) {
       PrefabManager::GetInstance()->SavePrefab(selectedPrefabName_,
                                                tempPrefabEditEnemy_.get());
     }
@@ -1348,11 +1380,11 @@ void GamePlayScene::Update() {
   ImDrawList *drawList = ImGui::GetWindowDrawList();
   ImVec2 p = ImGui::GetCursorScreenPos();
   float trackWidth = ImGui::GetContentRegionAvail().x;
-  float trackHeight = 40.0f;
+  float trackHeight = kTimelineTrackHeight;
 
   // 背景描画
   drawList->AddRectFilled(p, ImVec2(p.x + trackWidth, p.y + trackHeight),
-                          IM_COL32(50, 50, 50, 255));
+                          kTimelineBgColor);
 
   // マウス操作判定用の非表示ボタン
   ImGui::InvisibleButton("TimelineTrack", ImVec2(trackWidth, trackHeight));
@@ -1365,7 +1397,7 @@ void GamePlayScene::Update() {
     SpawnEvent ev;
     ev.spawnTime = railCamera_ ? railCamera_->GetT() : 0.0f;
     ev.prefabName = "ZakoEnemy";
-    ev.spawnOffset = {0.0f, 0.0f, 50.0f};
+    ev.spawnOffset = kDefaultSpawnOffset;
 
     int newIndex = static_cast<int>(spawnEvents_.size());
     CommandManager::GetInstance()->ExecuteCommand(
@@ -1381,10 +1413,10 @@ void GamePlayScene::Update() {
     bool isSelected = (currentSelectType_ == EditorSelectType::SpawnEvent &&
                        selectedSpawnEventIndex_ == static_cast<int>(i));
     ImU32 col =
-        isSelected ? IM_COL32(255, 200, 0, 255) : IM_COL32(100, 150, 250, 255);
+        isSelected ? kTimelinePinSelectedColor : kTimelinePinColor;
 
     // ひし形描画
-    float size = 8.0f;
+    float size = kTimelinePinHalfSize;
     drawList->AddQuadFilled(ImVec2(evCenter.x, evCenter.y - size),
                             ImVec2(evCenter.x + size, evCenter.y),
                             ImVec2(evCenter.x, evCenter.y + size),
@@ -1393,7 +1425,7 @@ void GamePlayScene::Update() {
     // クリック判定
     if (isTrackHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
       float mouseX = ImGui::GetMousePos().x;
-      if (abs(mouseX - evX) < size * 1.5f) {
+      if (abs(mouseX - evX) < size * kTimelinePinHitScale) {
         currentSelectType_ = EditorSelectType::SpawnEvent;
         selectedSpawnEventIndex_ = static_cast<int>(i);
       }
@@ -1404,7 +1436,7 @@ void GamePlayScene::Update() {
   float playheadX = p.x + (currentT / maxT) * trackWidth;
   drawList->AddLine(ImVec2(playheadX, p.y),
                     ImVec2(playheadX, p.y + trackHeight),
-                    IM_COL32(255, 0, 0, 255), 2.0f);
+                    kTimelinePlayheadColor, kTimelinePlayheadThickness);
 
   ImGui::End();
 
@@ -1417,7 +1449,7 @@ void GamePlayScene::Update() {
   const auto &waypoints = railCamera_->GetWaypoints();
   if (drawToggles_.railLine && waypoints.size() > 1) {
     float maxPathT = static_cast<float>(waypoints.size() - 1);
-    const float step = 0.05f; // サンプリング間隔
+    const float step = kRailLineSampleStep; // サンプリング間隔
     Vector3 prevPos = railCamera_->CalcPosition(0.0f);
 
     // スプライン曲線を滑らかに描画する
@@ -1433,14 +1465,14 @@ void GamePlayScene::Update() {
 
     // 現在のカメラ位置に赤い目印をつける（短い線でクロスを描く等）
     Vector3 camPos = railCamera_->CalcPosition(currentT);
-    engine_->GetLineRenderer()->DrawLine({camPos.x - 2, camPos.y, camPos.z},
-                                         {camPos.x + 2, camPos.y, camPos.z},
+    engine_->GetLineRenderer()->DrawLine({camPos.x - kRailMarkerHalfSize, camPos.y, camPos.z},
+                                         {camPos.x + kRailMarkerHalfSize, camPos.y, camPos.z},
                                          {1.0f, 0.0f, 0.0f, 1.0f});
-    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y - 2, camPos.z},
-                                         {camPos.x, camPos.y + 2, camPos.z},
+    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y - kRailMarkerHalfSize, camPos.z},
+                                         {camPos.x, camPos.y + kRailMarkerHalfSize, camPos.z},
                                          {1.0f, 0.0f, 0.0f, 1.0f});
-    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y, camPos.z - 2},
-                                         {camPos.x, camPos.y, camPos.z + 2},
+    engine_->GetLineRenderer()->DrawLine({camPos.x, camPos.y, camPos.z - kRailMarkerHalfSize},
+                                         {camPos.x, camPos.y, camPos.z + kRailMarkerHalfSize},
                                          {1.0f, 0.0f, 0.0f, 1.0f});
   }
 #endif
@@ -1484,20 +1516,20 @@ void GamePlayScene::DrawEditorUI() {
   bool isPlayMode_ = GameManager::GetInstance()->IsGlobalPlayMode();
   if (isPlayMode_) {
     if (isPaused_) {
-      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
-      if (ImGui::Button(" [ RESUME ] ", ImVec2(80, 0))) {
+      ImGui::PushStyleColor(ImGuiCol_Button, kResumeButtonColor);
+      if (ImGui::Button(" [ RESUME ] ", ImVec2(kToolbarButtonWidth, 0))) {
         isPaused_ = false;
       }
       ImGui::PopStyleColor();
       ImGui::SameLine();
-      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.7f, 0.2f, 1.0f));
-      if (ImGui::Button(" [ STEP ] ", ImVec2(80, 0))) {
+      ImGui::PushStyleColor(ImGuiCol_Button, kPauseStepButtonColor);
+      if (ImGui::Button(" [ STEP ] ", ImVec2(kToolbarButtonWidth, 0))) {
         doStep_ = true;
       }
       ImGui::PopStyleColor();
     } else {
-      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.7f, 0.2f, 1.0f));
-      if (ImGui::Button(" [ PAUSE ] ", ImVec2(80, 0))) {
+      ImGui::PushStyleColor(ImGuiCol_Button, kPauseStepButtonColor);
+      if (ImGui::Button(" [ PAUSE ] ", ImVec2(kToolbarButtonWidth, 0))) {
         isPaused_ = true;
       }
       ImGui::PopStyleColor();
@@ -1506,7 +1538,7 @@ void GamePlayScene::DrawEditorUI() {
     ImGui::Text(" | ");
 
     ImGui::SameLine();
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, kKillBossButtonColor);
     if (ImGui::Button(" [ KILL BOSS ] ")) {
       // 装甲・形態変化・HP のルールを通さずに倒す
       if (Boss *boss = boss_.Get()) {
@@ -1719,9 +1751,9 @@ void GamePlayScene::DrawEditorUI() {
       s = {abs(matrixScale[0]), abs(matrixScale[1]), abs(matrixScale[2])};
 
       // 角度はそのまま適用
-      r = {matrixRotation[0] * (std::numbers::pi_v<float> / 180.0f),
-           matrixRotation[1] * (std::numbers::pi_v<float> / 180.0f),
-           matrixRotation[2] * (std::numbers::pi_v<float> / 180.0f)};
+      r = {DegToRad(matrixRotation[0]),
+           DegToRad(matrixRotation[1]),
+           DegToRad(matrixRotation[2])};
 
       selected->SetTranslation(t);
       selected->SetRotation(r);
@@ -2274,7 +2306,7 @@ void GamePlayScene::UpdateHudFadeIn() {
   if (hudFadeTimer_ >= hudFadeSec_) {
     return;
   }
-  const float kFrameSec = 1.0f / 60.0f;
+  const float kFrameSec = kFixedDeltaTime;
   hudFadeTimer_ = (std::min)(hudFadeTimer_ + kFrameSec, hudFadeSec_);
   const float hudAlpha = hudFadeTimer_ / hudFadeSec_;
   UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
@@ -2634,7 +2666,7 @@ void GamePlayScene::LoadLevel(const std::string &filename) {
         ev.spawnOffset = {evJson["spawnOffset"][0], evJson["spawnOffset"][1],
                           evJson["spawnOffset"][2]};
       } else if (evJson.contains("spawnPosition")) { // 古いセーブデータ互換
-        ev.spawnOffset = {0.0f, 0.0f, 50.0f};
+        ev.spawnOffset = kDefaultSpawnOffset;
       }
       if (evJson.contains("moveType")) {
         ev.moveType = static_cast<MoveType>(evJson["moveType"].get<int>());
@@ -2824,7 +2856,7 @@ void GamePlayScene::OnBossSpawned(Boss *boss) {
   // ボス戦開始: レールカメラを低速化し、ボスBGMへ切り替え
   SoundManager::GetInstance()->PlayBGM("boss_bgm");
   if (railCamera_) {
-    railCamera_->SetSpeed(0.05f);
+    railCamera_->SetSpeed(kBossRailSpeed);
   }
 }
 
@@ -2883,10 +2915,8 @@ static Vector3 CalculateDropPosition(ICamera *currentCamera,
 
   // エディタカメラの注視点（Pivot）の代用として、
   // 常にカメラの前方（一定距離）の空間に配置する。
-  float defaultDepth = 50.0f;
-
   // レイの方向に一定距離進んだ位置をスポーン座標とする
-  spawnPos = rayOrigin + rayDir * defaultDepth;
+  spawnPos = rayOrigin + rayDir * kDropDefaultDepth;
 
   return spawnPos;
 }

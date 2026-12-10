@@ -11,6 +11,15 @@
 #include <wrl.h>
 #include <unordered_map>
 
+// 画面全体を覆う三角形の頂点の数
+inline constexpr UINT kFullscreenTriangleVertexCount = 3;
+
+// 定数バッファの大きさを D3D12 の決まり（256 バイト単位）に切り上げる
+inline constexpr UINT AlignConstantBufferSize(size_t size) {
+  constexpr size_t kAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
+  return static_cast<UINT>((size + kAlignment - 1) & ~(kAlignment - 1));
+}
+
 Microsoft::WRL::ComPtr<ID3D12Resource>
 CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Vector4& clearColor);
 
@@ -69,10 +78,13 @@ private:
   uint32_t descriptorSizeDSV;
 
   // スワップチェーンからRTVに引っ張ってくるリソース(バックバッファ)
-  std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, 2> swapChainResources;
+  static constexpr uint32_t kSwapChainBufferCount_ = 2; // バックバッファの数（ダブルバッファ）
+  static constexpr UINT kMaxRtvCount_ = 64;              // RTV のヒープに入る数
+  static constexpr UINT kMaxDsvCount_ = 1;               // DSV のヒープに入る数
+  std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kSwapChainBufferCount_> swapChainResources;
 
   // 取得したRTVハンドル
-  D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[2];
+  D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[kSwapChainBufferCount_];
 
   D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 

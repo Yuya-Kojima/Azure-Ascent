@@ -1,7 +1,9 @@
 #include "StageIntro.h"
+#include "Core/GameTime.h"
 #include "Camera/GameCamera.h"
 #include "Camera/RailCamera.h"
 #include "Framework/ConfigValue.h"
+#include "Math/MathUtil.h"
 #include "Render/Particle/BillboardParticleEmitter.h"
 #include "CaptionCard.h"
 #include <algorithm>
@@ -12,7 +14,7 @@
 
 namespace {
 // 1フレームの時間（秒）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 
@@ -451,10 +453,7 @@ void StageIntro::UpdateCamera() {
   float roarPower = config_.roarShake * CalcTremble();
   if (roarPower > 0.0f) {
     float elapsed = timer_ - config_.roarSoundTime;
-    cameraPos += Vector3{std::sin(elapsed * 53.0f),
-                         std::sin(elapsed * 71.0f + 1.3f),
-                         std::sin(elapsed * 37.0f + 0.7f)} *
-                 roarPower;
+    cameraPos += IrregularShake3D(elapsed) * roarPower;
   }
 
   // 突き破った瞬間の揺れ：3つの周波数のsinでずらし、残り時間の2乗で弱める
@@ -462,10 +461,7 @@ void StageIntro::UpdateCamera() {
     float elapsed = timer_ - config_.burstTime;
     float remain = 1.0f - (std::min)(elapsed / config_.burstShakeSec, 1.0f);
     float power = config_.burstShake * remain * remain;
-    cameraPos += Vector3{std::sin(elapsed * 53.0f),
-                         std::sin(elapsed * 71.0f + 1.3f),
-                         std::sin(elapsed * 37.0f + 0.7f)} *
-                 power;
+    cameraPos += IrregularShake3D(elapsed) * power;
   }
 
   camera_->SetTranslate(cameraPos);

@@ -2,6 +2,7 @@
 #include "Collider.h"
 #include "Framework/BaseActor.h"
 #include "Math/Geometry.h"
+#include "Math/MathUtil.h"
 #include <algorithm>
 #include <cmath>
 #include "Render/Renderer/LineRenderer.h"
@@ -25,7 +26,7 @@ public:
   void DrawDebug() override {
     LineRenderer* lineRenderer = LineRenderer::GetInstance();
     int segments = 16;
-    float angleStep = 2.0f * 3.14159265f / segments;
+    float angleStep = kTwoPi / segments;
     Vector4 color = {0.0f, 1.0f, 0.0f, 1.0f}; // 緑色
 
     for (int i = 0; i < segments; ++i) {

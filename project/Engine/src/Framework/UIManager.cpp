@@ -1,4 +1,5 @@
 #include "Framework/UIManager.h"
+#include "Core/WindowSystem.h"
 #include "Input/Input.h"
 #include "Render/Renderer/SpriteRenderer.h"
 #include "Render/Sprite/Sprite.h"
@@ -465,8 +466,8 @@ void UIManager::DrawEditorGizmo(ImVec2 screenPos,
   if (mousePos.x >= screenPos.x && mousePos.x <= screenPos.x + imageSize.x &&
       mousePos.y >= screenPos.y && mousePos.y <= screenPos.y + imageSize.y) {
 
-    float scaleX = imageSize.x / 1280.0f;
-    float scaleY = imageSize.y / 720.0f;
+    float scaleX = imageSize.x / WindowSystem::kClientWidthF;
+    float scaleY = imageSize.y / WindowSystem::kClientHeightF;
 
     float nodeX = screenPos.x + selectedNode_->position.x * scaleX;
     float nodeY = screenPos.y + selectedNode_->position.y * scaleY;
@@ -494,16 +495,18 @@ void UIManager::DrawEditorGizmo(ImVec2 screenPos,
     nodeY -= height * selectedNode_->anchorPoint.y;
 
     // Ensure minimum clickable area
-    if (width < 20.0f)
-      width = 20.0f;
-    if (height < 20.0f)
-      height = 20.0f;
+    constexpr float kMinSelectableSize = 20.0f; // 選択枠の最小の大きさ（px）
+    if (width < kMinSelectableSize)
+      width = kMinSelectableSize;
+    if (height < kMinSelectableSize)
+      height = kMinSelectableSize;
 
     // Draw yellow bounding box
+    const ImU32 kSelectionBoxColor = IM_COL32(255, 255, 0, 255); // 選択枠の色（黄）
     ImDrawList *drawList = ImGui::GetWindowDrawList();
     drawList->AddRect(ImVec2(nodeX, nodeY),
                       ImVec2(nodeX + width, nodeY + height),
-                      IM_COL32(255, 255, 0, 255));
+                      kSelectionBoxColor);
 
     bool isHovering = (mousePos.x >= nodeX && mousePos.x <= nodeX + width &&
                        mousePos.y >= nodeY && mousePos.y <= nodeY + height);

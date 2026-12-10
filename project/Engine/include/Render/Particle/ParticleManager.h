@@ -16,6 +16,15 @@ class IParticleEmitter;
 class ParticleManager {
 
 public:
+	// 描画のルートシグネチャの番号
+	enum RootParameter : uint32_t {
+		kRootMaterial_ = 0,   // マテリアル（b1）
+		kRootInstancing_ = 1, // 粒の一覧（VS t0、表）
+		kRootTexture_ = 2,    // テクスチャ（PS t0、表）
+		kRootPerView_ = 3,    // カメラごとの値（b0）
+		kRootParameterCount_ = 4,
+	};
+
 
 	/// <summary>
 	/// シングルトンインスタンスの取得
@@ -34,6 +43,34 @@ public:
 
 
 private:
+	// 粒の初期化の計算シェーダーのルートシグネチャの番号
+	enum InitializeRootParameter : uint32_t {
+		kInitRootParticles_ = 0,     // 粒（u0、表）
+		kInitRootFreeListIndex_ = 1, // 空き番号の位置（u1）
+		kInitRootFreeList_ = 2,      // 空き番号の一覧（u2）
+		kInitRootParameterCount_ = 3,
+	};
+
+	// 粒を出す計算シェーダーのルートシグネチャの番号
+	enum EmitRootParameter : uint32_t {
+		kEmitRootParticles_ = 0,     // 粒（u0、表）
+		kEmitRootRequests_ = 1,      // 出す要求の一覧（t0）
+		kEmitRootPerFrame_ = 2,      // フレームごとの値（b1）
+		kEmitRootFreeListIndex_ = 3, // 空き番号の位置（u1）
+		kEmitRootFreeList_ = 4,      // 空き番号の一覧（u2）
+		kEmitRootParameterCount_ = 5,
+	};
+
+	// 粒の更新の計算シェーダーのルートシグネチャの番号
+	enum UpdateRootParameter : uint32_t {
+		kUpdateRootParticles_ = 0,     // 粒（u0、表）
+		kUpdateRootPerFrame_ = 1,      // フレームごとの値（b0）
+		kUpdateRootFreeListIndex_ = 2, // 空き番号の位置（u1）
+		kUpdateRootFreeList_ = 3,      // 空き番号の一覧（u2）
+		kUpdateRootMotion_ = 4,        // 動きの設定（b1）
+		kUpdateRootParameterCount_ = 5,
+	};
+
 
 	ParticleManager() = default;
 	~ParticleManager() = default;

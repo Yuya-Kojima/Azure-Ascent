@@ -35,25 +35,19 @@ void CloudSeaRenderer::CreateRootSignature() {
   descriptionRootSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
   //========================
-  // RootParameter
-  // 0 : 雲海の値と形（PS b0）
-  // 1 : 平行光源（PS b1）
-  // 2 : 霧（PS b2）
-  // 3 : 深度（PS t0）
-  // 4 : 大きなノイズ（PS t1）
-  // 5 : 細かいノイズ（PS t2）
-  // 6 : 上の面の起伏のノイズ（PS t3）
-  // 7 : 半分の解像度で描いた雲（PS t4。重ねるときに使う）
+  // RootParameter（番号は CloudSeaRenderer.h の RootParameter）
   //========================
-  D3D12_ROOT_PARAMETER rootParameters[8] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
 
-  for (UINT i = 0; i < 3; ++i) {
+  // 定数バッファは b0 から番号の順に並べる
+  for (UINT i = kRootParams_; i <= kRootFog_; ++i) {
     rootParameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
     rootParameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-    rootParameters[i].Descriptor.ShaderRegister = i;
+    rootParameters[i].Descriptor.ShaderRegister = i - kRootParams_;
   }
 
-  D3D12_DESCRIPTOR_RANGE descriptorRanges[5] = {};
+  // テクスチャは t0 から番号の順に、深度から最後まで並べる
+  D3D12_DESCRIPTOR_RANGE descriptorRanges[kRootParameterCount_ - kRootDepth_] = {};
   for (UINT i = 0; i < _countof(descriptorRanges); ++i) {
     descriptorRanges[i].BaseShaderRegister = i;
     descriptorRanges[i].NumDescriptors = 1;
@@ -61,7 +55,7 @@ void CloudSeaRenderer::CreateRootSignature() {
     descriptorRanges[i].OffsetInDescriptorsFromTableStart =
         D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-    D3D12_ROOT_PARAMETER &parameter = rootParameters[3 + i];
+    D3D12_ROOT_PARAMETER &parameter = rootParameters[kRootDepth_ + i];
     parameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
     parameter.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
     parameter.DescriptorTable.pDescriptorRanges = &descriptorRanges[i];
@@ -213,18 +207,18 @@ void CloudSeaRenderer::Begin(D3D12_GPU_VIRTUAL_ADDRESS paramsAddress) {
   commandList->SetPipelineState(marchPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-  commandList->SetGraphicsRootConstantBufferView(0, paramsAddress);
+  commandList->SetGraphicsRootConstantBufferView(kRootParams_, paramsAddress);
   // 平行光源と霧はほかの物と同じ物を使う
   commandList->SetGraphicsRootConstantBufferView(
-      1, object3dRenderer_->GetDirectionalLightResource()->GetGPUVirtualAddress());
+      kRootDirectionalLight_, object3dRenderer_->GetDirectionalLightResource()->GetGPUVirtualAddress());
   commandList->SetGraphicsRootConstantBufferView(
-      2, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
+      kRootFog_, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
 
   commandList->SetGraphicsRootDescriptorTable(
-      3, srvManager_->GetGPUDescriptorHandle(depthSrv_.Index()));
-  commandList->SetGraphicsRootDescriptorTable(4, noise_.GetBaseSrvHandle());
-  commandList->SetGraphicsRootDescriptorTable(5, noise_.GetDetailSrvHandle());
-  commandList->SetGraphicsRootDescriptorTable(6, noise_.GetTopSrvHandle());
+      kRootDepth_, srvManager_->GetGPUDescriptorHandle(depthSrv_.Index()));
+  commandList->SetGraphicsRootDescriptorTable(kRootBaseNoise_, noise_.GetBaseSrvHandle());
+  commandList->SetGraphicsRootDescriptorTable(kRootDetailNoise_, noise_.GetDetailSrvHandle());
+  commandList->SetGraphicsRootDescriptorTable(kRootTopNoise_, noise_.GetTopSrvHandle());
 }
 
 void CloudSeaRenderer::Composite() {
@@ -238,8 +232,8 @@ void CloudSeaRenderer::Composite() {
 
   commandList->SetPipelineState(compositePipelineState_.Get());
   commandList->SetGraphicsRootDescriptorTable(
-      7, srvManager_->GetGPUDescriptorHandle(cloudTexture_->GetSrvIndex()));
-  commandList->DrawInstanced(3, 1, 0, 0);
+      kRootCloud_, srvManager_->GetGPUDescriptorHandle(cloudTexture_->GetSrvIndex()));
+  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
 }
 
 void CloudSeaRenderer::End() {

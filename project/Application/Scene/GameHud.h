@@ -73,10 +73,12 @@ private:
   void UpdatePopups(ScoreKeeper &scoreKeeper, const Matrix4x4 &viewProjection);
   void UpdateBossBar(const Boss *boss);
 
+  // 体力のバーの枠の線の数（上・下・左・右）
+  static constexpr size_t kBarFrameCount_ = 4;
   // 暗い下地・金の枠・中身の、横に伸びる体力のバー
   struct Bar {
     std::unique_ptr<Sprite> base;
-    std::array<std::unique_ptr<Sprite>, 4> frame; // 上・下・左・右
+    std::array<std::unique_ptr<Sprite>, kBarFrameCount_> frame; // 上・下・左・右
     std::unique_ptr<Sprite> fill;
   };
   void InitializeBar(Bar &bar, SpriteRenderer *spriteRenderer);

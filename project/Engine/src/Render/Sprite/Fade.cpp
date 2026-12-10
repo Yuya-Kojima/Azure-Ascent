@@ -29,6 +29,7 @@ constexpr std::array<PlateLayout, 5> kPlateLayouts = {{
 float EaseLinear(float t) { return t; }
 
 // 緩急の種類ごとの関数の表。Fade::EasingType の並びと同じ
+constexpr float kMinDurationSec = 0.0001f; // 割り算に使う長さの下限（秒）
 constexpr std::array<float (*)(float), 4> kEasingFunctions = {
     EaseLinear,     // Linear
     EaseOutCubic,   // EaseOutCubic
@@ -105,7 +106,7 @@ void Fade::StartFadeOut(float durationSec, FadeType type, const Vector4 &color,
   color_ = color;
   easing_ = easing;
 
-  durationSec = (std::max)(durationSec, 0.0001f);
+  durationSec = (std::max)(durationSec, kMinDurationSec);
   state_ = State::FadingOut;
   target_ = 1.0f;
   speed_ = 1.0f / durationSec;
@@ -122,7 +123,7 @@ void Fade::StartFadeIn(float durationSec, FadeType type, const Vector4 &color,
   color_ = color;
   easing_ = easing;
 
-  durationSec = (std::max)(durationSec, 0.0001f);
+  durationSec = (std::max)(durationSec, kMinDurationSec);
   state_ = State::FadingIn;
   target_ = 0.0f;
   speed_ = 1.0f / durationSec;

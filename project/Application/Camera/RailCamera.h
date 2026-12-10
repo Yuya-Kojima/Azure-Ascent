@@ -1,5 +1,6 @@
 #pragma once
 #include "Render/Camera/ICamera.h"
+#include "Math/MathUtil.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Transform.h"
 #include "Math/Vector2.h"
@@ -273,7 +274,7 @@ public:
   void ClearFocus() { focusWeight_ = 0.0f; }
 
   // 画角の初期値（ラジアン）
-  static constexpr float kDefaultFov_ = 45.0f * (std::numbers::pi_v<float> / 180.0f);
+  static constexpr float kDefaultFov_ = 45.0f * (std::numbers::pi_v<float> / kHalfCircleDegrees);
 
 private:
   Vector3 focusPoint_ = {0.0f, 0.0f, 0.0f};

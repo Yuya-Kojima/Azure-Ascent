@@ -49,6 +49,13 @@ public:
     void Render(const Matrix4x4& viewProjectionMatrix, D3D12_GPU_DESCRIPTOR_HANDLE srvGpuHandle);
 
 private:
+  // ルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootTransform_ = 0, // ビュー射影行列（b0）
+    kRootTexture_ = 1,   // テクスチャ（t0、表）
+    kRootParameterCount_ = 2,
+  };
+
     TrailRenderer() = default;
     ~TrailRenderer() = default;
     TrailRenderer(const TrailRenderer&) = delete;

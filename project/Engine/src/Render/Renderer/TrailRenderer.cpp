@@ -47,8 +47,11 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
             dir = nodes[i + 1].position - nodes[i - 1].position;
         }
 
+        constexpr float kMinDirectionLen = 0.0001f;
+        constexpr float kMinSideLen = 0.10f;
+
         float dirLen = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-        if (dirLen > 0.0001f) {
+        if (dirLen > kMinDirectionLen) {
             dir = {dir.x / dirLen, dir.y / dirLen, dir.z / dirLen};
         } else {
             dir = {0.0f, 0.0f, 1.0f};
@@ -57,7 +60,7 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
         // カメラへの視線ベクトル
         Vector3 toCamera = cameraPos - nodes[i].position;
         float camLen = std::sqrt(toCamera.x * toCamera.x + toCamera.y * toCamera.y + toCamera.z * toCamera.z);
-        if (camLen > 0.0001f) {
+        if (camLen > kMinDirectionLen) {
             toCamera = {toCamera.x / camLen, toCamera.y / camLen, toCamera.z / camLen};
         } else {
             toCamera = {0.0f, 1.0f, 0.0f};
@@ -66,14 +69,14 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
         // 進行方向とカメラ視線の外積で、カメラに正対する「帯の横方向ベクトル（Right）」を計算
         Vector3 side = Cross(dir, toCamera);
         float sideLen = std::sqrt(side.x * side.x + side.y * side.y + side.z * side.z);
-        if (sideLen > 0.10f) {
+        if (sideLen > kMinSideLen) {
             side = {side.x / sideLen, side.y / sideLen, side.z / sideLen};
             prevRight = side;
         } else {
             // 視線と進行方向が平行（真後ろ・真正面から見る場合）のフォールバック
             Vector3 fallbackSide = Cross(Vector3{0.0f, 1.0f, 0.0f}, toCamera);
             float fallbackLen = std::sqrt(fallbackSide.x * fallbackSide.x + fallbackSide.y * fallbackSide.y + fallbackSide.z * fallbackSide.z);
-            if (fallbackLen > 0.0001f) {
+            if (fallbackLen > kMinDirectionLen) {
                 side = {fallbackSide.x / fallbackLen, fallbackSide.y / fallbackLen, fallbackSide.z / fallbackLen};
                 prevRight = side;
             } else {
@@ -87,8 +90,9 @@ void TrailRenderer::AddTrail(const std::vector<TrailNode>& nodes, const Vector3&
     }
 
     // 三角形リスト（各セグメントあたり2ポリゴン＝6頂点）を追加
+    constexpr size_t kSegmentVertexCount = 6;
     for (size_t i = 0; i < nodeCount - 1; ++i) {
-        if (vertices_.size() + 6 > kMaxVertexCount) {
+        if (vertices_.size() + kSegmentVertexCount > kMaxVertexCount) {
             break; // バッファ上限
         }
 
@@ -136,10 +140,10 @@ void TrailRenderer::Render(const Matrix4x4& viewProjectionMatrix, D3D12_GPU_DESC
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 
     // ルートパラメータ 0: 定数バッファ (b0)
-    commandList->SetGraphicsRootConstantBufferView(0, constBuffer_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(kRootTransform_, constBuffer_->GetGPUVirtualAddress());
 
     // ルートパラメータ 1: テクスチャ (t0)
-    commandList->SetGraphicsRootDescriptorTable(1, srvGpuHandle);
+    commandList->SetGraphicsRootDescriptorTable(kRootTexture_, srvGpuHandle);
 
     // ドローコール
     commandList->DrawInstanced(static_cast<UINT>(vertices_.size()), 1, 0, 0);
@@ -150,12 +154,12 @@ void TrailRenderer::Render(const Matrix4x4& viewProjectionMatrix, D3D12_GPU_DESC
 
 void TrailRenderer::CreateRootSignature() {
     // ルートパラメータの設定
-    D3D12_ROOT_PARAMETER rootParameters[2] = {};
+    D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
 
     // 0: ViewProjection 行列 (b0: VertexShader)
-    rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-    rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-    rootParameters[0].Descriptor.ShaderRegister = 0; // b0
+    rootParameters[kRootTransform_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    rootParameters[kRootTransform_].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+    rootParameters[kRootTransform_].Descriptor.ShaderRegister = 0; // b0
 
     // 1: テクスチャ (t0: PixelShader)
     D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
@@ -164,10 +168,10 @@ void TrailRenderer::CreateRootSignature() {
     descriptorRange[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
     descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-    rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-    rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-    rootParameters[1].DescriptorTable.pDescriptorRanges = descriptorRange;
-    rootParameters[1].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
+    rootParameters[kRootTexture_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    rootParameters[kRootTexture_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    rootParameters[kRootTexture_].DescriptorTable.pDescriptorRanges = descriptorRange;
+    rootParameters[kRootTexture_].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
 
     // 静的サンプラーの設定
     D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
@@ -258,7 +262,7 @@ void TrailRenderer::CreateBuffer() {
     vertexBufferView_.SizeInBytes = vertexBufferSize;
     vertexBufferView_.StrideInBytes = sizeof(VertexDataTrail);
 
-    UINT constBufferSize = (sizeof(ConstBufferData) + 255) & ~255;
+    UINT constBufferSize = AlignConstantBufferSize(sizeof(ConstBufferData));
     constBuffer_ = dx12Core_->CreateBufferResource(constBufferSize);
     constBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&constMap_));
 }

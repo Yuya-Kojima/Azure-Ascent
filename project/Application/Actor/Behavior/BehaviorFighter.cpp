@@ -1,4 +1,5 @@
 #include "BehaviorFighter.h"
+#include "Core/GameTime.h"
 #include "Actor/Enemy.h"
 #include "Actor/Player.h"
 #include "Math/MathUtil.h"
@@ -9,7 +10,8 @@
 namespace {
 
 // 1 フレームの秒数
-constexpr float kFrameSec = 1.0f / 60.0f;
+constexpr float kFrameSec = kFixedDeltaTime;
+constexpr float kMinDirectionLength = 0.001f; // 向きとして扱える最小の長さ
 
 /// <summary>
 /// 敵の基準の位置と向き（レールカメラに沿って進む基準）
@@ -137,7 +139,7 @@ protected:
       const float evadeSign = (spawnOffset.x >= 0.0f) ? 1.0f : -1.0f;
       Vector3 direction = base.right * evadeSign + base.up * config.evadeLift;
       const float length = Length(direction);
-      if (length > 0.001f) {
+      if (length > kMinDirectionLength) {
         direction = direction * (1.0f / length);
       }
       return std::make_unique<EvadeState>(direction);

@@ -1,4 +1,5 @@
 #include "StageBriefing.h"
+#include "Core/GameTime.h"
 #include "Framework/ConfigValue.h"
 #include "Framework/MenuInput.h"
 #include "Input/Input.h"
@@ -11,7 +12,7 @@
 namespace {
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 const std::string kDir = "resources/UI/Score/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
@@ -19,6 +20,9 @@ const float kTitlePad = 15.0f;
 const float kChoicePad = 15.0f;
 const float kRankPad = 30.0f;
 const float kRankImageSize = 120.0f; // ランクの文字の画像に描いた大きさ（px）
+constexpr size_t kBriefScoreMaxChars = 12; // スコアの数字の最大文字数
+constexpr size_t kBriefRateMaxChars = 6; // 撃墜率の数字の最大文字数
+constexpr float kPercentScale = 100.0f; // 割合（0〜1）を％に変換する倍率
 
 /// <summary>
 /// 出撃前の画面の調整値（resources/config/BriefingConfig.json）
@@ -158,14 +162,14 @@ void StageBriefing::Initialize(SpriteRenderer *spriteRenderer) {
   bestLabel_ = Sprite::Create(spriteRenderer, kDir + "label_best.png", kLeftCenter);
   noRecord_ = Sprite::Create(spriteRenderer, kDir + "brief_no_record.png", kLeftCenter);
   bestRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
-  bestScore_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
+  bestScore_.Initialize(spriteRenderer, DigitText::Style::Gold, kBriefScoreMaxChars);
   bestKillRateLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_kill_rate.png", kLeftCenter);
-  bestKillRate_.Initialize(spriteRenderer, DigitText::Style::Pale, 6);
+  bestKillRate_.Initialize(spriteRenderer, DigitText::Style::Pale, kBriefRateMaxChars);
   nextLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_next.png", kLeftCenter);
   needScoreLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_need_score.png", kLeftCenter);
   needRateLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_need_rate.png", kLeftCenter);
   for (NeedRow &row : needRows_) {
-    row.digits.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
+    row.digits.Initialize(spriteRenderer, DigitText::Style::Gold, kBriefScoreMaxChars);
     row.rank = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
     row.until = Sprite::Create(spriteRenderer, kDir + "brief_until.png", kLeftCenter);
   }
@@ -197,7 +201,7 @@ void StageBriefing::Start(const std::string &stageName,
     // ％は切り上げ（あと 4.2% なら 5%）
     const float kPercentEpsilon = 0.0001f;
     const int rateNeed = static_cast<int>(std::ceil(
-        (config.GetKillRateBorder(next) - record_.bestKillRate) * 100.0f -
+        (config.GetKillRateBorder(next) - record_.bestKillRate) * kPercentScale -
         kPercentEpsilon));
     int rowIndex = 0;
     if (scoreNeed > 0) {
@@ -306,7 +310,7 @@ void StageBriefing::UpdateSprites() {
   UiText::Place(*bestKillRateLabel_, valueLeft, config.bestRateY, kTextPad,
             contentAlpha);
   const int bestPercent =
-      static_cast<int>(std::floor(record_.bestKillRate * 100.0f));
+      static_cast<int>(std::floor(record_.bestKillRate * kPercentScale));
   bestKillRate_.Set(
       std::to_string(bestPercent) + "%",
       {valueLeft + UiText::InkWidth(*bestKillRateLabel_, kTextPad) + config.bestRateGap,

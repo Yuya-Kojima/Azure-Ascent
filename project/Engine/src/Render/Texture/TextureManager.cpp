@@ -47,8 +47,7 @@ void TextureManager::LoadTexture(const std::string &filePath) {
   //========================
   // 読み込み
   //========================
-  if (filePathW.size() >= 4 &&
-      filePathW.substr(filePathW.size() - 4) == L".dds") {
+  if (filePathW.ends_with(L".dds")) {
     hr = DirectX::LoadFromDDSFile(filePathW.c_str(), DirectX::DDS_FLAGS_NONE,
                                   nullptr, image);
   } else {
@@ -136,7 +135,8 @@ void TextureManager::LoadTextureFromMemory(const std::string &name, const uint8_
 
   uint8_t* dest = image.GetPixels();
   size_t rowPitch = image.GetImages()->rowPitch;
-  size_t srcRowPitch = width * 4; // RGBA 8bit
+  constexpr size_t kBytesPerPixel = 4; // RGBA 各 8bit
+  size_t srcRowPitch = width * kBytesPerPixel;
 
   for (int y = 0; y < height; ++y) {
     memcpy(dest + y * rowPitch, pixels + y * srcRowPitch, srcRowPitch);

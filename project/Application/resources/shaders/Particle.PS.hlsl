@@ -30,12 +30,15 @@ static const float3 kFireRed = float3(0.6f, 0.08f, 0.02f);
 static const float3 kFireOrange = float3(1.0f, 0.4f, 0.06f);
 static const float3 kFireYellow = float3(1.0f, 0.78f, 0.3f);
 static const float3 kFireWhite = float3(1.0f, 0.95f, 0.8f);
+static const float kFireOrangeTemp = 0.4f;  // オレンジに切り替わる温度のしきい値
+static const float kFireYellowTemp = 0.75f; // 黄色に切り替わる温度のしきい値
+static const float kFireDensityGain = 2.0f; // 形と模様を掛けた後の濃さ倍率
 
 // 温度（0〜1）を色にする
 float3 FireColor(float temperature) {
-	float3 color = lerp(kFireRed, kFireOrange, smoothstep(0.0f, 0.4f, temperature));
-	color = lerp(color, kFireYellow, smoothstep(0.4f, 0.75f, temperature));
-	return lerp(color, kFireWhite, smoothstep(0.75f, 1.0f, temperature));
+	float3 color = lerp(kFireRed, kFireOrange, smoothstep(0.0f, kFireOrangeTemp, temperature));
+	color = lerp(color, kFireYellow, smoothstep(kFireOrangeTemp, kFireYellowTemp, temperature));
+	return lerp(color, kFireWhite, smoothstep(kFireYellowTemp, 1.0f, temperature));
 }
 
 // 燃え続ける炎の形: 中心から離れるほど薄く、上へ伸びて細く、下は早く薄れる
@@ -60,7 +63,7 @@ float4 FireParticleColor(float2 uv, float age, float2 noisePos, float fade) {
 	float coarse = gTexture.Sample(gSampler, noiseUV).r;
 	float detail = gTexture.Sample(gSampler, noiseUV * kFireDetailScale + float2(0.0f, gMaterial.fireTime * kFireFlowSpeed)).r;
 	float noise = lerp(coarse, detail, kFireDetailWeight);
-	float density = saturate(shape * noise * 2.0f);
+	float density = saturate(shape * noise * kFireDensityGain);
 	// 削る: 寿命が進むほど、薄い所から透明になる
 	float threshold = lerp(kFireErodeStart, 1.0f, age);
 	float alpha = smoothstep(threshold, threshold + kFireErodeSoft, density);
@@ -113,15 +116,19 @@ VertexShaderOutput input) {
 	output.color = gMaterial.color * textureColor * input.color;
 	
 	if (gMaterial.isRingMode != 0) {
+		const float kRingRadius = 0.4f;     // リングのピーク半径（UV）
+		const float kRingSharpness = 20.0f; // リングの輪の細さ倍率
+		const float kRingMaxPower = 4.0f;   // 寿命に応じた鋭さの最大指数
+
 		// UV座標の中心からの距離を計算
 		float2 uv = input.texcoord - float2(0.5f, 0.5f);
 		float dist = length(uv);
 		
-		// 距離0.4の位置をピークとするリング形状を作成
-		float ring = 1.0f - abs(dist - 0.4f) * 20.0f;
+		// 距離 kRingRadius の位置をピークとするリング形状を作成
+		float ring = 1.0f - abs(dist - kRingRadius) * kRingSharpness;
 		
 		 // パーティクルの寿命(アルファ値)に応じてリングの線を細く鋭くする
-		float power = lerp(1.0f, 4.0f, input.color.a);
+		float power = lerp(1.0f, kRingMaxPower, input.color.a);
 		ring = saturate(ring);
 		ring = pow(ring, power);
 		

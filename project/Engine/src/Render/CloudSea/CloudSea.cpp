@@ -14,7 +14,7 @@ void CloudSea::Initialize(CloudSeaRenderer *renderer) {
 }
 
 void CloudSea::CreateParamsResource() {
-  UINT size = (sizeof(ParamsForGPU) + 255) & ~255;
+  UINT size = AlignConstantBufferSize(sizeof(ParamsForGPU));
   paramsResource_ = dx12Core_->CreateBufferResource(size);
 
   HRESULT hr = paramsResource_->Map(0, nullptr,
@@ -63,11 +63,12 @@ void CloudSea::Update() {
   paramsData_->screenSize = {float(WindowSystem::kClientWidth),
                              float(WindowSystem::kClientHeight)};
 
+  constexpr float kMinCloudParam = 0.01f;
   paramsData_->time = time_;
   paramsData_->height = height_;
   paramsData_->amplitude = amplitude_;
-  paramsData_->blobSize = (std::max)(blobSize_, 0.01f);
-  paramsData_->thickness = (std::max)(look_.thickness, 0.01f);
+  paramsData_->blobSize = (std::max)(blobSize_, kMinCloudParam);
+  paramsData_->thickness = (std::max)(look_.thickness, kMinCloudParam);
   paramsData_->wind = wind_;
   paramsData_->edgeSoftness = look_.edgeSoftness;
   paramsData_->density = look_.density;
@@ -78,8 +79,8 @@ void CloudSea::Update() {
   paramsData_->forwardScatter = look_.forwardScatter;
   paramsData_->rimStrength = look_.rimStrength;
   paramsData_->rimPower = look_.rimPower;
-  paramsData_->noiseSize = (std::max)(look_.noiseSize, 0.01f);
-  paramsData_->detailSize = (std::max)(look_.detailSize, 0.01f);
+  paramsData_->noiseSize = (std::max)(look_.noiseSize, kMinCloudParam);
+  paramsData_->detailSize = (std::max)(look_.detailSize, kMinCloudParam);
   paramsData_->detailStrength = look_.detailStrength;
   paramsData_->jitter = look_.jitter;
   paramsData_->debugView = int32_t(debugView_);
@@ -92,7 +93,7 @@ void CloudSea::Update() {
   paramsData_->glowCount = glowCount_;
   for (int i = 0; i < glowCount_; ++i) {
     const CloudSeaGlow &g = glows_[i];
-    paramsData_->glows[i] = {g.position, (std::max)(g.radius, 0.01f), g.color,
+    paramsData_->glows[i] = {g.position, (std::max)(g.radius, kMinCloudParam), g.color,
                              0.0f};
   }
   const CloudSeaClearing &cl = clearing_;
@@ -117,7 +118,7 @@ void CloudSea::Draw() {
   renderer_->Begin(paramsResource_->GetGPUVirtualAddress());
 
   // 半分の解像度の画面全体を覆う三角形 1 枚で、雲を描く
-  commandList->DrawInstanced(3, 1, 0, 0);
+  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
 
   // 元の大きさの画面へ重ねる
   renderer_->Composite();

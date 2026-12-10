@@ -1,4 +1,5 @@
 #include "DragonWingAnimator.h"
+#include "Core/GameTime.h"
 #include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Math/MathUtil.h"
@@ -24,8 +25,7 @@ using Config = DragonWingAnimator::Config;
 const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/DragonWingConfig.json";
 
-constexpr float kPi = std::numbers::pi_v<float>;
-constexpr float kDegToRad = kPi / 180.0f;
+constexpr float kDegToRad = kPi / kHalfCircleDegrees;
 
 // モデル空間の軸（右が +X・上が +Y・頭が +Z）
 const Vector3 kLateralAxis = {1.0f, 0.0f, 0.0f};
@@ -159,7 +159,7 @@ const ConfigItem kConfigItems[] = {
 };
 
 // 直接モードで、付け根が動く速さを求めるときの時間の差（秒）
-const float kDirectVelocitySec = 1.0f / 60.0f;
+const float kDirectVelocitySec = kFixedDeltaTime;
 
 // 風の揺れの位置のずらし方（IrregularWave の offset、ラジアン）
 const float kWindSideOffset = 2.0f;      // 左右の翼の差（片側あたり）
@@ -246,12 +246,15 @@ const Quaternion kIdentityQuaternion = {0.0f, 0.0f, 0.0f, 1.0f};
 // これより短いベクトルは向きを決められないとみなす
 const float kMinDirectionLength = 1.0e-4f;
 
+// 回転行列を組み立てる軸の数（右・上・前）
+constexpr int kAxisCount = 3;
+
 // モデルの前（+Z）を forward へ、上（+Y）を up へ向ける回転（2つは直交していること）
 Quaternion RotationFromAxes(const Vector3 &forward, const Vector3 &up) {
   const Vector3 right = Cross(up, forward);
   Matrix4x4 matrix = MakeIdentity4x4();
-  const Vector3 rows[3] = {right, up, forward};
-  for (int row = 0; row < 3; ++row) {
+  const Vector3 rows[kAxisCount] = {right, up, forward};
+  for (int row = 0; row < kAxisCount; ++row) {
     matrix.m[row][0] = rows[row].x;
     matrix.m[row][1] = rows[row].y;
     matrix.m[row][2] = rows[row].z;
@@ -833,7 +836,7 @@ void DragonWingAnimator::UpdateSpine() const {
 }
 
 float DragonWingAnimator::PaddleCycle(int leg) const {
-  return 2.0f * kPi *
+  return kTwoPi *
          Wrap01(gesture_.paddlePhase -
                 config_.legPaddleLag * float(kLegPaddleOrder[leg]));
 }
@@ -889,7 +892,7 @@ float DragonWingAnimator::GestureAngle(float GesturePose::*part) const {
 float DragonWingAnimator::TrembleWave(float phaseOffset) const {
   // 骨ごとに位相をずらす量（ラジアン）
   const float kPhaseStep = 1.7f;
-  const float phase = 2.0f * kPi * config_.trembleFrequency * trembleTime_ +
+  const float phase = kTwoPi * config_.trembleFrequency * trembleTime_ +
                       kPhaseStep * phaseOffset;
   return gesture_.tremble * std::sin(phase);
 }

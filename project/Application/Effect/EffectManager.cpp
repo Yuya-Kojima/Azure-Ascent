@@ -1,4 +1,5 @@
 #include "EffectManager.h"
+#include "Core/GameTime.h"
 #include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
@@ -28,7 +29,17 @@ constexpr DeathGroupSpec kDeathGroupSpecs[BigEnemyDeath::kLayerCount] = {
     {"resources/death_puff.png", 30000, IParticleEmitter::BlendMode::Alpha, IParticleEmitter::FireMode::Off},           // 黒煙
     {"resources/death_fire.png", 30000, IParticleEmitter::BlendMode::Premultiplied, IParticleEmitter::FireMode::Flame}, // 燃え続ける炎
 };
-constexpr float kDeathFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
+constexpr float kDeathFrameTime = kFixedDeltaTime; // 1 フレームの秒数
+constexpr float kFallbackClipW = 0.0001f; // カメラの後ろのときに w の代わりに使う値
+#ifdef USE_IMGUI
+constexpr float kTestPlayDistance = 25.0f; // テスト再生でエフェクトを出す、カメラの前の距離
+constexpr int kWideButtonHeight = 30;      // 横いっぱいのボタンの高さ（ピクセル）
+constexpr int kDirtyButtonColorCount = 3;  // 未保存のときに積むボタンの色の数
+const ImVec4 kDirtyButtonColor = ImVec4(0.8f, 0.6f, 0.0f, 1.0f);        // 未保存のときの保存ボタンの色
+const ImVec4 kDirtyButtonHoveredColor = ImVec4(0.9f, 0.7f, 0.1f, 1.0f); // 未保存のときの保存ボタンにカーソルが乗った色
+const ImVec4 kDirtyButtonActiveColor = ImVec4(1.0f, 0.8f, 0.2f, 1.0f);  // 未保存のときの保存ボタンを押している色
+const ImVec4 kTestPlayButtonColor = ImVec4(0.2f, 0.6f, 0.2f, 1.0f);     // テスト再生ボタンの色
+#endif
 
 // エミッター 1 つぶんの初期値（大きさ・速さ・範囲は x・y・z に同じ値を入れる）
 struct EmitterSpec {
@@ -284,7 +295,7 @@ void EffectManager::Update(const ICamera *camera) {
   if (!activeShockwaves_.empty()) {
     // タイマー更新
     for (auto it = activeShockwaves_.begin(); it != activeShockwaves_.end();) {
-      it->timer -= 1.0f / 60.0f;
+      it->timer -= kFixedDeltaTime;
       if (it->timer <= 0.0f) {
         it = activeShockwaves_.erase(it);
       } else {
@@ -531,7 +542,7 @@ Vector2 EffectManager::WorldToScreenUV(const Vector3 &worldPos,
             worldPos.z * viewProj.m[2][3] + viewProj.m[3][3];
   // カメラの後ろ（w が 0 以下）のときは 0 除算を避ける
   if (w <= 0.0f)
-    w = 0.0001f;
+    w = kFallbackClipW;
 
   const float ndcX = (worldPos.x * viewProj.m[0][0] +
                       worldPos.y * viewProj.m[1][0] +
@@ -560,18 +571,16 @@ void EffectManager::DrawEditorUI(RailCamera *railCamera) {
 
   // Shockwave 設定保存
   if (isShockwaveConfigDirty_ || isEffectsConfigDirty_ || isDeathConfigDirty_) {
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.6f, 0.0f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                          ImVec4(0.9f, 0.7f, 0.1f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                          ImVec4(1.0f, 0.8f, 0.2f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, kDirtyButtonColor);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kDirtyButtonHoveredColor);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kDirtyButtonActiveColor);
   }
 
   std::string saveButtonText = (isShockwaveConfigDirty_ || isEffectsConfigDirty_ || isDeathConfigDirty_)
                                    ? (const char *)u8"[* 未保存] Save All Configs"
                                    : (const char *)u8"Save All Configs";
   if (ImGui::Button(saveButtonText.c_str(),
-                    ImVec2(ImGui::GetContentRegionAvail().x, 30))) {
+                    ImVec2(ImGui::GetContentRegionAvail().x, kWideButtonHeight))) {
     if (isShockwaveConfigDirty_) {
       SaveShockwaveConfig();
     }
@@ -585,16 +594,16 @@ void EffectManager::DrawEditorUI(RailCamera *railCamera) {
   }
 
   if (isShockwaveConfigDirty_ || isEffectsConfigDirty_ || isDeathConfigDirty_) {
-    ImGui::PopStyleColor(3);
+    ImGui::PopStyleColor(kDirtyButtonColorCount);
   }
 
   ImGui::Spacing();
-  ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.6f, 0.2f, 1.0f));
+  ImGui::PushStyleColor(ImGuiCol_Button, kTestPlayButtonColor);
   if (ImGui::Button((const char *)u8"▶ Test Play Selected Effect",
-                    ImVec2(ImGui::GetContentRegionAvail().x, 30))) {
+                    ImVec2(ImGui::GetContentRegionAvail().x, kWideButtonHeight))) {
     if (railCamera) {
       const ICamera::WorldAxes cameraAxes = railCamera->GetWorldAxes();
-      Vector3 testPos = cameraAxes.position + cameraAxes.forward * 25.0f;
+      Vector3 testPos = cameraAxes.position + cameraAxes.forward * kTestPlayDistance;
 
       PlayEffect(static_cast<EffectType>(selectedEffectIndex_), testPos,
                  kEffectTypeInfos[selectedEffectIndex_].testColor);

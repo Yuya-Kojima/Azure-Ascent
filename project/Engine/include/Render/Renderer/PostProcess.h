@@ -7,8 +7,29 @@
 
 class SrvManager;
 
+/// <summary>
+/// ポストエフェクトの種類（PostProcess.PS.hlsl の postEffectType と同じ番号）
+/// </summary>
+enum class PostEffectType : int32_t {
+  None = 0,
+  BoxFilter = 1,
+  GaussianFilter = 2,
+  LuminanceOutline = 3,
+  DepthOutline = 4,
+  RadialBlur = 5,
+  Dissolve = 6,
+  DepthOfField = 7,
+  RandomNoise = 8,
+  HsvFilter = 9,
+};
+
 class PostProcess {
 public:
+  // 描画先の数（[0] 画面、[1] 次のフレームで使う前のフレームの絵）
+  static constexpr UINT kRenderTargetCount_ = 2;
+  // 一度に出せる衝撃波の数（PostProcess.PS.hlsl の kMaxShockwaves と同じ）
+  static constexpr size_t kMaxShockwaves_ = 5;
+
   void Initialize(Dx12Core *dx12Core);
   void Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
             SrvManager *srvManager);
@@ -58,13 +79,13 @@ public:
   /// <summary>
   /// ポストエフェクトの種類を切り替える (互換性のため残す)
   /// </summary>
-  /// <param name="type">0: None, 1: BoxFilter, 2: GaussianFilter, etc.</param>
-  void SetPostEffectType(int type) { postEffectType_ = type; }
+  /// <param name="type">使うポストエフェクトの種類</param>
+  void SetPostEffectType(PostEffectType type) { postEffectType_ = static_cast<int>(type); }
 
   /// <summary>
   /// 現在のポストエフェクトのタイプを取得する
   /// </summary>
-  int GetPostEffectType() const { return postEffectType_; }
+  PostEffectType GetPostEffectType() const { return static_cast<PostEffectType>(postEffectType_); }
 
   void SetUseDepthOutline(bool use) { useDepthOutline_ = use; }
   void SetUseRadialBlur(bool use) { useRadialBlur_ = use; }
@@ -265,6 +286,17 @@ public:
   }
 
 private:
+  // ルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootParams_ = 0,  // ポストエフェクトの値（b0）
+    kRootRender_ = 1,  // 描いた絵（t0、表）
+    kRootDepth_ = 2,   // 深度（t1、表）
+    kRootMask_ = 3,    // マスク（t2、表）
+    kRootBloom_ = 4,   // ブルーム（t3、表）
+    kRootHistory_ = 5, // 前のフレームの絵（t4、表）
+    kRootParameterCount_ = 6,
+  };
+
   Dx12Core *dx12Core_ = nullptr;
   int postEffectType_ = 0;
   bool useDepthOutline_ = false;
@@ -329,7 +361,7 @@ private:
       float center[2];  // 衝撃波の中心座標
       float aberration; // 衝撃波の色ずれ
       float padding;
-    } shockwaves[5];
+    } shockwaves[kMaxShockwaves_];
   };
 
   PostProcessData *mappedData_ = nullptr;

@@ -42,7 +42,8 @@ private:
   std::unique_ptr<RenderTexture> editorGameViewTexture_ = nullptr;
   std::unique_ptr<RenderTexture> mainRenderTexture_ = nullptr;
   std::unique_ptr<Bloom> bloom_ = nullptr;
-  std::unique_ptr<RenderTexture> historyTextures_[2] = { nullptr, nullptr };
+  static constexpr uint32_t kHistoryTextureCount_ = 2; // モーションブラー用の前のフレームの絵の数（書く物と読む物）
+  std::unique_ptr<RenderTexture> historyTextures_[kHistoryTextureCount_] = { nullptr, nullptr };
   
   uint32_t currentHistoryIndex_ = 0;
   SrvHandle depthTextureSrv_;

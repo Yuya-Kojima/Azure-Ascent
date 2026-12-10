@@ -1,4 +1,6 @@
 #include "GameHud.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Actor/Boss.h"
 #include "Actor/Player.h"
 #include "Audio/SoundManager.h"
@@ -13,15 +15,17 @@
 namespace {
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = 1.0f / 60.0f;
-const float kScreenWidth = 1280.0f;
-const float kScreenHeight = 720.0f;
+const float kFrameSec = kFixedDeltaTime;
+const float kScreenWidth = WindowSystem::kClientWidthF;
+const float kScreenHeight = WindowSystem::kClientHeightF;
 const std::string kDir = "resources/UI/Score/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
 const float kMaxLockWordPad = 18.0f;
 // 締めの音（ロック音を 1 オクターブ上のド・ミで重ねる）
 const float kCardChordPitches[2] = {2.0f, 2.5198f};
+constexpr size_t kScoreMaxChars = 12; // スコアの数字の最大文字数（文字）
+constexpr size_t kPopupMaxChars = 8; // 得点の文字・最大ロックのカードの数字の最大文字数（文字）
 
 /// <summary>
 /// HUD の調整値（resources/config/HudConfig.json）
@@ -152,18 +156,18 @@ void GameHud::Initialize(SpriteRenderer *spriteRenderer) {
 
   InitializeBar(hpBar_, spriteRenderer);
   scoreLabel_ = Sprite::Create(spriteRenderer, kDir + "hud_score.png", kLeftCenter);
-  scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
+  scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, kScoreMaxChars);
   for (int i = 0; i < kLockMarkCount; ++i) {
     lockOnMarks_[i] = Sprite::Create(spriteRenderer, kDir + "lock_on.png", kCenter);
     lockOffMarks_[i] = Sprite::Create(spriteRenderer, kDir + "lock_off.png", kCenter);
   }
   for (Popup &popup : popups_) {
     popup.digits = std::make_unique<DigitText>();
-    popup.digits->Initialize(spriteRenderer, DigitText::Style::Glow, 8);
+    popup.digits->Initialize(spriteRenderer, DigitText::Style::Glow, kPopupMaxChars);
   }
   maxLockWord_ = Sprite::Create(spriteRenderer, kDir + "max_lock_word.png", kCenter);
   maxLockLine_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kCenter);
-  maxLockDigits_.Initialize(spriteRenderer, DigitText::Style::Glow, 8);
+  maxLockDigits_.Initialize(spriteRenderer, DigitText::Style::Glow, kPopupMaxChars);
   InitializeBar(bossBar_, spriteRenderer);
   bossLabel_ = Sprite::Create(spriteRenderer, kDir + "hud_boss.png", kLeftCenter);
   Reset();

@@ -1,4 +1,5 @@
 #include "Actor/InterceptCue.h"
+#include "Core/WindowSystem.h"
 #include "Audio/SoundManager.h"
 #include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
@@ -9,7 +10,6 @@
 
 namespace {
 const char *const kWhiteTexturePath = "resources/white1x1.png"; // 線を描く白い板
-constexpr float kTwoPi = 6.2831853f;                             // 1 周の角度（ラジアン）
 const char *const kBeatSoundKey = "intercept_warn";              // 拍ごとに鳴らす警告音
 const char *const kSteadySoundKey = "intercept_lock";            // 鳴りっぱなしになったときに 1 回鳴らす長い警告音
 constexpr Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
@@ -17,6 +17,8 @@ constexpr Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 const Transform kUvTransform = {{1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 // 迎撃の合図の調整値のファイル
 const char *const kInterceptCueConfigPath = "resources/config/InterceptCueConfig.json";
+constexpr float kMinClipW = 1e-3f;          // カメラの前にあるとみなすクリップ座標の w の下限
+constexpr float kMinSegmentLength = 0.5f;   // 描く線の最小の長さ（px）
 } // namespace
 
 InterceptCue::Config InterceptCue::config_;
@@ -165,11 +167,11 @@ bool InterceptCue::ToScreen(const Vector3 &world, Vector2 &screen) const {
   const float x = world.x * m.m[0][0] + world.y * m.m[1][0] + world.z * m.m[2][0] + m.m[3][0];
   const float y = world.x * m.m[0][1] + world.y * m.m[1][1] + world.z * m.m[2][1] + m.m[3][1];
   const float w = world.x * m.m[0][3] + world.y * m.m[1][3] + world.z * m.m[2][3] + m.m[3][3];
-  if (w <= 1e-3f) {
+  if (w <= kMinClipW) {
     return false;
   }
-  screen.x = (x / w + 1.0f) * 0.5f * kScreenWidth_;
-  screen.y = (1.0f - y / w) * 0.5f * kScreenHeight_;
+  screen.x = (x / w + 1.0f) * 0.5f * WindowSystem::kClientWidthF;
+  screen.y = (1.0f - y / w) * 0.5f * WindowSystem::kClientHeightF;
   return true;
 }
 
@@ -186,7 +188,7 @@ void InterceptCue::DrawSegment(Vector2 a, Vector2 b, float thickness, const Vect
   const float dx = b.x - a.x;
   const float dy = b.y - a.y;
   const float length = std::sqrt(dx * dx + dy * dy);
-  if (length < 0.5f || color.w <= 0.0f) {
+  if (length < kMinSegmentLength || color.w <= 0.0f) {
     return;
   }
   // 左の真ん中を a に合わせ、b の方へ回した細長い板

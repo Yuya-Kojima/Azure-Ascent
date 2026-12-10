@@ -1,4 +1,5 @@
 #include "Particle/ParticleEmitter.h"
+#include "Core/FrameTime.h"
 #include "Particle/ParticleManager.h"
 #include "Particle/IParticleEmitter.h"
 #include <algorithm>
@@ -72,7 +73,7 @@ void ParticleEmitter::SetLifeRange(float lifeMin, float lifeMax) {
 
 void ParticleEmitter::Update() {
 
-  const float deltaTime = 1.0f / 60.0f;
+  const float deltaTime = kFixedDeltaTime;
 
   // frequencyが無効なら自動発生しない
   if (frequency_ <= 0.0f || count_ <= 0) {

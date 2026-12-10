@@ -19,19 +19,22 @@ void ImGuiManager::Initialize([[maybe_unused]] WindowSystem *winApp,
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
   io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable; // Enable Multi-Viewport / Platform Windows
 
+  constexpr float kFontPixelSize = 18.0f;
+  constexpr float kCornerRounding = 4.0f;
+
   // 日本語フォント（メイリオ）の読み込み
-  io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\meiryo.ttc", 18.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
+  io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\meiryo.ttc", kFontPixelSize, nullptr, io.Fonts->GetGlyphRangesJapanese());
 
   // ImGuiのスタイルを設定
   ImGui::StyleColorsDark();
   
   ImGuiStyle& style = ImGui::GetStyle();
-  style.WindowRounding = 4.0f;
-  style.ChildRounding = 4.0f;
-  style.FrameRounding = 4.0f;
-  style.GrabRounding = 4.0f;
-  style.PopupRounding = 4.0f;
-  style.TabRounding = 4.0f;
+  style.WindowRounding = kCornerRounding;
+  style.ChildRounding = kCornerRounding;
+  style.FrameRounding = kCornerRounding;
+  style.GrabRounding = kCornerRounding;
+  style.PopupRounding = kCornerRounding;
+  style.TabRounding = kCornerRounding;
 
   ImVec4* colors = style.Colors;
   colors[ImGuiCol_Text]                   = ImVec4(0.95f, 0.95f, 0.95f, 1.00f);

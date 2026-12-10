@@ -248,6 +248,9 @@
     <ClInclude Include="include\Debug\GpuTimer.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="include\Core\FrameTime.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="include\Core\WindowSystem.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>

@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Actor/EnemyPart.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Vector3.h"
@@ -337,7 +338,7 @@ private:
   /// </summary>
   void VanishParts();
 
-  static constexpr float kFrameTime_ = 1.0f / 60.0f;       // 1 フレームの秒数
+  static constexpr float kFrameTime_ = kFixedDeltaTime;       // 1 フレームの秒数
   static constexpr float kPathTPerSecond_ = 0.2f;          // 道筋の秒をレールの t に直す値（RailCamera のふだんの速さ。1 秒に進む区間の数）
   static constexpr int kArcSamplesPerPoint_ = 8;           // 道筋の長さの表を作るときの、点 1 つあたりの区切りの数
   static constexpr float kHeadingStep_ = 0.01f;            // 頭の向きを決める、道筋の上の前後の点の間（点の番号）

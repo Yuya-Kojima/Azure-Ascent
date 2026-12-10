@@ -81,13 +81,17 @@ void ModelManager::CreateBuiltinPrimitives() {
     models[name] = std::move(model);
   };
 
-  registerPrimitive("__builtin_cylinder", RC::MeshGenerator::GenerateCylinder(0.5f, 2.0f, 16));
+  constexpr uint32_t kDefaultPrimitiveSegments = 16;
+  constexpr uint32_t kCrystalSegments = 6;
+  constexpr float kDefaultHalfRadius = 0.5f;
+
+  registerPrimitive("__builtin_cylinder", RC::MeshGenerator::GenerateCylinder(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments));
   registerPrimitive("__builtin_box", RC::MeshGenerator::GenerateBox(1.0f, 1.0f, 1.0f));
-  registerPrimitive("__builtin_sphere", RC::MeshGenerator::GenerateSphere(1.0f, 16, 16));
-  registerPrimitive("__builtin_capsule", RC::MeshGenerator::GenerateCapsule(0.5f, 2.0f, 16, 16));
-  registerPrimitive("__builtin_cone", RC::MeshGenerator::GenerateCone(0.5f, 1.0f, 16));
+  registerPrimitive("__builtin_sphere", RC::MeshGenerator::GenerateSphere(1.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_capsule", RC::MeshGenerator::GenerateCapsule(kDefaultHalfRadius, 2.0f, kDefaultPrimitiveSegments, kDefaultPrimitiveSegments));
+  registerPrimitive("__builtin_cone", RC::MeshGenerator::GenerateCone(kDefaultHalfRadius, 1.0f, kDefaultPrimitiveSegments));
   registerPrimitive("__builtin_plane", RC::MeshGenerator::GeneratePlane(1.0f, 1.0f, 1, 1));
-  registerPrimitive("__builtin_crystal", RC::MeshGenerator::GenerateCrystal(0.5f, 2.0f, 6));
+  registerPrimitive("__builtin_crystal", RC::MeshGenerator::GenerateCrystal(kDefaultHalfRadius, 2.0f, kCrystalSegments));
 }
 
 void ModelManager::LoadModel(const std::string &filePath) {

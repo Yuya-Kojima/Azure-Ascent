@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Audio/SoundManager.h"
 #include "Core/EngineBase.h"
 #include "Debug/DebugCamera.h"
@@ -108,7 +109,7 @@ private: // メンバ変数(ゲーム用)
   float dragonSideSpeed_ = 12.0f;   // 目指す位置へ近づく速さ（1/秒）
   std::unique_ptr<Object3d> dragonTipMarker_ = nullptr; // 翼端の関節の位置の印
   int32_t dragonTipJoint_ = 0;
-  static constexpr float kDragonDeltaTime_ = 1.0f / 60.0f; // 1フレームの時間（秒）
+  static constexpr float kDragonDeltaTime_ = kFixedDeltaTime; // 1フレームの時間（秒）
   bool showDragonCompare_ = true;
   Vector3 dragonCompareCenter_ = {0.0f, 3.0f, 0.0f};
   float dragonCompareYaw_ = 0.0f;     // Y 軸まわりの回転（ラジアン）
@@ -137,12 +138,14 @@ private: // メンバ変数(ゲーム用)
   bool motionTestAutoEmit_ = true;                    // 一定の間隔でまとめて出し続ける
   float motionTestInterval_ = 1.0f;                   // まとめて出す間隔（秒）
   float motionTestTimer_ = 0.0f;                      // 前に出してからの時間（秒）
-  static constexpr float kMotionTestDeltaTime_ = 1.0f / 60.0f; // 1フレームの時間（秒）
+  static constexpr float kMotionTestDeltaTime_ = kFixedDeltaTime; // 1フレームの時間（秒）
   static constexpr uint32_t kMotionTestMaxParticles_ = 300000;  // 試しの入れ物の粒の上限
   static constexpr int kMotionTestMaxCount_ = 100000;           // 1 回に出す数のつまみの上限
   int motionTestRequests_ = 1;                        // 1 フレームに積む頼みの数（出す位置を横に並べる）
   // 箱の表面から出す試し
-  int motionTestShape_ = 0;                           // 0: 中心のまわり、1: 箱の表面
+  static constexpr int kMotionShapeVolume_ = 0;      // 粒を中心のまわりから出す
+  static constexpr int kMotionShapeBoxSurface_ = 1;  // 粒を箱の表面から出す
+  int motionTestShape_ = kMotionShapeVolume_;         // 粒を出す形
   Vector3 motionTestBoxCenter_ = {0.0f, 4.0f, 20.0f}; // 箱の中心
   Vector3 motionTestBoxHalfSize_ = {6.0f, 2.0f, 3.0f}; // 箱の半分の大きさ（m）
   Vector3 motionTestBoxRotate_ = {0.0f, 0.4f, 0.0f};  // 箱の回転（ラジアン）

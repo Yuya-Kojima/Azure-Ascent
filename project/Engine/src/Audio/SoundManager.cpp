@@ -161,7 +161,8 @@ SoundManager::SoundLoadFile(const std::string &filename) {
 
     if (SUCCEEDED(hr) && var.vt == VT_UI8) {
       const ULONGLONG duration100ns = var.uhVal.QuadPart; // 100ns単位
-      const double seconds = static_cast<double>(duration100ns) / 10000000.0;
+      constexpr double kHundredNanosecondsPerSecond = 10000000.0; // 1 秒あたりの 100ns の数
+      const double seconds = static_cast<double>(duration100ns) / kHundredNanosecondsPerSecond;
 
       const WAVEFORMATEX *wfex = sd.GetWfex();
       if (wfex && wfex->nAvgBytesPerSec > 0) {
@@ -169,7 +170,8 @@ SoundManager::SoundLoadFile(const std::string &filename) {
             seconds * static_cast<double>(wfex->nAvgBytesPerSec));
 
         // ちょい多めに確保（再確保防止）
-        sd.buffer.reserve(estimated + (estimated / 8));
+        constexpr size_t kReserveMarginDivisor = 8; // 見積もりの 1/8 を余分に確保する
+        sd.buffer.reserve(estimated + (estimated / kReserveMarginDivisor));
       }
     }
 

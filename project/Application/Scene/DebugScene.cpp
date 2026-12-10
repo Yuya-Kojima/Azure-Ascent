@@ -1,4 +1,6 @@
 #include "DebugScene.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Actor/Enemy.h"
 #include "Actor/Player.h"
 #include "Camera/GameCamera.h"
@@ -32,6 +34,108 @@ constexpr std::array<const char *, 2> kNoiseTextures = {"noise0.png", "noise1.pn
 // 最初に読み込むモデル
 constexpr std::array<const char *, 3> kPreloadModels = {"terrain.obj", "suzanne.obj",
                                                          "AnimatedCube.gltf"};
+
+// スプライト
+constexpr Vector4 kWaveTextColor = {0.02f, 0.05f, 0.3f, 1.0f}; // 波打ち文字の色（シェーダーが暗い文字として扱う暗い青）
+constexpr float kSpriteSpacingX = 200.0f;                       // 並べるスプライトの横の間隔（px）
+constexpr Vector2 kSpriteSize = {150.0f, 150.0f};               // 並べるスプライトの大きさ（px）
+constexpr Vector2 kSingleSpritePosition = {100.0f, 100.0f};     // 1 枚だけのスプライトの位置（px）
+constexpr Vector2 kWaveTextScale = {1.5f, 1.5f};                // 波打ち文字の拡大率
+
+// 波打ちエフェクト
+constexpr int kUIEffectWave = 1;        // UIEffect.PS.hlsl の effectType（1 = 波打ち）
+constexpr float kWaveLoopSec = 2.0f;    // 波の時間を 0 に戻す間隔（秒）
+constexpr float kWaveSplitY = 0.2f;     // 波打たせる範囲の境目（UV の Y）
+constexpr float kWaveAmplitude = 0.05f; // 揺れ幅（UV）
+constexpr float kWaveFrequency = 20.0f; // 波の細かさ
+constexpr float kWaveSpeed = 1.0f;      // 波の流れる速さ
+
+// カメラ
+constexpr Vector3 kCameraRotate = {0.3f, 0.0f, 0.0f};    // 最初のカメラの向き（ラジアン）
+constexpr Vector3 kCameraPosition = {0.0f, 4.0f, -10.0f}; // 最初のカメラの位置
+// レールカメラが通る点
+constexpr std::array<Vector3, 6> kRailWaypoints = {{{0.0f, 4.0f, -10.0f},
+                                                    {0.0f, 4.0f, 10.0f},
+                                                    {15.0f, 4.0f, 20.0f},
+                                                    {0.0f, 10.0f, 40.0f},
+                                                    {-15.0f, 4.0f, 60.0f},
+                                                    {0.0f, 4.0f, 80.0f}}};
+constexpr float kRailSpeed = 0.5f; // 1 秒間に進むセグメントの数
+
+// 3D オブジェクト
+constexpr Vector4 kPlayerColor = {0.0f, 0.5f, 1.0f, 1.0f}; // 自機の色（青）
+constexpr int kTargetCount = 5;                              // テスト用の的の数
+constexpr float kTargetStartX = -10.0f;                      // 左端の的の X
+constexpr float kTargetSpacingX = 5.0f;                      // 的の横の間隔
+constexpr float kTargetBaseY = 4.0f;                         // 的の高さ
+constexpr float kTargetStepY = 2.0f;                         // 奇数番目の的を上げる高さ
+constexpr float kTargetZ = 35.0f;                            // 的の奥行き
+constexpr Vector4 kTargetColor = {1.0f, 1.0f, 0.0f, 1.0f};   // 的の色（黄）
+constexpr Vector3 kAnimatedCubePosition = {-3.0f, 1.0f, 0.0f}; // アニメーションする箱の位置
+constexpr uint32_t kJointSphereDivide = 16;                  // 関節の印の球の分割数
+constexpr float kJointSphereRadius = 0.02f;                  // 関節の印の球の半径
+constexpr Vector4 kTipMarkerColor = {1.0f, 0.2f, 0.2f, 1.0f}; // 翼端の印の色
+constexpr Vector4 kJointColor = {1.0f, 0.0f, 0.0f, 1.0f};     // 関節の印の色（赤）
+constexpr float kSkyboxScale = 100.0f;                        // 天球の大きさ
+
+// 粒のエミッターの設定（ParticleEmitter のコンストラクタの引数）
+struct EmitterSettings {
+  Vector3 center;    // 出す範囲の中心
+  Vector3 halfSize;  // 出す範囲の半分の大きさ
+  int count;         // 一度に出す数
+  float frequency;   // 出す間隔（秒）
+  Vector3 baseVel;   // 基本の速度
+  Vector3 velRandom; // 速度のばらつき
+  float lifeMin;     // 寿命の最小（秒）
+  float lifeMax;     // 寿命の最大（秒）
+};
+std::unique_ptr<ParticleEmitter> MakeEmitter(IParticleEmitter *target, const EmitterSettings &s) {
+  return std::make_unique<ParticleEmitter>(target, s.center, s.halfSize, s.count, s.frequency,
+                                           s.baseVel, s.velRandom, s.lifeMin, s.lifeMax);
+}
+constexpr float kNeverExpireSec = 99999.0f; // 出しっぱなしにする粒の寿命と間隔（秒）
+// 中心から XY 方向にランダムな速度で出す
+constexpr EmitterSettings kTestEmitter = {
+    {0.0f, 0.0f, 5.0f}, {0.2f, 0.2f, 0.2f}, 3, 1.0f, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, 1.6f, 2.1f};
+// 噴水のように下から吹き上げる
+constexpr EmitterSettings kFountainEmitter = {
+    {1.0f, 0.0f, 2.0f}, {0.2f, 0.0f, 0.2f}, 8, 1.0f, {0.0f, 6.0f, 0.0f}, {1.5f, 1.0f, 1.5f}, 0.6f, 1.1f};
+// 輪がその場に広がる
+constexpr EmitterSettings kHitRingEmitter = {
+    {0.0f, 2.0f, 0.0f}, {}, 8, 3.0f, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, 0.5f, 0.55f};
+// 円柱を 1 つ出しっぱなしにする
+constexpr EmitterSettings kCylinderEmitter = {
+    {0.0f, 0.0f, 0.0f}, {}, 1, kNeverExpireSec, {0, 0, 0}, {0, 0, 0}, kNeverExpireSec, kNeverExpireSec};
+// 板がその場に出る
+constexpr EmitterSettings kPlaneHitEmitter = {
+    {-2.0f, 2.0f, 0.0f}, {}, 3, 1.5f, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, 0.5f, 1.0f};
+constexpr uint32_t kHitRingDivide = 64;          // 輪の分割数
+constexpr float kHitRingOuterRadius = 1.0f;      // 輪の外側の半径
+constexpr float kHitRingInnerRadius = 0.2f;      // 輪の内側の半径
+constexpr Vector3 kHitRingBaseScale = {0.05f, 1.0f, 1.0f};
+constexpr Vector3 kHitRingRotateRandom = {0.0f, 0.0f, 2.0f}; // 回転のばらつき（ラジアン）
+constexpr uint32_t kCylinderDivide = 32;         // 円柱の分割数
+constexpr float kCylinderTopRadius = 1.0f;       // 円柱の上の半径
+constexpr float kCylinderBottomRadius = 1.0f;    // 円柱の下の半径
+constexpr float kCylinderHeight = 3.0f;          // 円柱の高さ
+constexpr Vector3 kPlaneHitBaseScale = {2.0f, 2.0f, 1.0f};
+constexpr Vector3 kPlaneHitRotateRandom = {0.0f, 0.0f, kPi}; // 回転のばらつき（ラジアン）
+
+// 毎フレームの変化
+constexpr float kDissolveStepPerFrame = 0.015f;     // ディゾルブの閾値を 1 フレームで進める量
+constexpr float kHologramScrollPerFrame = 0.005f;   // ホログラムのノイズを縦に流す量（UV/フレーム）
+constexpr float kNoiseScrollPerFrame = 0.001f;      // ディゾルブのノイズを流す量（UV/フレーム）
+constexpr float kCylinderUvScrollPerFrame = 0.0005f; // 円柱の模様を流す量（UV/フレーム）
+constexpr float kCylinderHuePerFrame = 0.001f;      // 円柱の色相を進める量（色相の一周を 1 とする）
+constexpr int kHueSectorCount = 6;                  // 色相環を分ける区間の数（赤→黄→緑→水→青→紫）
+
+// ホログラム
+constexpr float kHologramThreshold = 0.5f;                       // 半分だけ表示する閾値
+constexpr float kHologramEdgeRange = 0.1f;                       // 縁の太さ
+constexpr Vector4 kHologramEdgeColor = {0.0f, 1.0f, 1.0f, 1.0f}; // 縁の色（シアン）
+
+constexpr int kBoxCornerCount = 8;      // 箱の角の数
+constexpr float kSpotReachPerHeight = 2.0f; // スポットライトの届く距離を上げた高さの何倍にするか（真下の床まで届く長さ）
 } // namespace
 
 void DebugScene::Initialize(EngineBase *engine) {
@@ -86,7 +190,7 @@ void DebugScene::Initialize(EngineBase *engine) {
       sprite->Initialize(engine_->GetSpriteRenderer(),
                          "resources/white1x1.png");
       // シェーダーで暗い文字として判定・加算されるように、マテリアルカラーを暗いブルーに設定
-      sprite->SetColor(Vector4{0.02f, 0.05f, 0.3f, 1.0f});
+      sprite->SetColor(kWaveTextColor);
     } else if (i % 2 == 1) {
       sprite->Initialize(engine_->GetSpriteRenderer(),
                          "resources/white1x1.png");
@@ -101,21 +205,18 @@ void DebugScene::Initialize(EngineBase *engine) {
   sprite_->Initialize(engine_->GetSpriteRenderer(), "resources/white1x1.png");
 
   for (uint32_t i = 0; i < kSpriteCount_; ++i) {
-    spritePositions_[i] = {i * 200.0f, 0.0f};
-    spriteSizes_[i] = {150.0f, 150.0f};
+    spritePositions_[i] = {i * kSpriteSpacingX, 0.0f};
+    spriteSizes_[i] = kSpriteSize;
   }
 
   // スプライトのTransform
-  spritePosition_ = {
-      100.0f,
-      100.0f,
-  };
+  spritePosition_ = kSingleSpritePosition;
 
   spriteRotation_ = 0.0f;
 
   spriteColor_ = {1.0f, 1.0f, 1.0f, 1.0f};
 
-  spriteSize_ = {640.0f, 360.0f};
+  spriteSize_ = {WindowSystem::kClientCenterX, WindowSystem::kClientCenterY};
 
   spriteAnchorPoint_ = {0.0f, 0.0f};
 
@@ -140,16 +241,14 @@ void DebugScene::Initialize(EngineBase *engine) {
 
   // カメラの生成と初期化
   camera_ = std::make_unique<GameCamera>();
-  camera_->SetRotate({0.3f, 0.0f, 0.0f});
-  camera_->SetTranslate({0.0f, 4.0f, -10.0f});
+  camera_->SetRotate(kCameraRotate);
+  camera_->SetTranslate(kCameraPosition);
 
   // レールカメラの初期化
-  waypoints_ = {{0.0f, 4.0f, -10.0f},  {0.0f, 4.0f, 10.0f},
-                {15.0f, 4.0f, 20.0f},  {0.0f, 10.0f, 40.0f},
-                {-15.0f, 4.0f, 60.0f}, {0.0f, 4.0f, 80.0f}};
+  waypoints_.assign(kRailWaypoints.begin(), kRailWaypoints.end());
   railCamera_ = std::make_unique<RailCamera>();
   railCamera_->Initialize(waypoints_);
-  railCamera_->SetSpeed(0.5f); // 1秒間に0.5セグメント進む
+  railCamera_->SetSpeed(kRailSpeed);
 
   // デフォルトカメラをレールカメラに設定
   engine_->GetObject3dRenderer()->SetDefaultCamera(railCamera_.get());
@@ -166,8 +265,7 @@ void DebugScene::Initialize(EngineBase *engine) {
   auto playerModel = std::make_unique<Object3d>();
   playerModel->Initialize(engine_->GetObject3dRenderer());
   playerModel->SetModel("suzanne.obj"); // 仮の自機モデル
-  playerModel->SetColor(
-      {0.0f, 0.5f, 1.0f, 1.0f}); // プレイヤーは青色で分かりやすく
+  playerModel->SetColor(kPlayerColor);
   player->SetModel(std::move(playerModel));
 
   playerPtr_ = player.get(); // ポインタを控えておく
@@ -175,13 +273,13 @@ void DebugScene::Initialize(EngineBase *engine) {
 
   cameraTransform_ = {
       {1.0f, 1.0f, 1.0f},
-      {0.3f, 0.0f, 0.0f},
-      {0.0f, 4.0f, -10.0f},
+      kCameraRotate,
+      kCameraPosition,
   };
 
   // デバッグカメラ
   debugCamera_ = std::make_unique<DebugCamera>();
-  debugCamera_->Initialize({0.0f, 4.0f, -10.0f});
+  debugCamera_->Initialize(kCameraPosition);
 
   // モデルの読み込み
   for (const char *model : kPreloadModels) {
@@ -203,16 +301,16 @@ void DebugScene::Initialize(EngineBase *engine) {
   object3d_->SetModel("terrain.obj");
 
   // 複数のテスト用敵（スザンヌ）を扇状に配置する
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < kTargetCount; ++i) {
     auto target = std::make_unique<Object3d>();
     target->Initialize(engine_->GetObject3dRenderer());
     target->SetModel("suzanne.obj");
 
     // X座標をずらして横に並べ、Y座標で少し高低差をつける
-    float posX = -10.0f + (i * 5.0f);
-    float posY = 4.0f + (i % 2) * 2.0f;
-    target->SetTranslation({posX, posY, 35.0f});
-    target->SetColor(Vector4{1.0f, 1.0f, 0.0f, 1.0f});
+    float posX = kTargetStartX + (i * kTargetSpacingX);
+    float posY = kTargetBaseY + (i % 2) * kTargetStepY;
+    target->SetTranslation({posX, posY, kTargetZ});
+    target->SetColor(kTargetColor);
 
     testTargets_.push_back(std::move(target));
   }
@@ -237,7 +335,7 @@ void DebugScene::Initialize(EngineBase *engine) {
   animatedCube_->SetModel("AnimatedCube.gltf");
   animation_ = LoadAnimationFile("resources/AnimatedCube", "AnimatedCube.gltf");
   animatedCube_->PlayAnimation(animation_);
-  animatedCube_->SetTranslation({-3.0f, 1.0f, 0.0f});
+  animatedCube_->SetTranslation(kAnimatedCubePosition);
 
   // 自機ドラゴンの見比べ用
   ModelManager::GetInstance()->LoadModel("player_dragon.obj");
@@ -267,7 +365,7 @@ void DebugScene::Initialize(EngineBase *engine) {
                          "sneakWalk.gltf");
 
   Sphere sphere;
-  sphere.Build(16, 0.02f);
+  sphere.Build(kJointSphereDivide, kJointSphereRadius);
 
   std::vector<Model::VertexData> sphereVertices;
   for (const auto &v : sphere.GetVertices()) {
@@ -282,7 +380,7 @@ void DebugScene::Initialize(EngineBase *engine) {
   dragonTipMarker_ = std::make_unique<Object3d>();
   dragonTipMarker_->Initialize(engine_->GetObject3dRenderer());
   dragonTipMarker_->SetModel(sphereModel_.get());
-  dragonTipMarker_->SetColor({1.0f, 0.2f, 0.2f, 1.0f});
+  dragonTipMarker_->SetColor(kTipMarkerColor);
   dragonTipJoint_ =
       dragonSkinned_->FindJoint("Wing_L_Finger3_2").value_or(dragonTipJoint_);
 
@@ -291,8 +389,7 @@ void DebugScene::Initialize(EngineBase *engine) {
     auto jointObj = std::make_unique<Object3d>();
     jointObj->Initialize(engine_->GetObject3dRenderer());
     jointObj->SetModel(sphereModel_.get());
-    jointObj->SetColor(
-        Vector4{1.0f, 0.0f, 0.0f, 1.0f}); // 分かりやすいように赤色にする
+    jointObj->SetColor(kJointColor);
     jointObjects_.push_back(std::move(jointObj));
   }
 
@@ -305,7 +402,7 @@ void DebugScene::Initialize(EngineBase *engine) {
   skybox_->Initialize(engine_->GetSkyboxRenderer());
   skybox_->SetTexture("resources/Skybox/Skybox.dds");
   skybox_->SetCamera(camera_.get());
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
+  skybox_->SetScale({kSkyboxScale, kSkyboxScale, kSkyboxScale});
 
   //===========================
   // パーティクル関係の初期化
@@ -319,11 +416,13 @@ void DebugScene::Initialize(EngineBase *engine) {
   clearParticleGroup_->Initialize("resources/uvChecker.png");
 
   hitParticleGroup_ = std::make_unique<MeshParticleEmitter>();
-  hitParticleGroup_->InitializeAsRing("resources/white1x1.png", 64, 1.0f, 0.2f);
+  hitParticleGroup_->InitializeAsRing("resources/white1x1.png", kHitRingDivide,
+                                      kHitRingOuterRadius, kHitRingInnerRadius);
 
   cylinderParticleGroup_ = std::make_unique<MeshParticleEmitter>();
   cylinderParticleGroup_->InitializeAsCylinder("resources/gradationLine.png",
-                                               32, 1.0f, 1.0f, 3.0f);
+                                               kCylinderDivide, kCylinderTopRadius,
+                                               kCylinderBottomRadius, kCylinderHeight);
 
   planeHitParticleGroup_ = std::make_unique<MeshParticleEmitter>();
   planeHitParticleGroup_->InitializeAsPlane("resources/uvChecker.png");
@@ -332,43 +431,20 @@ void DebugScene::Initialize(EngineBase *engine) {
   motionTestGroup_->Initialize("resources/white1x1.png", kMotionTestMaxParticles_);
   motionTestGroup_->SetBlendMode(IParticleEmitter::BlendMode::Alpha);
 
-  // 中心からXY方向にランダム速度
-  particleEmitter_ = std::make_unique<ParticleEmitter>(
-      testParticleGroup_.get(),  // 対象グループ
-      Vector3{0.0f, 0.0f, 5.0f}, // center (エミッターの中心座標)
-      Vector3{0.2f, 0.2f, 0.2f}, // halfSize（エミッターの半径）
-      3,                         // 一度に発生させる数
-      1.0f,                      // 発生間隔
-      Vector3{0.0f, 0.0f, 0.0f}, // baseVel
-      Vector3{1.0f, 1.0f, 1.0f}, // velRandom
-      1.6f,                      // lifeMin
-      2.1f                       // lifeMax
-  );
+  particleEmitter_ = MakeEmitter(testParticleGroup_.get(), kTestEmitter);
+  clearParticleEmitter_ = MakeEmitter(clearParticleGroup_.get(), kFountainEmitter);
 
-  // 噴水のように下から吹き上げる
-  clearParticleEmitter_ = std::make_unique<ParticleEmitter>(
-      clearParticleGroup_.get(), Vector3{1.0f, 0.0f, 2.0f},
-      Vector3{0.2f, 0.0f, 0.2f}, 8, 1.0f, Vector3{0.0f, 6.0f, 0.0f},
-      Vector3{1.5f, 1.0f, 1.5f}, 0.6f, 1.1f);
+  hitParticleEmitter_ = MakeEmitter(hitParticleGroup_.get(), kHitRingEmitter);
+  hitParticleEmitter_->SetBaseScale(kHitRingBaseScale);
+  hitParticleEmitter_->SetRotateRandom(kHitRingRotateRandom);
 
-  hitParticleEmitter_ = std::make_unique<ParticleEmitter>(
-      hitParticleGroup_.get(), Vector3{0.0f, 2.0f, 0.0f}, Vector3{}, 8, 3.0f,
-      Vector3{0.0f, 0.0f, 0.0f}, Vector3{0.0f, 0.0f, 0.0f}, 0.5f, 0.55f);
-
-  hitParticleEmitter_->SetBaseScale(Vector3{0.05f, 1.0f, 1.0f});
-  hitParticleEmitter_->SetRotateRandom(Vector3{0.0f, 0.0f, 2.0f});
-
-  cylinderEmitter_ = std::make_unique<ParticleEmitter>(
-      cylinderParticleGroup_.get(), Vector3{0.0f, 0.0f, 0.0f}, Vector3{}, 1,
-      99999.0f, Vector3{0, 0, 0}, Vector3{0, 0, 0}, 99999.0f, 99999.0f);
+  cylinderEmitter_ = MakeEmitter(cylinderParticleGroup_.get(), kCylinderEmitter);
   cylinderEmitter_->SetBaseScale(Vector3{1.0f, 1.0f, 1.0f});
   cylinderEmitter_->Emit();
 
-  planeHitParticleEmitter_ = std::make_unique<ParticleEmitter>(
-      planeHitParticleGroup_.get(), Vector3{-2.0f, 2.0f, 0.0f}, Vector3{}, 3,
-      1.5f, Vector3{0.0f, 0.0f, 0.0f}, Vector3{0.0f, 0.0f, 0.0f}, 0.5f, 1.0f);
-  planeHitParticleEmitter_->SetBaseScale(Vector3{2.0f, 2.0f, 1.0f});
-  planeHitParticleEmitter_->SetRotateRandom(Vector3{0.0f, 0.0f, 3.14f});
+  planeHitParticleEmitter_ = MakeEmitter(planeHitParticleGroup_.get(), kPlaneHitEmitter);
+  planeHitParticleEmitter_->SetBaseScale(kPlaneHitBaseScale);
+  planeHitParticleEmitter_->SetRotateRandom(kPlaneHitRotateRandom);
 
   //===========================
   // レベルデータの読み込みと配置
@@ -570,7 +646,7 @@ void DebugScene::Update() {
 
   if (isPlayingSuzanneDissolve_) {
     // フレームごとに閾値を増加
-    suzanneDissolveThreshold_ += 0.015f;
+    suzanneDissolveThreshold_ += kDissolveStepPerFrame;
 
     if (suzanneDissolveThreshold_ >= 1.0f) {
       suzanneDissolveThreshold_ = 1.0f;
@@ -582,10 +658,10 @@ void DebugScene::Update() {
   if (suzanneEnableDissolve_) {
     if (isHologramMode_) {
       // ホログラムモード時は縦方向のみ少し速く流す（スキャンライン風）
-      suzanneMaskTransform_.y += 0.005f;
+      suzanneMaskTransform_.y += kHologramScrollPerFrame;
     } else {
-      suzanneMaskTransform_.x += 0.001f;
-      suzanneMaskTransform_.y += 0.001f;
+      suzanneMaskTransform_.x += kNoiseScrollPerFrame;
+      suzanneMaskTransform_.y += kNoiseScrollPerFrame;
     }
   }
 
@@ -615,7 +691,7 @@ void DebugScene::Update() {
     sprites_[i]->SetSize(spriteSizes_[i]);
   }
 
-  sprites_[0]->SetScale(Vector2{1.5f, 1.5f});
+  sprites_[0]->SetScale(kWaveTextScale);
 
   sprite_->Update(uvTransformSprite_);
 
@@ -735,7 +811,7 @@ void DebugScene::Update() {
   }
 
   // スケルトンのアニメーション更新
-  sneakWalk_->Update(1.0f / 60.0f);
+  sneakWalk_->Update(kFixedDeltaTime);
 
   for (size_t i = 0; i < sneakWalk_->GetSkeleton().joints.size(); ++i) {
     const Joint &joint = sneakWalk_->GetSkeleton().joints[i];
@@ -791,7 +867,7 @@ void DebugScene::Update() {
     debugCamera_->Update(*engine_->GetInputManager());
     activeCamera = debugCamera_->GetCamera();
   } else {
-    railCamera_->SetSpeed(isRailCameraMoving_ ? 0.5f : 0.0f);
+    railCamera_->SetSpeed(isRailCameraMoving_ ? kRailSpeed : 0.0f);
     railCamera_->Update();
     activeCamera = railCamera_.get();
   }
@@ -824,7 +900,7 @@ void DebugScene::Update() {
   }
 
   // シリンダーの回転アニメーション
-  cylinderUVOffset_ -= 0.0005f;
+  cylinderUVOffset_ -= kCylinderUvScrollPerFrame;
   if (cylinderUVOffset_ < -1.0f)
     cylinderUVOffset_ += 1.0f;
   Matrix4x4 uvTransform =
@@ -833,16 +909,16 @@ void DebugScene::Update() {
   cylinderParticleGroup_->SetUVTransform(uvTransform);
 
   // シリンダー色変化
-  cylinderColorHue_ += 0.001f;
+  cylinderColorHue_ += kCylinderHuePerFrame;
   if (cylinderColorHue_ > 1.0f)
     cylinderColorHue_ -= 1.0f;
-  float h = cylinderColorHue_ * 6.0f;
+  float h = cylinderColorHue_ * kHueSectorCount;
   int i = static_cast<int>(h);
   float f = h - i;
   float q = 1.0f - f;
   float t = f;
   Vector4 color{1.0f, 1.0f, 1.0f, 1.0f};
-  switch (i % 6) {
+  switch (i % kHueSectorCount) {
   case 0:
     color = {1.0f, t, 0.0f, 1.0f};
     break;
@@ -879,14 +955,14 @@ void DebugScene::Update() {
   motionTestGroup_->SetGravity(motionTestGravity_);
   motionTestGroup_->SetWind(motionTestWind_);
   motionTestGroup_->SetDrag(motionTestDrag_);
-  if (motionTestShape_ == 1 && motionTestFrontRunning_) {
+  if (motionTestShape_ == kMotionShapeBoxSurface_ && motionTestFrontRunning_) {
     // 前線を走らせる間は毎フレーム、前線の距離の範囲から出す
     motionTestFrontRadius_ += motionTestFrontSpeed_ * kMotionTestDeltaTime_;
     motionTestEmitOnce_ = true;
     // 箱の一番遠い角を前線が越えたら止める
     float farthest = 0.0f;
     const Matrix4x4 boxWorld = MotionTestBoxWorld();
-    for (int corner = 0; corner < 8; ++corner) {
+    for (int corner = 0; corner < kBoxCornerCount; ++corner) {
       const Vector3 local = {(corner & 1 ? 1.0f : -1.0f) * motionTestBoxHalfSize_.x,
                              (corner & 2 ? 1.0f : -1.0f) * motionTestBoxHalfSize_.y,
                              (corner & 4 ? 1.0f : -1.0f) * motionTestBoxHalfSize_.z};
@@ -967,7 +1043,7 @@ void DebugScene::Update() {
     }
     ImGui::SameLine();
     if (ImGui::Button("Run Front##Motion")) {
-      motionTestShape_ = 1;
+      motionTestShape_ = kMotionShapeBoxSurface_;
       motionTestFrontRunning_ = true;
       motionTestFrontRadius_ = 0.0f;
     }
@@ -1007,7 +1083,7 @@ void DebugScene::Update() {
   // PostProcess Settings UI
   //========================
   if (postProcess_) {
-    elapsedTime_ += 1.0f / 60.0f;
+    elapsedTime_ += kFixedDeltaTime;
     postProcess_->SetTime(elapsedTime_);
     uint32_t currentMaskSrvIndex =
         noiseTextureIndices_[static_cast<size_t>(useNoiseTextureType_)];
@@ -1021,7 +1097,7 @@ void DebugScene::Update() {
     postProcess_->DrawDebugUI("World Settings", false);
 
     // Draw the extra noise texture combo box if Dissolve is selected
-    if (postProcess_->GetPostEffectType() == 6) { // Dissolve
+    if (postProcess_->GetPostEffectType() == PostEffectType::Dissolve) {
       ImGui::Combo("Noise Texture", &useNoiseTextureType_, kNoiseTextures.data(),
                    static_cast<int>(kNoiseTextures.size()));
     }
@@ -1056,9 +1132,9 @@ void DebugScene::Update() {
         if (isHologramMode_) {
           suzanneEnableDissolve_ = true;
           isPlayingSuzanneDissolve_ = false; // アニメーションを止める
-          suzanneDissolveThreshold_ = 0.5f;  // 半分だけ表示
-          suzanneDissolveEdgeRange_ = 0.1f;  // エッジを少し太めに
-          suzanneDissolveEdgeColor_ = {0.0f, 1.0f, 1.0f, 1.0f}; // シアン色
+          suzanneDissolveThreshold_ = kHologramThreshold;
+          suzanneDissolveEdgeRange_ = kHologramEdgeRange;
+          suzanneDissolveEdgeColor_ = kHologramEdgeColor;
           testTargets_[0]->SetMaskTexturePath(
               "resources/hex_noise.png"); // 六角形テクスチャを使用
         } else {
@@ -1155,7 +1231,7 @@ void DebugScene::EmitMotionTest() {
   desc.weightMin = motionTestWeightMin_;
   desc.weightMax = motionTestWeightMax_;
 
-  if (motionTestShape_ == 1) {
+  if (motionTestShape_ == kMotionShapeBoxSurface_) {
     // 箱の表面から出す。前線を走らせている間は、前線の幅の範囲だけ
     desc.shape = ParticleEmitShape::BoxSurface;
     desc.boxWorld = MotionTestBoxWorld();
@@ -1183,7 +1259,7 @@ Matrix4x4 DebugScene::MotionTestBoxWorld() const {
 }
 
 void DebugScene::DrawMotionTestBox() {
-  if (motionTestShape_ != 1) {
+  if (motionTestShape_ != kMotionShapeBoxSurface_) {
     return;
   }
   const Matrix4x4 boxWorld = MotionTestBoxWorld();
@@ -1196,8 +1272,8 @@ void DebugScene::DrawMotionTestBox() {
   };
   const Vector4 kBoxLineColor = {1.0f, 1.0f, 0.0f, 1.0f}; // 箱の辺の色（黄）
   // 1 ビットだけ違う角どうしを結ぶと、12 本の辺になる
-  for (int a = 0; a < 8; ++a) {
-    for (int bit = 1; bit < 8; bit <<= 1) {
+  for (int a = 0; a < kBoxCornerCount; ++a) {
+    for (int bit = 1; bit < kBoxCornerCount; bit <<= 1) {
       const int b = a | bit;
       if (b != a) {
         engine_->GetLineRenderer()->DrawLine(corner(a), corner(b), kBoxLineColor);
@@ -1222,7 +1298,7 @@ void DebugScene::AddLightGrid() const {
 
   // 番号ごとに色相をずらした、彩度・明度が最大の色
   auto hueColor = [](int index, int count) {
-    const float hue = float(index) / float((std::max)(count, 1)) * 6.0f;
+    const float hue = float(index) / float((std::max)(count, 1)) * kHueSectorCount;
     const float r = std::clamp(std::abs(hue - 3.0f) - 1.0f, 0.0f, 1.0f);
     const float g = std::clamp(2.0f - std::abs(hue - 2.0f), 0.0f, 1.0f);
     const float b = std::clamp(2.0f - std::abs(hue - 4.0f), 0.0f, 1.0f);
@@ -1248,8 +1324,7 @@ void DebugScene::AddLightGrid() const {
     light.position = gridPosition(i, lightGridSpotCount_, spotCenter);
     light.direction = {0.0f, -1.0f, 0.0f};
     light.intensity = lightGridIntensity_;
-    // 届く距離は上げた高さの 2 倍（真下の床まで届く長さ）
-    light.distance = lightGridSpotHeight_ * 2.0f;
+    light.distance = lightGridSpotHeight_ * kSpotReachPerHeight;
     light.cosAngle = std::cos(lightGridSpotAngle_);
     lightManager->AddSpotLight(light);
   }
@@ -1287,7 +1362,7 @@ void DebugScene::Draw3D() {
     target->Draw();
   }
   animatedCube_->Draw();
-  if (motionTestShape_ == 1) {
+  if (motionTestShape_ == kMotionShapeBoxSurface_) {
     motionTestBoxModel_->Draw();
   }
 
@@ -1383,12 +1458,13 @@ void DebugScene::Draw2D() {
 
   // その上に、波エフェクト専用のシェーダーでもう一度描画（波の形にマスクされる）
   static float effectTime = 0.0f;
-  effectTime += 1.0f / 60.0f;
-  if (effectTime > 2.0f) {
+  effectTime += kFixedDeltaTime;
+  if (effectTime > kWaveLoopSec) {
     effectTime = 0.0f;
   }
-  //  波打ちエフェクト (時間, タイプ, Yの境界線, 揺れ幅, 細かさ, スピード)
-  sprites_[0]->SetUIEffectParams(effectTime, 1, 0.2f, 0.05f, 20.0f, 1.0f);
+  // 波打ちエフェクト
+  sprites_[0]->SetUIEffectParams(effectTime, kUIEffectWave, kWaveSplitY, kWaveAmplitude,
+                                 kWaveFrequency, kWaveSpeed);
 
   engine_->GetSpriteRenderer()->BeginUIEffect();
   sprites_[0]->DrawUIEffect();

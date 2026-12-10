@@ -24,6 +24,13 @@ public:
   D3D12_GPU_DESCRIPTOR_HANDLE GetTopSrvHandle() const;
 
 private:
+  // ルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootParams_ = 0, // ノイズの値（b0、32 ビット定数）
+    kRootOutput_ = 1, // 書き込む先のテクスチャ（u0、表）
+    kRootParameterCount_ = 2,
+  };
+
   // 1 枚分のテクスチャと、読む・書く用のディスクリプタの番号
   struct NoiseTexture {
     Microsoft::WRL::ComPtr<ID3D12Resource> resource;

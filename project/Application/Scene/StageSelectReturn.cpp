@@ -1,4 +1,6 @@
 #include "StageSelectReturn.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "Math/MathUtil.h"
@@ -25,7 +27,7 @@ const char *const kConfigPath = "resources/config/GameOverReturnConfig.json";
 // カメラの節目を左右入れ替えるかを書くキー
 const char *const kMirrorKey = "camera.mirrored";
 // 1フレームの時間（秒）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // UV は画像全体をそのまま使う
@@ -36,7 +38,7 @@ const float kTitlePad = 15.0f;  // 空域名（ぼかし 5）
 const float kChoicePad = 15.0f; // 選択肢（ぼかし 5）
 const float kLabelPad = 12.0f;  // 線の下の名前（ぼかし 4）
 // UI の後ろの板
-const float kScreenWidth = 1280.0f;  // 画面の幅（px）。板の右端
+const float kScreenWidth = WindowSystem::kClientWidthF;  // 画面の幅（px）。板の右端
 
 /// <summary>
 /// 拠点への帰還の画面の見た目の調整値（resources/config/StageSelectReturnUiConfig.json）
@@ -825,17 +827,17 @@ void StageSelectReturn::DrawImGui() {
     ImGui::PopID();
   }
   ImGui::SeparatorText("UI");
-  ImGui::DragFloat("Menu Left", &menuLeft_, 1.0f, 0.0f, 1280.0f);
-  ImGui::DragFloat("Plate Left", &plateLeft_, 1.0f, 0.0f, 1280.0f);
-  ImGui::DragFloat("Plate Top", &plateTop_, 1.0f, 0.0f, 720.0f);
-  ImGui::DragFloat("Plate Height", &plateHeight_, 1.0f, 0.0f, 720.0f);
+  ImGui::DragFloat("Menu Left", &menuLeft_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
+  ImGui::DragFloat("Plate Left", &plateLeft_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
+  ImGui::DragFloat("Plate Top", &plateTop_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Plate Height", &plateHeight_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
   ImGui::SliderFloat("Plate Alpha", &plateAlpha_, 0.0f, 1.0f);
-  ImGui::DragFloat("Title Y", &titleY_, 1.0f, 0.0f, 720.0f);
-  ImGui::DragFloat("Route Y", &routeY_, 1.0f, 0.0f, 720.0f);
-  ImGui::DragFloat("Route Width", &routeWidth_, 1.0f, 0.0f, 1280.0f);
-  ImGui::DragFloat("Route Label Y", &routeLabelY_, 1.0f, 0.0f, 720.0f);
-  ImGui::DragFloat("Retry Y", &retryY_, 1.0f, 0.0f, 720.0f);
-  ImGui::DragFloat("Stay Y", &stayY_, 1.0f, 0.0f, 720.0f);
+  ImGui::DragFloat("Title Y", &titleY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Route Y", &routeY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Route Width", &routeWidth_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
+  ImGui::DragFloat("Route Label Y", &routeLabelY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Retry Y", &retryY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Stay Y", &stayY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
   ImGui::DragFloat("Underline Offset", &underlineOffset_, 0.5f, 0.0f, 60.0f);
   ImGui::SliderFloat("Unfocused Brightness", &unfocusedBrightness_, 0.0f, 1.0f);
   ImGui::SliderFloat("Unfocused Alpha", &unfocusedAlpha_, 0.0f, 1.0f);

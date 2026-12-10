@@ -1,4 +1,5 @@
 #include "RoarDistortion.h"
+#include "Core/GameTime.h"
 #include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Effect/EffectManager.h"
@@ -16,7 +17,7 @@ const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/RoarDistortionConfig.json";
 
 // 1 フレームの秒（StageIntro の時計と同じ）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 // 輪の長さのうち、強さが最大になるまでの割合
 const float kRingAttackRatio = 0.08f;
 // 同時に出せる輪の上限（PostProcess の上限）

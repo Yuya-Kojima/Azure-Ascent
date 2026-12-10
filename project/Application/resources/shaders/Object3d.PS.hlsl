@@ -79,6 +79,57 @@ static const float kHoleWhitePower = 8.0f;
 // 傷を描く面の向き：面の向きと傷の外向きの内積がこの範囲で、薄い→そのまま描く（0.5 ≒ 60 度）
 static const float kWoundFacingFadeLow = 0.4f;
 static const float kWoundFacingFadeHigh = 0.6f;
+// 傷の計算で使う判定・波・ひびの調整値
+static const float kWoundMaxHeightScale = 0.6f;    // ひび長さに対する法線方向の打ち切り倍率
+static const float kWoundMaxRadiusScale = 1.5f;    // ひび長さに対する半径の打ち切り倍率
+static const int kWoundJagWaveCount = 3;           // 穴の縁をぎざぎざにする波の数
+static const float3 kWoundJagWaves[kWoundJagWaveCount] = { // 穴の縁をぎざぎざにする波（振幅, 周波数, 位相）
+	float3(0.55f, 3.0f, 1.3f),
+	float3(0.3f, 7.0f, 0.4f),
+	float3(0.15f, 13.0f, 2.1f),
+};
+static const float kWoundRimBaseRatio = 0.7f;      // 殻の幅の基準割合
+static const float3 kWoundRimWave = float3(0.3f, 5.0f, 0.8f); // 殻の幅の揺れ（振幅, 周波数, 位相）
+static const float kWoundSeedOffset = 10.0f;       // 乱数の種をずらす基本幅
+static const float kWoundAngleJitter = 0.7f;       // ひびの基本角度の乱数振れ幅（1本あたり）
+static const float kWoundMinCrackScale = 1.8f;     // ひびの最短長さ（穴半径の倍率）
+static const float kWoundBendRatio1 = 0.35f;       // 1つ目の折れ点の進行割合
+static const float kWoundBendRatio2 = 0.7f;        // 2つ目の折れ点の進行割合
+static const float kWoundCrackStartScale = 0.8f;   // ひび開始位置（穴半径の倍率）
+static const float kWoundBendAngleJitter = 0.5f;   // 折れ点1・2の角度揺らぎ幅
+static const float kWoundTipAngleJitter = 0.6f;    // 先端の角度揺らぎ幅
+static const float kWoundBranchMinAngle = 0.5f;    // 枝が分かれる最小角度（ラジアン）
+static const float kWoundBranchAngleJitter = 0.4f; // 枝角度の追加揺らぎ幅
+static const float kWoundBranchLengthRatio = 0.45f; // 残り長さに対する枝の長さの割合
+static const float kWoundWidthTaper = 0.8f;        // 先端に向かって細くなる指数
+static const float kWoundBranchWidthRatio = 0.6f;  // 本線に対する枝の太さ割合
+static const float kWoundWallSoftRatio = 0.6f;     // ひび壁のぼかし開始割合
+static const float kWoundCoreSoftRatio = 0.4f;     // ひび光線のぼかし開始割合
+static const float kWoundLightFalloff = 1.5f;      // ひび先の光の減衰指数
+static const float kWoundSpillFalloff = 2.0f;      // 穴の周囲へのにじみ光の減衰倍率
+static const float kMinWoundLength = 1e-5f;        // 傷の距離正規化で0除算を防ぐ微小値
+static const float kMinSegmentLengthSq = 1e-8f;    // 線分距離の0除算を防ぐ微小値
+
+// 確認用表示モード（C++ 側の debugView の番号の並びと同じ）
+static const int kDebugViewBaseColor = 1;    // ベースカラーのみ
+static const int kDebugViewNormal = 2;       // 法線
+static const int kDebugViewFacing = 3;       // 表面/裏面
+static const int kDebugViewWhiteTex = 4;     // テクスチャを白に置き換えてライティング確認
+static const int kDebugViewBrokenNormal = 5; // 壊れた法線の検出
+static const int kDebugViewTileHeat = 6;     // タイルごとのライト数ヒートマップ
+
+// 通常・Unlit・ディゾルブ・フォグの調整値
+static const float kAlphaCutoff = 0.5f;            // アルファテストのしきい値
+static const float kMinDissolveEdgeRange = 1e-4f;  // 球ディゾルブ縁幅の最小値
+static const float kLaserCorePower = 3.0f;         // Unlit中心コアの絞り指数
+static const float3 kLaserCoreBrightness = float3(2.5f, 2.5f, 2.5f); // Unlit中心コアの輝度
+static const float kLaserAuraPower = 0.8f;         // Unlit外側オーラの指数
+static const float kLaserAuraBase = 0.4f;          // Unlit外側オーラの最低明るさ
+static const float kMinRimPower = 0.01f;           // リムライト指数の最小値
+static const float3 kDebugFrontColor = float3(0.0f, 0.6f, 0.0f); // 表向きの確認色
+static const float3 kDebugBackColor = float3(1.0f, 0.0f, 0.0f);  // 裏向きの確認色
+static const float kMinNormalLengthSq = 1e-8f;     // 法線長チェックの0判定しきい値
+static const float kMinFogDirectionLength = 1e-4f; // フォグ視線正規化の0除算を防ぐ微小値
 
 //=========================
 // マスごとのライトの数の表示（debugView 6）
@@ -116,7 +167,7 @@ float2 AngleToDir(float angle) {
 // 点 p から線分 ab までの距離
 float SegmentDistance(float2 p, float2 a, float2 b) {
 	float2 ab = b - a;
-	float h = saturate(dot(p - a, ab) / max(dot(ab, ab), 1e-8f));
+	float h = saturate(dot(p - a, ab) / max(dot(ab, ab), kMinSegmentLengthSq));
 	return length(p - a - ab * h);
 }
 
@@ -146,13 +197,13 @@ float3 ApplyWound(float3 color, float3 worldPosition, float3 surfaceNormal) {
 	// 傷の面から離れた所・傷の外向きと違う向きの面（体の反対側など）には描かない
 	float height = dot(d, n);
 	float facing = smoothstep(kWoundFacingFadeLow, kWoundFacingFadeHigh, dot(surfaceNormal, n));
-	if (abs(height) > crackLength * 0.6f || facing <= 0.0f) {
+	if (abs(height) > crackLength * kWoundMaxHeightScale || facing <= 0.0f) {
 		return color;
 	}
 	float3 baseColor = color;
 	float2 q = float2(dot(d, t), dot(d, b));
 	float r = length(q);
-	if (r > crackLength * 1.5f) {
+	if (r > crackLength * kWoundMaxRadiusScale) {
 		return color;
 	}
 	float angle = atan2(q.y, q.x);
@@ -162,53 +213,57 @@ float3 ApplyWound(float3 color, float3 worldPosition, float3 surfaceNormal) {
 	float crackOpen = saturate((open - kCrackStartOpen) / (1.0f - kCrackStartOpen));
 
 	// 穴の縁は、角度で半径を揺らしてぎざぎざにする（周期の違う sin を重ねる。-1〜1）
-	float jag = 0.55f * sin(3.0f * angle + 1.3f) + 0.3f * sin(7.0f * angle + 0.4f) + 0.15f * sin(13.0f * angle + 2.1f);
+	float jag = 0.0f;
+	[unroll]
+	for (int w = 0; w < kWoundJagWaveCount; ++w) {
+		jag += kWoundJagWaves[w].x * sin(kWoundJagWaves[w].y * angle + kWoundJagWaves[w].z);
+	}
 	float holeRadius = radius * holeOpen * (1.0f + rimJag * jag);
 	// 欠けてめくれた殻の外側の縁（場所によって幅が違う）
-	float rimOuter = holeRadius * (1.0f + rimWidth * (0.7f + 0.3f * sin(5.0f * angle + 0.8f)));
+	float rimOuter = holeRadius * (1.0f + rimWidth * (kWoundRimBaseRatio + kWoundRimWave.x * sin(kWoundRimWave.y * angle + kWoundRimWave.z)));
 
 	//---- ひび：中心から外へ 3 つの線分で折れ曲がりながら伸び、途中から短い枝が 1 本分かれる ----
 	float crack = 0.0f;     // ひびの中か（0〜1）
 	float crackLight = 0.0f; // ひびの中の光（根元ほど強い）
 	for (int k = 0; k < kCrackCount; ++k) {
 		float seed = float(k) + 1.0f;
-		float baseAngle = (float(k) + 0.7f * Hash11(seed)) * (2.0f * kPi / float(kCrackCount));
-		float crackEnd = lerp(radius * 1.8f, crackLength, Hash11(seed + 10.0f));
+		float baseAngle = (float(k) + kWoundAngleJitter * Hash11(seed)) * (2.0f * kPi / float(kCrackCount));
+		float crackEnd = lerp(radius * kWoundMinCrackScale, crackLength, Hash11(seed + kWoundSeedOffset));
 		// 折れ点の半径と向き
-		float r1 = lerp(radius, crackEnd, 0.35f);
-		float r2 = lerp(radius, crackEnd, 0.7f);
-		float2 p0 = AngleToDir(baseAngle) * radius * 0.8f;
-		float2 p1 = AngleToDir(baseAngle + (Hash11(seed + 20.0f) - 0.5f) * 0.5f) * r1;
-		float2 p2 = AngleToDir(baseAngle + (Hash11(seed + 30.0f) - 0.5f) * 0.5f) * r2;
-		float2 p3 = AngleToDir(baseAngle + (Hash11(seed + 40.0f) - 0.5f) * 0.6f) * crackEnd;
+		float r1 = lerp(radius, crackEnd, kWoundBendRatio1);
+		float r2 = lerp(radius, crackEnd, kWoundBendRatio2);
+		float2 p0 = AngleToDir(baseAngle) * radius * kWoundCrackStartScale;
+		float2 p1 = AngleToDir(baseAngle + (Hash11(seed + kWoundSeedOffset * 2.0f) - 0.5f) * kWoundBendAngleJitter) * r1;
+		float2 p2 = AngleToDir(baseAngle + (Hash11(seed + kWoundSeedOffset * 3.0f) - 0.5f) * kWoundBendAngleJitter) * r2;
+		float2 p3 = AngleToDir(baseAngle + (Hash11(seed + kWoundSeedOffset * 4.0f) - 0.5f) * kWoundTipAngleJitter) * crackEnd;
 		float dist = min(SegmentDistance(q, p0, p1), min(SegmentDistance(q, p1, p2), SegmentDistance(q, p2, p3)));
 
 		// 枝：1 つ目の折れ点から、左右どちらかへ斜めに
-		float branchSide = Hash11(seed + 50.0f) < 0.5f ? -1.0f : 1.0f;
-		float branchAngle = atan2(p1.y, p1.x) + branchSide * (0.5f + 0.4f * Hash11(seed + 60.0f));
-		float2 branchEnd = p1 + AngleToDir(branchAngle) * (crackEnd - r1) * 0.45f;
+		float branchSide = Hash11(seed + kWoundSeedOffset * 5.0f) < 0.5f ? -1.0f : 1.0f;
+		float branchAngle = atan2(p1.y, p1.x) + branchSide * (kWoundBranchMinAngle + kWoundBranchAngleJitter * Hash11(seed + kWoundSeedOffset * 6.0f));
+		float2 branchEnd = p1 + AngleToDir(branchAngle) * (crackEnd - r1) * kWoundBranchLengthRatio;
 		float branchDist = SegmentDistance(q, p1, branchEnd);
 
 		// 根元（穴の縁）から先へ行くほど細くなり、先で尖って消える
-		float along = saturate((r - radius) / max(crackEnd - radius, 1e-5f));
-		float width = crackWidth * pow(1.0f - along, 0.8f);
-		float branchWidth = width * 0.6f;
+		float along = saturate((r - radius) / max(crackEnd - radius, kMinWoundLength));
+		float width = crackWidth * pow(1.0f - along, kWoundWidthTaper);
+		float branchWidth = width * kWoundBranchWidthRatio;
 		// 開いた割合に合わせて、穴の縁から先へ伸びる
 		float reach = lerp(radius, crackEnd, crackOpen);
 		float visible = step(r, reach) * holeOpen;
 
 		// 暗い壁はひびの太さいっぱい、光る線はその真ん中の細い所だけ
-		float mainWall = (1.0f - smoothstep(width * 0.6f, width, dist)) * visible;
-		float branchWall = (1.0f - smoothstep(branchWidth * 0.6f, branchWidth, branchDist)) * visible;
-		float mainCore = (1.0f - smoothstep(width * kCrackCorePart * 0.4f, width * kCrackCorePart, dist)) * visible;
-		float branchCore = (1.0f - smoothstep(branchWidth * kCrackCorePart * 0.4f, branchWidth * kCrackCorePart, branchDist)) * visible;
+		float mainWall = (1.0f - smoothstep(width * kWoundWallSoftRatio, width, dist)) * visible;
+		float branchWall = (1.0f - smoothstep(branchWidth * kWoundWallSoftRatio, branchWidth, branchDist)) * visible;
+		float mainCore = (1.0f - smoothstep(width * kCrackCorePart * kWoundCoreSoftRatio, width * kCrackCorePart, dist)) * visible;
+		float branchCore = (1.0f - smoothstep(branchWidth * kCrackCorePart * kWoundCoreSoftRatio, branchWidth * kCrackCorePart, branchDist)) * visible;
 		crack = max(crack, max(mainWall, branchWall));
-		crackLight = max(crackLight, max(mainCore, branchCore) * pow(1.0f - along, 1.5f));
+		crackLight = max(crackLight, max(mainCore, branchCore) * pow(1.0f - along, kWoundLightFalloff));
 	}
 
 	//---- 穴の周りの面ににじむ光（縁から離れるほど弱い） ----
 	float outside = max(r - holeRadius, 0.0f);
-	float3 lit = color + glowLight * spill * exp(-outside / max(radius, 1e-5f) * 2.0f) * holeOpen;
+	float3 lit = color + glowLight * spill * exp(-outside / max(radius, kMinWoundLength) * kWoundSpillFalloff) * holeOpen;
 
 	//---- ひび：暗い壁と、真ん中の細い光 ----
 	float crackDarkness = lerp(1.0f, kCrackWallDarkness, crack);
@@ -217,14 +272,14 @@ float3 ApplyWound(float3 color, float3 worldPosition, float3 surfaceNormal) {
 
 	//---- 縁：欠けてめくれた殻は暗く、穴に接する細い所だけ中の光を受ける。ひびと重なる所は暗いほうの暗さにする ----
 	if (r >= holeRadius && r < rimOuter) {
-		float ring = (r - holeRadius) / max(rimOuter - holeRadius, 1e-5f);
+		float ring = (r - holeRadius) / max(rimOuter - holeRadius, kMinWoundLength);
 		float lip = 1.0f - saturate(ring / kRimLipPart);
 		color = lit * min(kRimDarkness, crackDarkness) + crackGlow + glowLight * kRimLipLight * lip * lip;
 	}
 
 	//---- 穴：中心へ暗くなるくぼみに光が満ち、縁から中心へ明るくなる。中心の小さな点だけ白く飛ぶ ----
 	if (r < holeRadius) {
-		float core = 1.0f - r / max(holeRadius, 1e-5f);
+		float core = 1.0f - r / max(holeRadius, kMinWoundLength);
 		float3 cavity = lit * lerp(kHoleCavityEdge, kHoleCavityCenter, core);
 		float whiteCore = pow(core, kHoleWhitePower) * gMaterial.woundGlow.w;
 		color = cavity + glowLight * lerp(kHoleEdgeLight, 1.0f, core * core) + whiteCore.xxx;
@@ -243,7 +298,7 @@ GeometryShaderOutput input) {
 	float4 textureColor = gTexture.Sample(gSampler, transformedUV.xy);
 	
 	//アルファテスト
-	if (textureColor.a <= 0.5) {
+	if (textureColor.a <= kAlphaCutoff) {
 		discard;
 	}
 
@@ -258,7 +313,7 @@ GeometryShaderOutput input) {
 		if (beyond < 0.0f) {
 			discard;
 		}
-		edge = 1.0f - smoothstep(0.0f, max(gMaterial.dissolveEdgeRange, 1e-4f), beyond);
+		edge = 1.0f - smoothstep(0.0f, max(gMaterial.dissolveEdgeRange, kMinDissolveEdgeRange), beyond);
 	} else if (gMaterial.enableDissolve != 0) {
 		float mask = gMaskTexture.Sample(gSampler, input.texcoord + gMaterial.maskTransform).r;
 		if (mask <= gMaterial.dissolveThreshold) {
@@ -291,14 +346,14 @@ GeometryShaderOutput input) {
 		float NdotV = saturate(abs(dot(normal, toEye)));
 
 		// 中心コア（純白）と外側（マテリアルカラー）のグラデーション
-		float coreFactor = pow(NdotV, 3.0f);
-		float3 core = float3(2.5f, 2.5f, 2.5f) * coreFactor;
-		float3 aura = base.rgb * (pow(1.0f - NdotV, 0.8f) + 0.4f);
+		float coreFactor = pow(NdotV, kLaserCorePower);
+		float3 core = kLaserCoreBrightness * coreFactor;
+		float3 aura = base.rgb * (pow(1.0f - NdotV, kLaserAuraPower) + kLaserAuraBase);
 
 		output.color = float4(core + aura, base.a);
 		// 縁取り（縁ほど強い、ふちの光の色。強度0なら無効）
 		if (gMaterial.rimColor.w > 0.0f) {
-			float rim = pow(1.0f - NdotV, max(gMaterial.rimPower, 0.01f));
+			float rim = pow(1.0f - NdotV, max(gMaterial.rimPower, kMinRimPower));
 			output.color.rgb += gMaterial.rimColor.rgb * gMaterial.rimColor.w * rim;
 		}
 		return output;
@@ -311,24 +366,24 @@ GeometryShaderOutput input) {
 	float3 normal = normalize(input.normal);
 
 	// 調べるための表示（平行光源の debugView で切り替える）
-	if (gDirectionalLight.debugView == 1) {
+	if (gDirectionalLight.debugView == kDebugViewBaseColor) {
 		output.color = float4(gMaterial.color.rgb * textureColor.rgb, 1.0f);
 		return output;
 	}
-	if (gDirectionalLight.debugView == 2) {
+	if (gDirectionalLight.debugView == kDebugViewNormal) {
 		output.color = float4(normal * 0.5f + 0.5f, 1.0f);
 		return output;
 	}
-	if (gDirectionalLight.debugView == 3) {
-		output.color = dot(normal, toEye) >= 0.0f ? float4(0.0f, 0.6f, 0.0f, 1.0f) : float4(1.0f, 0.0f, 0.0f, 1.0f);
+	if (gDirectionalLight.debugView == kDebugViewFacing) {
+		output.color = dot(normal, toEye) >= 0.0f ? float4(kDebugFrontColor, 1.0f) : float4(kDebugBackColor, 1.0f);
 		return output;
 	}
-	if (gDirectionalLight.debugView == 4) {
+	if (gDirectionalLight.debugView == kDebugViewWhiteTex) {
 		textureColor.rgb = float3(1.0f, 1.0f, 1.0f);
 	}
-	if (gDirectionalLight.debugView == 5) {
+	if (gDirectionalLight.debugView == kDebugViewBrokenNormal) {
 		// 法線が壊れている画素（NaN・長さ0）はマゼンタ、それ以外は灰色で塗り、捨てずに表示する
-		bool brokenNormal = any(isnan(input.normal)) || dot(input.normal, input.normal) < 1e-8f;
+		bool brokenNormal = any(isnan(input.normal)) || dot(input.normal, input.normal) < kMinNormalLengthSq;
 		output.color = brokenNormal ? float4(1.0f, 0.0f, 1.0f, 1.0f) : float4(0.5f, 0.5f, 0.5f, 1.0f);
 		return output;
 	}
@@ -339,7 +394,7 @@ GeometryShaderOutput input) {
 		tileBase = GetTileBase(input.position.xy, gLightCounts.tileCountX);
 	}
 
-	if (gDirectionalLight.debugView == 6) {
+	if (gDirectionalLight.debugView == kDebugViewTileHeat) {
 		// マスに入る点 + スポットの数を色で塗る（マスごとの名簿を使わないときは名簿全体の数）
 		uint tileLightCount = gLightCounts.pointLightCount + gLightCounts.spotLightCount;
 		if (gLightCounts.useTiles != 0) {
@@ -417,7 +472,7 @@ GeometryShaderOutput input) {
 
 	// Rim Light（縁の発光。強度0なら無効）
 	if (gMaterial.rimColor.w > 0.0f) {
-		float rim = pow(saturate(1.0f - saturate(dot(normal, toEye))), max(gMaterial.rimPower, 0.01f));
+		float rim = pow(saturate(1.0f - saturate(dot(normal, toEye))), max(gMaterial.rimPower, kMinRimPower));
 		output.color.rgb += gMaterial.rimColor.rgb * gMaterial.rimColor.w * rim;
 	}
 
@@ -441,7 +496,7 @@ GeometryShaderOutput input) {
 		float3 toPixel = input.worldPosition - gCamera.worldPosition;
 		float dist = length(toPixel);
 		float fogFactor = saturate((dist - gFog.nearDist) / (gFog.farDist - gFog.nearDist));
-		float3 fogColor = FogColor(toPixel / max(dist, 1e-4f));
+		float3 fogColor = FogColor(toPixel / max(dist, kMinFogDirectionLength));
 		output.color.rgb = lerp(output.color.rgb, fogColor, fogFactor);
 	}
 

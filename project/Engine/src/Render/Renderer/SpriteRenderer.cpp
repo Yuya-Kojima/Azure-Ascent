@@ -18,17 +18,17 @@ void SpriteRenderer::CreateSpriteRootSignature() {
       D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
   // Object3d用のRootParameterを作成
-  D3D12_ROOT_PARAMETER rootParameter[4] = {};
+  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount_] = {};
   
   // Material (b0)
-  rootParameter[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[0].Descriptor.ShaderRegister = 0;
+  rootParameter[kRootMaterial_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootMaterial_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootMaterial_].Descriptor.ShaderRegister = 0;
 
   // Transform (b0 in VS)
-  rootParameter[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-  rootParameter[1].Descriptor.ShaderRegister = 0;
+  rootParameter[kRootTransform_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootTransform_].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  rootParameter[kRootTransform_].Descriptor.ShaderRegister = 0;
 
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
   descriptorRange[0].BaseShaderRegister = 0;
@@ -37,15 +37,15 @@ void SpriteRenderer::CreateSpriteRootSignature() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
   // Texture (t0)
-  rootParameter[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[2].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameter[2].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
+  rootParameter[kRootTexture_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootTexture_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootTexture_].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameter[kRootTexture_].DescriptorTable.NumDescriptorRanges = _countof(descriptorRange);
 
   // UIEffectParams (b1)
-  rootParameter[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[3].Descriptor.ShaderRegister = 1;
+  rootParameter[kRootUIEffectParams_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootUIEffectParams_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootUIEffectParams_].Descriptor.ShaderRegister = 1;
 
   D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
   staticSamplers[0].Filter =

@@ -1,4 +1,5 @@
 #include "Camera/BossCameraDirector.h"
+#include "Core/GameTime.h"
 #include "Camera/RailCamera.h"
 #include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
@@ -8,7 +9,7 @@
 #include <numbers>
 
 namespace {
-constexpr float kFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
+constexpr float kFrameTime = kFixedDeltaTime; // 1 フレームの秒数
 
 // 出来事 1 つぶんの揺れ
 struct EventShake {
@@ -21,7 +22,7 @@ struct EventShake {
 const char *const kBossCameraConfigPath = "resources/config/BossCameraConfig.json";
 
 // 度をラジアンに直す
-float ToRadians(float degrees) { return degrees * (std::numbers::pi_v<float> / 180.0f); }
+float ToRadians(float degrees) { return degrees * (kPi / kHalfCircleDegrees); }
 } // namespace
 
 BossCameraDirector::Config BossCameraDirector::config_;

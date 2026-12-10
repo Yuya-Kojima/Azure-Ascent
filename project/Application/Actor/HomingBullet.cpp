@@ -26,6 +26,9 @@ Vector3 FramingToWorld(const RailCamera::Framing &frame, const Vector3 &local) {
          frame.forward * local.z;
 }
 
+constexpr float kMinDirectionLengthSq = 0.0001f; // 向きを決められる動いた量の長さの 2 乗の下限
+constexpr size_t kMinTrailPointsToDraw = 2;      // トレイルを描くのに要る履歴の点の数
+
 } // namespace
 
 HomingBullet::HomingBullet() {}
@@ -166,11 +169,11 @@ Vector3 HomingBullet::CalcPosition(float s) const {
 void HomingBullet::FaceDirection(const Vector3 &direction) {
   float lenSq = direction.x * direction.x + direction.y * direction.y +
                 direction.z * direction.z;
-  if (lenSq <= 0.0001f) {
+  if (lenSq <= kMinDirectionLengthSq) {
     return;
   }
   Vector3 rot = DirectionToRotation(direction);
-  rot.x += std::numbers::pi_v<float> * 0.5f;
+  rot.x += kHalfPi;
   object3d_->SetRotation(rot);
   transform_.rotate = rot;
 }
@@ -250,11 +253,14 @@ void HomingBullet::Draw3D() {
 #ifdef USE_IMGUI
     // ==== デバッグ描画 ====
     if (CollisionManager::GetInstance()->IsDebugDrawEnabled()) {
+      constexpr int kDebugCircleSegments = 16;                 // デバッグの円の分割数
+      constexpr float kDebugCircleRadius = 0.5f;               // デバッグの円の半径（m）
+      const Vector4 kDebugCircleColor = {0.0f, 1.0f, 1.0f, 1.0f}; // デバッグの円の色（水色）
       LineRenderer *lineRenderer = LineRenderer::GetInstance();
-      int segments = 16;
-      float angleStep = 2.0f * 3.14159265f / segments;
-      Vector4 color = {0.0f, 1.0f, 1.0f, 1.0f};
-      float radius = 0.5f;
+      int segments = kDebugCircleSegments;
+      float angleStep = kTwoPi / segments;
+      Vector4 color = kDebugCircleColor;
+      float radius = kDebugCircleRadius;
       Vector3 pos = object3d_->GetTranslation();
 
       for (int i = 0; i < segments; ++i) {
@@ -287,7 +293,7 @@ void HomingBullet::Draw3D() {
   }
 
   // レーザーのリボントレイル描画登録
-  if (trailHistory_.size() >= 2) {
+  if (trailHistory_.size() >= kMinTrailPointsToDraw) {
     std::vector<TrailRenderer::TrailNode> nodes;
     nodes.reserve(trailHistory_.size());
 

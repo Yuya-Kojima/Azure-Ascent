@@ -1,4 +1,5 @@
 #include "GameOverSequence.h"
+#include "Core/GameTime.h"
 #include "Framework/JsonFile.h"
 #include "Math/MathUtil.h"
 #include "CaptionCard.h"
@@ -26,7 +27,7 @@ const char *const kConfigPath = "resources/config/GameOverConfig.json";
 const char *const kBeatCountKey = "beatCount";
 
 // 1フレームの時間（秒）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // UV は画像全体をそのまま使う
@@ -814,10 +815,7 @@ void GameOverSequence::UpdateCamera() {
   if (timer_ < hitShakeSec_) {
     const float remain = 1.0f - timer_ / hitShakeSec_;
     const float power = hitShake_ * remain * remain;
-    cameraPos += Vector3{std::sin(timer_ * 53.0f),
-                         std::sin(timer_ * 71.0f + 1.3f),
-                         std::sin(timer_ * 37.0f + 0.7f)} *
-                 power;
+    cameraPos += IrregularShake3D(timer_) * power;
   }
 
   camera_->SetTranslate(cameraPos);
@@ -1007,10 +1005,10 @@ void GameOverSequence::DrawImGui() {
   bool isCardChanged = false;
   isCardChanged |= ImGui::DragFloat("Card In Time", &cardInTime_, 0.01f, 0.0f, 20.0f);
   isCardChanged |= ImGui::DragFloat("Card Out Time", &cardOutTime_, 0.01f, 0.0f, 20.0f);
-  isCardChanged |= ImGui::DragFloat("Card Line Y", &cardLineY_, 1.0f, 0.0f, 720.0f);
-  isCardChanged |= ImGui::DragFloat("Card Line Width", &cardLineWidth_, 1.0f, 0.0f, 1280.0f);
-  isCardChanged |= ImGui::DragFloat("Card Upper Y", &cardUpperY_, 1.0f, 0.0f, 720.0f);
-  isCardChanged |= ImGui::DragFloat("Card Lower Y", &cardLowerY_, 1.0f, 0.0f, 720.0f);
+  isCardChanged |= ImGui::DragFloat("Card Line Y", &cardLineY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  isCardChanged |= ImGui::DragFloat("Card Line Width", &cardLineWidth_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
+  isCardChanged |= ImGui::DragFloat("Card Upper Y", &cardUpperY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  isCardChanged |= ImGui::DragFloat("Card Lower Y", &cardLowerY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
   ImGui::ColorEdit3("Card Line Color (applies on Initialize)", &cardLineColor_.x);
   if (isCardChanged) {
     ApplyCardConfig();

@@ -22,7 +22,11 @@ const char *const kLayerLabels[] = {(const char *)u8"閃光 (Flash)", (const cha
                                     (const char *)u8"火花 (Spark)", (const char *)u8"黒煙 (Smoke)",
                                     (const char *)u8"燃え続ける炎 (Flame)"};
 
-constexpr float kHalfTurn = 3.14159265f; // 生まれたときの回転のばらつき（-π〜π ラジアン）
+constexpr float kHalfTurn = kPi; // 生まれたときの回転のばらつき（-π〜π ラジアン）
+constexpr float kMinDurationSec = 1e-3f;    // 割り算に使う秒数の下限（0 で割らないため、秒）
+constexpr float kMinTotalVolume = 1e-6f;    // 体の体積の合計の下限（0 で割らないため、m³）
+constexpr float kMinCameraDistance = 1e-3f; // 閃光をカメラの方へずらすときの、カメラまでの距離の下限（m）
+constexpr size_t kVector3ComponentCount = 3; // Vector3 の成分の数（JSON の配列の要素数）
 
 // 層の見た目（重さ・大きさ・寿命・色・回転）を出す頼みに入れる
 void ApplyLayer(const BigEnemyDeath::LayerConfig &layer, float scaleRate, ParticleEmitDesc &desc) {
@@ -44,7 +48,7 @@ void ApplyLayer(const BigEnemyDeath::LayerConfig &layer, float scaleRate, Partic
 // Vector3 を JSON の配列にする・JSON の配列から読む
 nlohmann::json ToJson(const Vector3 &v) { return {v.x, v.y, v.z}; }
 void FromJson(const nlohmann::json &j, Vector3 &v) {
-  if (j.is_array() && j.size() == 3) {
+  if (j.is_array() && j.size() == kVector3ComponentCount) {
     v = {j[0].get<float>(), j[1].get<float>(), j[2].get<float>()};
   }
 }
@@ -114,7 +118,7 @@ void BigEnemyDeath::UpdateDamage(const std::vector<Box> &boxes, const Vector3 &o
 
   // 耐えた時間の割合で、間隔と大きさを始めの値から激しくなりきった値へ寄せる
   const float ramp =
-      std::clamp(damageElapsed_ / (std::max)(config.damageRampSeconds, 1e-3f), 0.0f, 1.0f);
+      std::clamp(damageElapsed_ / (std::max)(config.damageRampSeconds, kMinDurationSec), 0.0f, 1.0f);
   const float interval =
       config.damageIntervalStart + (config.damageIntervalEnd - config.damageIntervalStart) * ramp;
   if (!isFirst && damageTimer_ < interval) {
@@ -189,7 +193,7 @@ void BigEnemyDeath::UpdateCrack(const Config &config, const std::vector<Box> &bo
                                localHit.z > 0.0f ? -box.halfSize.z : box.halfSize.z};
     farthest = (std::max)(farthest, Length(localHit - farCorner));
   }
-  const float progress = std::clamp(timer_ / (std::max)(config.crackSeconds, 1e-3f), 0.0f, 1.0f);
+  const float progress = std::clamp(timer_ / (std::max)(config.crackSeconds, kMinDurationSec), 0.0f, 1.0f);
   frontRadius_ = farthest * progress;
 
   // 塊を箱の今の位置に置き直し、前線が過ぎた塊の割れ目を開く
@@ -260,13 +264,13 @@ void BigEnemyDeath::Blast(const Config &config, const std::vector<Box> &boxes,
       spread = box.halfSize * config.blastSpreadRate;
     }
   }
-  center = center * (1.0f / (std::max)(totalVolume, 1e-6f));
+  center = center * (1.0f / (std::max)(totalVolume, kMinTotalVolume));
 
   // 閃光: 大きな芯と、芯より長く残るまわりの光を、体の中心からカメラの方へずらした所に出す
   const Vector3 toCamera = cameraPosition - center;
   const float cameraDistance = Length(toCamera);
   Vector3 flashPosition = center;
-  if (cameraDistance > 1e-3f) {
+  if (cameraDistance > kMinCameraDistance) {
     const float shift = (std::min)(config.blastFlashTowardCamera, cameraDistance * 0.5f);
     flashPosition = center + toCamera * (shift / cameraDistance);
   }

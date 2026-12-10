@@ -19,6 +19,18 @@ namespace {
 const std::string kBoxModelPath = "__builtin_box"; // エンジン組み込みの一辺 1 の箱
 // 浮かぶ砦の調整値のファイル
 const char *const kFortressConfigPath = "resources/config/FortressConfig.json";
+constexpr float kMinPathSpanT = 1e-3f;      // 道筋を走り切るまでのレールの t の最小値
+constexpr float kHeadingEpsilon = 1e-6f;    // 進む向きを決めるのに必要な水平の差の最小値（m）
+constexpr float kMinCrackSeconds = 1e-3f;   // 割れ目が走る秒数として割り算に使う最小値（秒）
+constexpr float kShakeRateY = 1.3f;         // 震えの上下の周期の倍率
+constexpr float kShakePhaseY = 1.0f;        // 震えの上下の始まりのずらし（ラジアン）
+constexpr float kShakeRateZ = 0.8f;         // 震えの前後の周期の倍率
+constexpr float kShakePhaseZ = 2.0f;        // 震えの前後の始まりのずらし（ラジアン）
+constexpr float kShakeRollRate = 1.1f;      // 震えの左右の傾きの周期の倍率
+constexpr float kShakeRollPhase = 0.5f;     // 震えの左右の傾きの始まりのずらし（ラジアン）
+constexpr float kShakePitchRate = 0.9f;     // 震えの前後の傾きの周期の倍率
+constexpr float kShakePitchPhase = 1.5f;    // 震えの前後の傾きの始まりのずらし（ラジアン）
+constexpr int kBoxCornerCount = 8;          // 箱の角の数
 } // namespace
 
 FloatingFortress::Config FloatingFortress::config_;
@@ -179,7 +191,7 @@ void FloatingFortress::Initialize(Object3dRenderer *renderer,
   path_ = path;
   railCamera_ = railCamera;
   spawnT_ = spawnT;
-  pathSpanT_ = (std::max)(pathSeconds * kPathTPerSecond_, 1e-3f);
+  pathSpanT_ = (std::max)(pathSeconds * kPathTPerSecond_, kMinPathSpanT);
   heading_ = heading;
   state_ = std::make_unique<FlyState>(*this);
   parts_.fill(nullptr);
@@ -317,7 +329,7 @@ bool FloatingFortress::UpdateFly() {
     yaw_ = *heading_;
   } else {
     const Vector3 d = PathPoint(u + kHeadingStep_) - PathPoint(u - kHeadingStep_);
-    if (std::abs(d.x) + std::abs(d.z) > 1e-6f) {
+    if (std::abs(d.x) + std::abs(d.z) > kHeadingEpsilon) {
       yaw_ = std::atan2(d.x, d.z);
     }
   }
@@ -357,7 +369,6 @@ void FloatingFortress::FollowPathAfterDeath() {
   }
 
   // 傾きの目標を、倒されたときの傾きから落ちる向きの傾きへ傾いた割合だけ寄せ、左右と前後のふらつきを足す
-  constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
   targetRoll_ = deadRollStart_ + (deadRollBase_ - deadRollStart_) * deadTiltRate_ +
                 config_.deadWobbleRoll * std::sin(kTwoPi * config_.deadWobbleRollHz * deadTime_);
   targetPitch_ = deadPitchStart_ + (config_.fallPitch - deadPitchStart_) * deadTiltRate_ +
@@ -366,14 +377,14 @@ void FloatingFortress::FollowPathAfterDeath() {
   // 割れ目が走る間は、走った割合に合わせて大きくなる震えを、見た目の位置と傾きにだけ足す
   const float crackSeconds = EffectManager::GetInstance()->GetDeathConfig().crackSeconds;
   if (isFalling && fallTime_ < crackSeconds) {
-    const float amount = fallTime_ / (std::max)(crackSeconds, 1e-3f);
+    const float amount = fallTime_ / (std::max)(crackSeconds, kMinCrackSeconds);
     const float phase = kTwoPi * config_.crackShakeHz * fallTime_;
     // 3 つの向きと 2 つの傾きで、周期と始まりをずらす
-    shakeOffset_ = Vector3{std::sin(phase), std::sin(phase * 1.3f + 1.0f),
-                           std::sin(phase * 0.8f + 2.0f)} *
+    shakeOffset_ = Vector3{std::sin(phase), std::sin(phase * kShakeRateY + kShakePhaseY),
+                           std::sin(phase * kShakeRateZ + kShakePhaseZ)} *
                    (config_.crackShakeDistance * amount);
-    shakeRoll_ = config_.crackShakeAngle * amount * std::sin(phase * 1.1f + 0.5f);
-    shakePitch_ = config_.crackShakeAngle * amount * std::sin(phase * 0.9f + 1.5f);
+    shakeRoll_ = config_.crackShakeAngle * amount * std::sin(phase * kShakeRollRate + kShakeRollPhase);
+    shakePitch_ = config_.crackShakeAngle * amount * std::sin(phase * kShakePitchRate + kShakePitchPhase);
   } else {
     shakeOffset_ = {0.0f, 0.0f, 0.0f};
     shakeRoll_ = 0.0f;
@@ -522,7 +533,7 @@ bool FloatingFortress::IsOnScreen() const {
     return true;
   }
   // 中心から config_.screenExitHalf の箱の 8 つの角
-  for (int i = 0; i < 8; ++i) {
+  for (int i = 0; i < kBoxCornerCount; ++i) {
     const Vector3 corner = {(i & 1) ? config_.screenExitHalf : -config_.screenExitHalf,
                             (i & 2) ? config_.screenExitHalf : -config_.screenExitHalf,
                             (i & 4) ? config_.screenExitHalf : -config_.screenExitHalf};

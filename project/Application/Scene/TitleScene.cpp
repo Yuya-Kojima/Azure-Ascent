@@ -1,4 +1,5 @@
 #include "TitleScene.h"
+#include "Core/GameTime.h"
 #include "Actor/DragonModel.h"
 #include "Camera/GameCamera.h"
 #include "Debug/DebugCamera.h"
@@ -27,6 +28,230 @@
 namespace {
 // タイトルの調整値のファイル
 const char *const kTitleConfigPath = "resources/config/TitleConfig.json";
+
+// ライト・ポストプロセス・基本カメラ定数
+const Vector3 kDefaultLightHorizontal = {0.55f, 0.0f, 0.65f};         // デフォルトのライト水平方向
+const Vector3 kDefaultLightDirection = {0.55f, -0.45f, 0.65f};        // 初期ディレクショナルライト方向
+const Vector3 kFrontTrackingLightHorizontal = {-0.45f, 0.0f, -0.72f}; // カット2(前方並走)のライト水平方向
+constexpr float kLightAzimuthLerpFactor = 0.10f;                      // ライト方位角の補間係数
+
+constexpr float kInitialDofFocusDistance = 5.5f;  // 初期DoFフォーカス距離
+constexpr float kNormalDofFocusRange = 8.0f;      // 通常時DoFフォーカス範囲
+constexpr float kBloomThreshold = 0.92f;          // ブルームしきい値
+constexpr float kBloomSigma = 3.0f;               // ブルームぼかし標準偏差
+
+const Vector3 kDragonScale = {1.7f, 1.7f, 1.7f};      // ドラゴンの表示スケール
+const Vector3 kInitialCamPos = {0.0f, 0.9f, -5.5f};   // 初期カメラ位置
+const Vector3 kInitialCamRot = {0.08f, 0.0f, 0.0f};   // 初期カメラ回転
+constexpr float kDefaultCamFovY = 0.70f;              // 基本カメラFOV(rad)
+
+// 雲海定数
+const Vector3 kCloudPlaneScale = {6000.0f, 3000.0f, 1.0f};      // 雲海プレーンのスケール
+const Vector3 kCloudPlaneRotation = {-kHalfPi, 0.0f, 0.0f};     // 雲海プレーンの回転
+const Vector4 kCloudPlaneColor = {0.88f, 0.93f, 0.98f, 1.0f};   // 雲海の基本色
+constexpr float kCloudPlaneShininess = 4000.0f;                 // 雲海の鏡面反射指数
+constexpr float kCloudScrollLoopLength = 3000.0f;               // 雲海スクロールのループ長
+constexpr float kNearCloudPosY = -15.0f;                        // 手前の雲海Y座標
+constexpr float kNearCloudBasePosZ = 1500.0f;                   // 手前の雲海基準Z座標
+constexpr float kFarCloudPosY = -17.0f;                         // 奥の雲海Y座標
+constexpr float kFarCloudBasePosZ = 4500.0f;                    // 奥の雲海基準Z座標
+constexpr float kBaseCloudScrollSpeed = 3.0f;                   // 通常時の雲海スクロール速度
+
+// 風ストリーク定数
+constexpr float kWindStreakSpawnHalfWidth = 4.5f;   // 風ストリーク生成X範囲（±）
+constexpr float kWindStreakSpawnMinY = -1.2f;       // 風ストリーク生成Y下限
+constexpr float kWindStreakInitMinZ = -4.0f;        // 風ストリーク初期Z下限
+constexpr float kWindStreakInitMaxZ = 22.0f;        // 風ストリーク初期Z上限
+constexpr float kWindStreakMinLength = 7.0f;        // 風ストリーク最小長さ
+constexpr float kWindStreakMaxLength = 13.0f;       // 風ストリーク最大長さ
+constexpr float kWindStreakMinSpeed = 26.0f;        // 風ストリーク最小速度
+constexpr float kWindStreakMaxSpeed = 40.0f;        // 風ストリーク最大速度
+constexpr float kWindStreakMinAlpha = 0.60f;        // 風ストリーク最小不透明度
+constexpr float kWindStreakMaxAlpha = 0.95f;        // 風ストリーク最大不透明度
+constexpr float kWindStreakMinWidth = 0.025f;       // 風ストリーク最小太さ
+constexpr float kWindStreakMaxWidth = 0.040f;       // 風ストリーク最大太さ
+constexpr float kWindLaunchBoostAccel = 140.0f;     // 発進加速中の風速加算
+constexpr float kWindLaunchBoostExtra = 180.0f;     // 発進最大後の風速加算
+constexpr float kWindLaunchLenAccel = 4.5f;         // 発進加速中の風長さ倍率加算
+constexpr float kWindLaunchLenExtra = 6.0f;         // 発進最大後の風長さ倍率加算
+constexpr float kWindRespawnBackMargin = 6.0f;      // 後方消滅判定マージン
+constexpr float kWindRespawnFrontBaseZ = 16.0f;     // 再配置前方基準Z
+constexpr float kWindRespawnFrontJitterZ = 12.0f;   // 再配置前方ランダム幅Z
+const Vector3 kWindColorRgb = {0.85f, 0.95f, 1.20f}; // 風ストリーク色
+constexpr float kWindTailColorScale = 0.1f;         // 風ストリーク末尾の輝度減衰率
+constexpr float kWindHeadWidthScale = 0.40f;        // 風ストリーク先端の太さ倍率
+
+// UI・演出定数
+constexpr float kMinLookAtDistXZ = 0.001f;          // 注視角計算時の最小水平距離
+constexpr float kTitleStartSeVolume = 8.0f;         // 決定SEの再生音量倍率
+constexpr float kTitleFadeOutDuration = 0.30f;      // 発進時のタイトルフェードアウト秒数
+constexpr float kEaseOutExpoExponent = -10.0f;      // EaseOutExpoの指数係数
+constexpr float kTitleBaseScale = 1.8f;             // タイトルロゴの基本スケール
+constexpr float kTitleIntroScaleStart = 1.12f;      // タイトルロゴ出現開始時の倍率
+constexpr float kTitleIntroScaleDelta = 0.12f;      // タイトルロゴ出現時の縮小幅
+constexpr float kTitleIntroSlideOffsetY = -18.0f;   // タイトルロゴ出現時のYスライド量
+constexpr float kTitleAlphaSpeedMult = 2.2f;        // タイトルロゴ不透明度の立ち上がり倍率
+constexpr float kStartPopScaleAmp = 0.18f;          // スタートテキスト決定時ポップ振幅
+constexpr float kStartFlashDuration = 0.04f;        // スタートテキスト決定直後のフラッシュ秒数
+const Vector3 kStartFlashColor = {1.25f, 1.25f, 1.25f}; // 決定直後の高輝度フラッシュ色
+constexpr float kStartBreathMinAlpha = 0.55f;       // 呼吸アニメーション最小不透明度
+constexpr float kStartBreathAlphaRange = 0.45f;     // 呼吸アニメーション不透明度振幅
+constexpr float kStartBreathSpeed = 3.0f;           // 呼吸アニメーション角速度
+constexpr float kStartShadowMaxAlpha = 0.92f;       // スタートテキスト影の最大不透明度
+
+// 発進シーケンス定数
+constexpr float kLaunchAccelDist = 260.0f;          // 発進加速中の前進距離係数
+constexpr float kLaunchExtraSpeed = 300.0f;         // 発進最大後の前進速度
+constexpr float kStartWindSeDelay = 0.35f;          // 発進風切りSE再生遅延秒数
+constexpr float kStartWindSeVolume = 2.5f;          // 発進風切りSE再生音量倍率
+constexpr float kLaunchPoseBlendRatio = 0.40f;      // 前傾姿勢補間が完了する進行度
+constexpr float kLaunchCloudScrollAccel = 120.0f;   // 発進加速中の雲海スクロール加算
+constexpr float kLaunchCloudScrollExtra = 150.0f;   // 発進最大後の雲海スクロール加算
+constexpr float kLaunchDofFocusDistance = 5.0f;     // 発進時のDoFフォーカス距離
+constexpr float kLaunchDofFocusRange = 15.0f;       // 発進時のDoFフォーカス範囲
+constexpr float kRadialBlurStartProgress = 0.20f;   // ラジアルブラー開始進行度
+constexpr float kRadialBlurProgressSpan = 0.80f;    // ラジアルブラー進行幅
+constexpr float kRadialBlurMaxWidth = 0.060f;       // ラジアルブラー最大幅
+constexpr float kRadialBlurInnerRadius = 0.06f;     // ラジアルブラー内半径
+constexpr int kRadialBlurSamples = 8;               // ラジアルブラーサンプル数
+constexpr float kLaunchTransitionStartTime = 0.85f; // シーン遷移フェード開始時刻(秒)
+constexpr float kLaunchFadeDuration = 0.45f;        // シーン遷移白フェード秒数
+
+// 待機飛行・軌道定数
+constexpr float kMinSmoothTime = 0.0001f;           // SmoothDamp最小平滑時間
+constexpr float kExpApproxQuad = 0.48f;             // SmoothDamp指数近似2次係数
+constexpr float kExpApproxCubic = 0.235f;           // SmoothDamp指数近似3次係数
+constexpr float kNoiseRampTime = 1.5f;              // 揺らぎの立ち上がり時間(秒)
+constexpr float kWeaveBaseFreq = 0.7f;              // 蛇行の基本角周波数
+constexpr float kAmpModPhaseOffset = 0.8f;          // 振幅変調の初期位相オフセット
+constexpr float kWeaveAmplitudeX = 2.2f;            // 蛇行X方向基本振幅
+constexpr float kWeaveAmplitudeY = 0.65f;           // 蛇行Y方向基本振幅
+constexpr float kDragonCruiseBaseZ = 3.0f;          // 登場完了後のドラゴン基準Z位置
+constexpr float kWeaveAmplitudeZ = 0.8f;            // 蛇行Z方向揺れ幅
+constexpr float kNoiseAmpX1 = 0.10f;                // X揺らぎ1の振幅
+constexpr float kNoiseFreqX1 = 1.7f;                // X揺らぎ1の角周波数
+constexpr float kNoisePhaseX1 = 0.3f;               // X揺らぎ1の位相
+constexpr float kNoiseAmpX2 = 0.06f;                // X揺らぎ2の振幅
+constexpr float kNoiseFreqX2 = 2.9f;                // X揺らぎ2の角周波数
+constexpr float kNoisePhaseX2 = 1.1f;               // X揺らぎ2の位相
+constexpr float kNoiseAmpY1 = 0.06f;                // Y揺らぎ1の振幅
+constexpr float kNoiseFreqY1 = 2.3f;                // Y揺らぎ1の角周波数
+constexpr float kNoisePhaseY1 = 0.7f;               // Y揺らぎ1の位相
+constexpr float kNoiseAmpY2 = 0.04f;                // Y揺らぎ2の振幅
+constexpr float kNoiseFreqY2 = 3.7f;                // Y揺らぎ2の角周波数
+constexpr float kWeaveRollMax = 0.35f;              // 蛇行バンク角の最大係数
+constexpr float kNoiseRollAmp = 0.03f;              // ロール揺らぎの振幅
+constexpr float kNoiseRollFreq = 1.3f;              // ロール揺らぎの角周波数
+constexpr float kClimbPitchGain = 0.18f;            // 上昇速度に対するピッチ係数
+constexpr float kBaseCruisePitch = 0.03f;           // 巡航時の基準ピッチ角
+constexpr float kNoisePitchAmp = 0.015f;            // ピッチ揺らぎの振幅
+constexpr float kNoisePitchFreq = 1.9f;             // ピッチ揺らぎの角周波数
+constexpr float kTurnYawGain = 0.40f;               // 旋回ヨー角係数
+
+// 追従・カットカメラ定数
+constexpr float kSmootherStepCoeff5 = 6.0f;         // SmootherStep 5次項係数
+constexpr float kSmootherStepCoeff4 = 15.0f;        // SmootherStep 4次項係数
+constexpr float kSmootherStepCoeff3 = 10.0f;        // SmootherStep 3次項係数
+constexpr float kOpeningEaseOutPower = 1.6f;        // オープニング終盤イーズアウトべき乗
+constexpr float kRearWideDriftAmpX = 0.40f;         // カット1のXドリフト振幅
+constexpr float kRearWideDriftFreqY = 0.35f;        // カット1のYドリフト角周波数
+constexpr float kOpeningUnderCamY = -2.8f;          // オープニング見上げ時のカメラY
+constexpr float kRearWideCamY = 0.9f;               // カット1のカメラ基準Y
+constexpr float kRearWideCamZ = -5.5f;              // カット1のカメラ基準Z
+constexpr float kRearWideLookFollowX = 0.25f;       // カット1の注視点X追従割合
+constexpr float kRearWideLookOffsetY = 0.25f;       // カット1の注視点Yオフセット
+constexpr float kRearWideLookOffsetZ = 1.2f;        // カット1の注視点Zオフセット
+const Vector3 kOpeningUpLookOffset = {0.0f, 5.0f, 0.5f};    // オープニング見上げ注視点オフセット
+const Vector3 kOpeningTrackLookOffset = {0.0f, 0.2f, 0.0f}; // 見上げ追従時の注視点オフセット
+constexpr float kOpeningFovBoost = 0.35f;           // オープニング見上げ時のFOV増加量
+
+const Vector3 kFrontTrackingCamOffset = {1.9f, 0.25f, 3.8f}; // カット2カメラ基準オフセット
+constexpr float kFrontTrackingDriftFreqX = 0.45f;   // カット2のXドリフト角周波数
+constexpr float kFrontTrackingDriftAmpX = 0.2f;     // カット2のXドリフト振幅
+constexpr float kFrontTrackingDriftFreqY = 0.35f;   // カット2のYドリフト角周波数
+constexpr float kFrontTrackingDriftAmpY = 0.15f;    // カット2のYドリフト振幅
+constexpr float kFrontTrackingDriftSpeedZ = 0.05f;  // カット2のZドリフト速度
+constexpr float kFrontTrackingCamFovY = 0.65f;      // カット2カメラFOV(rad)
+
+const Vector3 kLowAngleCamOffset = {0.9f, -1.9f, -3.6f};   // カット3カメラ基準オフセット
+constexpr float kLowAngleDriftFreqX = 0.30f;        // カット3のXドリフト角周波数
+constexpr float kLowAngleDriftAmpX = 0.20f;         // カット3のXドリフト振幅
+constexpr float kLowAngleDriftSpeedY = 0.05f;       // カット3のYドリフト速度
+constexpr float kLowAngleDriftSpeedZ = 0.06f;       // カット3のZドリフト速度
+const Vector3 kLowAngleLookOffset = {0.0f, 0.3f, 0.0f};    // カット3注視点オフセット
+constexpr float kLowAngleCamFovY = 0.75f;           // カット3カメラFOV(rad)
+
+const Vector3 kDistantOverlookCamOffset = {-4.5f, 4.0f, -11.0f}; // カット4カメラ基準オフセット
+constexpr float kDistantDriftFreqX = 0.22f;         // カット4のXドリフト角周波数
+constexpr float kDistantDriftAmpX = 0.6f;           // カット4のXドリフト振幅
+constexpr float kDistantDriftFreqY = 0.18f;         // カット4のYドリフト角周波数
+constexpr float kDistantDriftAmpY = 0.3f;           // カット4のYドリフト振幅
+constexpr float kDistantDriftSpeedZ = 0.08f;        // カット4のZドリフト速度
+const Vector3 kDistantLookOffset = {0.2f, -0.3f, 1.5f};    // カット4注視点オフセット
+
+const Vector3 kWingtipCamOffset = {2.2f, 0.65f, -2.0f};    // カット5カメラ基準オフセット
+constexpr float kWingtipDriftFreqX = 0.35f;         // カット5のXドリフト角周波数
+constexpr float kWingtipDriftAmpX = 0.10f;          // カット5のXドリフト振幅
+constexpr float kWingtipDriftFreqY = 0.28f;         // カット5のYドリフト角周波数
+constexpr float kWingtipDriftAmpY = 0.08f;          // カット5のYドリフト振幅
+constexpr float kWingtipDriftSpeedZ = 0.05f;        // カット5のZドリフト速度
+const Vector3 kWingtipLookOffset = {0.0f, 0.60f, 0.8f};    // カット5注視点オフセット
+constexpr float kWingtipBankSync = 0.35f;           // カット5のバンク同調割合
+constexpr float kWingtipCamFovY = 0.75f;            // カット5カメラFOV(rad)
+
+// カット別発進カメラ定数
+constexpr float kLaunchPitchAngle = 0.14f;          // 発進時の標準前傾ピッチ角(rad)
+constexpr float kLaunchRearRiseY = 0.15f;           // カット1発進の上昇量
+const Vector3 kLaunchRearReadyOffset = {0.0f, 0.85f, -5.5f}; // カット1発進の基準オフセット
+constexpr float kLaunchRearLagZ = 3.5f;             // カット1発進のカメラ遅れ距離
+const Vector3 kLaunchRearCamRot = {0.06f, 0.0f, 0.0f}; // カット1発進の目標カメラ回転
+constexpr float kLaunchRearFovY = 0.88f;            // カット1発進の目標FOV(rad)
+
+constexpr float kLaunchFrontFlybyAccel = 110.0f;    // カット2発進の加速距離係数
+constexpr float kLaunchFrontFlybyExtra = 150.0f;    // カット2発進の延長速度
+constexpr float kLaunchFrontRiseY = 0.20f;          // カット2発進のドラゴン上昇量
+constexpr float kLaunchFrontCamRiseY = 0.10f;       // カット2発進のカメラ上昇量
+const Vector3 kLaunchFrontLookOffset = {0.0f, 0.2f, 0.0f}; // カット2発進の注視点オフセット
+constexpr float kLaunchFrontFovY = 0.80f;           // カット2発進の目標FOV(rad)
+
+constexpr float kLaunchLowFlyupAccel = 240.0f;      // カット3発進の加速距離係数
+constexpr float kLaunchLowFlyupExtra = 280.0f;      // カット3発進の延長速度
+constexpr float kLaunchLowRiseY = 0.40f;            // カット3発進の上昇量
+constexpr float kLaunchLowClimbAccelY = 12.0f;      // カット3発進の急上昇量
+constexpr float kLaunchLowPitchAngle = 0.25f;       // カット3発進の前傾ピッチ角(rad)
+constexpr float kLaunchLowCamSinkY = 0.8f;          // カット3発進のカメラ沈み込み量
+constexpr float kLaunchLowCamFollowZRatio = 0.25f;  // カット3発進のカメラZ追従割合
+constexpr float kLaunchLowFovY = 0.95f;             // カット3発進の目標FOV(rad)
+
+constexpr float kLaunchDistantFlyawayAccel = 280.0f; // カット4発進の加速距離係数
+constexpr float kLaunchDistantFlyawayExtra = 320.0f; // カット4発進の延長速度
+constexpr float kLaunchDistantRiseY = 0.10f;        // カット4発進のドラゴン上昇量
+constexpr float kLaunchDistantCamRiseY = 0.20f;     // カット4発進のカメラ上昇量
+constexpr float kLaunchDistantCamExtraZ = 10.0f;    // カット4発進の延長カメラZ速度
+constexpr float kLaunchDistantFovY = 0.75f;         // カット4発進の目標FOV(rad)
+
+constexpr float kLaunchWingtipRiseY = 0.15f;        // カット5発進のドラゴン上昇量
+constexpr float kLaunchWingtipRollRetention = 0.4f; // カット5発進のバンク残存率
+constexpr float kLaunchWingtipLagX = 0.85f;         // カット5発進のカメラ横方向遅れ
+constexpr float kLaunchWingtipLagY = -0.3f;         // カット5発進のカメラ縦方向遅れ
+constexpr float kLaunchWingtipLagZ = -7.5f;         // カット5発進のカメラ前後遅れ
+const Vector3 kLaunchWingtipLookOffset = {0.0f, 0.15f, 4.0f}; // カット5発進の注視点オフセット
+constexpr float kLaunchWingtipCamRollSync = 0.75f;  // カット5発進のカメラロール同調率
+constexpr float kLaunchWingtipFovY = 0.98f;         // カット5発進の目標FOV(rad)
+
+// 翼端トレイル定数
+constexpr int kMaxTrailSubSteps = 24;               // 発進時トレイル補間の最大分割数
+constexpr size_t kMaxLaunchTrailHistory = 256;      // 発進時トレイル履歴の上限数
+constexpr float kLaunchTrailMaxBackDist = 28.0f;    // 発進時トレイルの後方保持距離
+constexpr float kLaunchTrailWidthBoost = 0.25f;     // 発進時のトレイル太さ増加率
+constexpr float kLaunchTrailAlphaBoost = 0.20f;     // 発進時のトレイル不透明度増加率
+constexpr float kTrailTaperRatio = 0.85f;           // トレイル末尾への先細り率
+constexpr float kTrailRootWidthScale = 0.35f;       // トレイル付け根の太さ倍率
+const Vector3 kTrailColorRgb = {0.85f, 0.95f, 1.15f}; // 翼端トレイルの基本色
+
+// 空・フォグ定数
+constexpr float kSkyFogNearDist = 700.0f;           // 雲海フォグ開始距離
+constexpr float kSkyFogFarDist = 8000.0f;           // 雲海フォグ終了距離
 } // namespace
 
 //===========================
@@ -59,7 +284,7 @@ public:
   /// <summary>
   /// ライトの水平方向の向き
   /// </summary>
-  virtual Vector3 GetLightHorizontal() const { return {0.55f, 0.0f, 0.65f}; }
+  virtual Vector3 GetLightHorizontal() const { return kDefaultLightHorizontal; }
 
   /// <summary>
   /// 並び順の番号（ImGui のカットの選択に使う）
@@ -102,7 +327,7 @@ public:
   void UpdateLaunch(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) override {
     GetScene().LaunchFromFrontTracking(motion, outTargetCamPos, outTargetCamRot);
   }
-  Vector3 GetLightHorizontal() const override { return {-0.45f, 0.0f, -0.72f}; }
+  Vector3 GetLightHorizontal() const override { return kFrontTrackingLightHorizontal; }
   int GetIndex() const override { return 1; }
 };
 
@@ -229,20 +454,20 @@ void TitleScene::Initialize(EngineBase *engine) {
 
   // ディレクショナルライト設定
   if (auto *dl = engine_->GetObject3dRenderer()->GetDirectionalLightData()) {
-    dl->direction = Normalize({0.55f, -0.45f, 0.65f}); // 斜光で雲海の凹凸を強調（色・強度は UpdateSky が毎フレーム設定）
+    dl->direction = Normalize(kDefaultLightDirection); // 斜光で雲海の凹凸を強調（色・強度は UpdateSky が毎フレーム設定）
   }
 
   // ポストプロセス設定
   if (postProcess_) {
     // 被写界深度 (DoF): ドラゴンにフォーカス
-    postProcess_->SetPostEffectType(7); // 7: Depth of Field
-    postProcess_->SetDofFocusDistance(5.5f);
-    postProcess_->SetDofFocusRange(8.0f);
+    postProcess_->SetPostEffectType(PostEffectType::DepthOfField);
+    postProcess_->SetDofFocusDistance(kInitialDofFocusDistance);
+    postProcess_->SetDofFocusRange(kNormalDofFocusRange);
 
     // ブルーム設定
     postProcess_->SetUseBloom(true);
-    postProcess_->SetBloomThreshold(0.92f);
-    postProcess_->SetBloomSigma(3.0f);
+    postProcess_->SetBloomThreshold(kBloomThreshold);
+    postProcess_->SetBloomSigma(kBloomSigma);
 
     // ビネット無効化
     postProcess_->SetUseVignette(false);
@@ -274,42 +499,45 @@ void TitleScene::Initialize(EngineBase *engine) {
   dragonModel_->SetWingStateImmediate(dragonWingState_);
   baseDragonPos_ = {0.0f, 0.0f, 0.0f};
   baseDragonRot_ = {0.0f, 0.0f, 0.0f};
-  dragonTransform_.scale = {1.7f, 1.7f, 1.7f};
+  dragonTransform_.scale = kDragonScale;
   dragonTransform_.rotate = baseDragonRot_;
   dragonTransform_.translate = baseDragonPos_;
   dragonObject_->SetScale(dragonTransform_.scale);
   dragonObject_->SetRotation(dragonTransform_.rotate);
   dragonObject_->SetTranslation(dragonTransform_.translate);
 
+  const Vector3 kNearCloudPos = {0.0f, kNearCloudPosY, kNearCloudBasePosZ};
+  const Vector3 kFarCloudPos = {0.0f, kFarCloudPosY, kFarCloudBasePosZ};
+
   // 雲海オブジェクト（手前・奥の2枚構成でループスクロール）
   cloudsObject_ = std::make_unique<Object3d>();
   cloudsObject_->Initialize(engine_->GetObject3dRenderer());
   cloudsObject_->SetModel("sea_of_clouds.obj");
-  cloudsObject_->SetScale({6000.0f, 3000.0f, 1.0f});
-  cloudsObject_->SetRotation({-1.5708f, 0.0f, 0.0f});
-  cloudsObject_->SetTranslation({0.0f, -15.0f, 1500.0f});
-  cloudsObject_->SetColor({0.88f, 0.93f, 0.98f, 1.0f});
+  cloudsObject_->SetScale(kCloudPlaneScale);
+  cloudsObject_->SetRotation(kCloudPlaneRotation);
+  cloudsObject_->SetTranslation(kNearCloudPos);
+  cloudsObject_->SetColor(kCloudPlaneColor);
   // 鏡面反射は視点・ライト方向でカット毎に白飛びするため、実質無効化
-  cloudsObject_->SetShininess(4000.0f);
+  cloudsObject_->SetShininess(kCloudPlaneShininess);
 
   cloudsObjectFar_ = std::make_unique<Object3d>();
   cloudsObjectFar_->Initialize(engine_->GetObject3dRenderer());
   cloudsObjectFar_->SetModel("sea_of_clouds.obj");
-  cloudsObjectFar_->SetScale({6000.0f, 3000.0f, 1.0f});
-  cloudsObjectFar_->SetRotation({-1.5708f, 0.0f, 0.0f});
-  cloudsObjectFar_->SetTranslation({0.0f, -17.0f, 4500.0f});
-  cloudsObjectFar_->SetColor({0.88f, 0.93f, 0.98f, 1.0f});
-  cloudsObjectFar_->SetShininess(4000.0f);
+  cloudsObjectFar_->SetScale(kCloudPlaneScale);
+  cloudsObjectFar_->SetRotation(kCloudPlaneRotation);
+  cloudsObjectFar_->SetTranslation(kFarCloudPos);
+  cloudsObjectFar_->SetColor(kCloudPlaneColor);
+  cloudsObjectFar_->SetShininess(kCloudPlaneShininess);
 
   // カメラの生成と初期化
   camera_ = std::make_unique<GameCamera>();
-  camera_->SetRotate({0.08f, 0.0f, 0.0f});
-  camera_->SetTranslate({0.0f, 0.9f, -5.5f});
-  camera_->SetFovY(0.70f);
+  camera_->SetRotate(kInitialCamRot);
+  camera_->SetTranslate(kInitialCamPos);
+  camera_->SetFovY(kDefaultCamFovY);
 
   // デバッグカメラ
   debugCamera_ = std::make_unique<DebugCamera>();
-  debugCamera_->Initialize({0.0f, 0.9f, -5.5f});
+  debugCamera_->Initialize(kInitialCamPos);
 
   // デフォルトカメラのセット
   engine_->GetObject3dRenderer()->SetDefaultCamera(camera_.get());
@@ -322,14 +550,14 @@ void TitleScene::Initialize(EngineBase *engine) {
   for (size_t i = 0; i < kMaxWindStreaks_; ++i) {
     WindStreak streak{};
     // ドラゴンとカメラの視界内（幅±4.5m、高さ±1.5m、奥行き-4m〜22m）に集中配置
-    float rx = RandomFloat(-4.5f, 4.5f);
-    float ry = RandomFloat(-1.2f, 2.0f);
-    float rz = RandomFloat(-4.0f, 22.0f);
+    float rx = RandomFloat(-kWindStreakSpawnHalfWidth, kWindStreakSpawnHalfWidth);
+    float ry = RandomFloat(kWindStreakSpawnMinY, 2.0f);
+    float rz = RandomFloat(kWindStreakInitMinZ, kWindStreakInitMaxZ);
     streak.pos = {rx, ry, rz};
-    streak.baseLength = RandomFloat(7.0f, 13.0f);  // 7m〜13mの流線
-    streak.speed = RandomFloat(26.0f, 40.0f);     // 秒速26〜40mの疾走感
-    streak.alpha = RandomFloat(0.60f, 0.95f);
-    streak.width = RandomFloat(0.025f, 0.040f);   // 2.5〜4.0cmのクッキリ見える風筋
+    streak.baseLength = RandomFloat(kWindStreakMinLength, kWindStreakMaxLength);  // 7m〜13mの流線
+    streak.speed = RandomFloat(kWindStreakMinSpeed, kWindStreakMaxSpeed);     // 秒速26〜40mの疾走感
+    streak.alpha = RandomFloat(kWindStreakMinAlpha, kWindStreakMaxAlpha);
+    streak.width = RandomFloat(kWindStreakMinWidth, kWindStreakMaxWidth);   // 2.5〜4.0cmのクッキリ見える風筋
     windStreaks_.push_back(streak);
   }
 
@@ -360,7 +588,7 @@ void TitleScene::Finalize() {
 Vector3 TitleScene::CalcLookAtRot(const Vector3 &eye, const Vector3 &target) {
   Vector3 dir = target - eye;
   float distXZ = std::sqrt(dir.x * dir.x + dir.z * dir.z);
-  float pitch = -std::atan2(dir.y, (std::max)(distXZ, 0.001f));
+  float pitch = -std::atan2(dir.y, (std::max)(distXZ, kMinLookAtDistXZ));
   float yaw = std::atan2(dir.x, dir.z);
   return {pitch, yaw, 0.0f};
 }
@@ -392,7 +620,7 @@ void TitleScene::UpdateUI() {
 
   // タイトルUIの登場演出タイマー更新
   if (openingTimer_ >= config_.openingDuration - config_.logoLeadTime) {
-    uiIntroTimer_ += 1.0f / 60.0f;
+    uiIntroTimer_ += kFixedDeltaTime;
     if (!isBgmStarted_) {
       isBgmStarted_ = true;
       SoundManager::GetInstance()->PlayBGM("title_bgm");
@@ -418,7 +646,7 @@ void TitleScene::UpdateUI() {
       hasTransitioned_ = false;
       isStartWindPlayed_ = false;
       // 重厚で迫力のある決定SE (start.mp3) を再生
-      SoundManager::GetInstance()->PlaySE("title_start", 8.0f);
+      SoundManager::GetInstance()->PlaySE("title_start", kTitleStartSeVolume);
     }
   }
 
@@ -432,15 +660,15 @@ void TitleScene::UpdateUI() {
   float uiFadeAlpha = (1.0f - loopFadeAlpha_);
   float titleFadeAlpha = uiFadeAlpha;
   if (isStarting_) {
-    titleFadeAlpha *= (std::max)(0.0f, 1.0f - startTimer_ / 0.30f);
+    titleFadeAlpha *= (std::max)(0.0f, 1.0f - startTimer_ / kTitleFadeOutDuration);
   }
 
   float introT = (std::clamp)(uiIntroTimer_ / config_.titleIntroDuration, 0.0f, 1.0f);
   // EaseOutExpo によるロゴ出現イージング計算
-  float easeExpo = (introT >= 1.0f) ? 1.0f : (1.0f - std::pow(2.0f, -10.0f * introT));
-  float titleScale = 1.8f * (1.12f - 0.12f * easeExpo);
-  float titleSlideY = -18.0f * (1.0f - easeExpo);
-  float titleAlpha = (std::clamp)(introT * 2.2f, 0.0f, 1.0f) * titleFadeAlpha;
+  float easeExpo = (introT >= 1.0f) ? 1.0f : (1.0f - std::pow(2.0f, kEaseOutExpoExponent * introT));
+  float titleScale = kTitleBaseScale * (kTitleIntroScaleStart - kTitleIntroScaleDelta * easeExpo);
+  float titleSlideY = kTitleIntroSlideOffsetY * (1.0f - easeExpo);
+  float titleAlpha = (std::clamp)(introT * kTitleAlphaSpeedMult, 0.0f, 1.0f) * titleFadeAlpha;
 
 
   // タイトル各レイヤー（影・本体）
@@ -480,23 +708,23 @@ void TitleScene::UpdateUI() {
     if (startTimer_ < config_.popDuration) {
       float t = startTimer_ / config_.popDuration; // 0.0 ~ 1.0
       // スケールポップ (1.0 -> 1.18 -> 1.0)
-      startScale = 1.0f + 0.18f * std::sin(t * 3.14159f);
+      startScale = 1.0f + kStartPopScaleAmp * std::sin(t * kPi);
 
       // 最初の0.04秒間はフラッシュ、以降はEaseOutで残像フェードアウト
       float fade = (1.0f - t) * (1.0f - t);
-      startAlpha = (startTimer_ < 0.04f) ? 1.0f : fade;
+      startAlpha = (startTimer_ < kStartFlashDuration) ? 1.0f : fade;
       startAlpha *= (1.0f - loopFadeAlpha_);
 
       // 押下直後の高輝度カラー設定
-      if (startTimer_ < 0.04f) {
-        textColor = {1.25f, 1.25f, 1.25f};
+      if (startTimer_ < kStartFlashDuration) {
+        textColor = kStartFlashColor;
       }
     } else {
       startAlpha = 0.0f;
     }
   } else {
     float startAppear = (std::clamp)((uiIntroTimer_ - config_.titleIntroDuration) / config_.startTextFadeDuration, 0.0f, 1.0f);
-    float breathAlpha = 0.55f + 0.45f * (0.5f + 0.5f * std::sin(motionTimer_ * 3.0f));
+    float breathAlpha = kStartBreathMinAlpha + kStartBreathAlphaRange * (0.5f + 0.5f * std::sin(motionTimer_ * kStartBreathSpeed));
     startAlpha = breathAlpha * startAppear * uiFadeAlpha;
     startScale = 1.0f;
   }
@@ -507,7 +735,7 @@ void TitleScene::UpdateUI() {
   for (const auto *shadowName : kStartShadows) {
     if (auto *node = UIManager::GetInstance()->GetNodeByName(shadowName)) {
       node->scale = {startScale, startScale};
-      node->color = Vector4(config_.shadowColor.x, config_.shadowColor.y, config_.shadowColor.z, 0.92f * startAlpha);
+      node->color = Vector4(config_.shadowColor.x, config_.shadowColor.y, config_.shadowColor.z, kStartShadowMaxAlpha * startAlpha);
     }
   }
   if (auto *node = UIManager::GetInstance()->GetNodeByName("StartText")) {
@@ -517,7 +745,7 @@ void TitleScene::UpdateUI() {
 }
 
 void TitleScene::UpdateLaunchSequence(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot, float &outLaunchAccelCurve) {
-  startTimer_ += 1.0f / 60.0f;
+  startTimer_ += kFixedDeltaTime;
   float progress = (std::clamp)(startTimer_ / config_.startDuration, 0.0f, 1.0f);
 
   // 加速カーブ（3乗イージング）
@@ -529,49 +757,49 @@ void TitleScene::UpdateLaunchSequence(Vector3 &outTargetCamPos, Vector3 &outTarg
                       config_.launchWingFold * accelCurve, 0.0f, 1.0f, 0.0f};
   // ホワイトアウト完了まで最高速の前進を維持
   float extraTime = (std::max)(0.0f, startTimer_ - config_.startDuration);
-  float accelDist = accelCurve * 260.0f + extraTime * 300.0f;
+  float accelDist = accelCurve * kLaunchAccelDist + extraTime * kLaunchExtraSpeed;
 
   // 自機が前傾姿勢から急加速へ移行する絶妙なタイミング(0.35s)で飛翔風切りSEを再生
-  if (startTimer_ >= 0.35f && !isStartWindPlayed_) {
+  if (startTimer_ >= kStartWindSeDelay && !isStartWindPlayed_) {
     isStartWindPlayed_ = true;
-    SoundManager::GetInstance()->PlaySE("start_wind", 2.5f);
+    SoundManager::GetInstance()->PlaySE("start_wind", kStartWindSeVolume);
   }
 
   // 前傾姿勢への補間（SmoothStep）
-  float smoothPose = EaseSmoothStep(progress / 0.40f);
+  float smoothPose = EaseSmoothStep(progress / kLaunchPoseBlendRatio);
 
   // 雲海スクロール加速
-  float scrollAccel = accelCurve * 120.0f + extraTime * 150.0f;
-  ScrollClouds(3.0f + scrollAccel);
+  float scrollAccel = accelCurve * kLaunchCloudScrollAccel + extraTime * kLaunchCloudScrollExtra;
+  ScrollClouds(kBaseCloudScrollSpeed + scrollAccel);
 
   // 今のカットが、発進のカメラとドラゴンの動きを決める
   cut_->UpdateLaunch({progress, accelCurve, accelDist, extraTime, smoothPose}, outTargetCamPos, outTargetCamRot);
 
   // DoF
   if (postProcess_) {
-    postProcess_->SetDofFocusDistance(5.0f);
-    postProcess_->SetDofFocusRange(15.0f);
+    postProcess_->SetDofFocusDistance(kLaunchDofFocusDistance);
+    postProcess_->SetDofFocusRange(kLaunchDofFocusRange);
   }
 
   // ラジアルブラー制御（加速に応じて強度調整）
   if (postProcess_) {
-    if (progress >= 0.20f) {
+    if (progress >= kRadialBlurStartProgress) {
       postProcess_->SetUseRadialBlur(true);
-      float blurProgress = (progress - 0.20f) / 0.80f;
-      float blurWidth = blurProgress * blurProgress * 0.060f;
+      float blurProgress = (progress - kRadialBlurStartProgress) / kRadialBlurProgressSpan;
+      float blurWidth = blurProgress * blurProgress * kRadialBlurMaxWidth;
       postProcess_->SetRadialBlurCenter(0.5f, 0.5f);
       postProcess_->SetRadialBlurWidth(blurWidth);
-      postProcess_->SetRadialBlurInnerRadius(0.06f);
+      postProcess_->SetRadialBlurInnerRadius(kRadialBlurInnerRadius);
       postProcess_->SetRadialBlurOuterRadius(1.0f);
-      postProcess_->SetRadialBlurSamples(8);
+      postProcess_->SetRadialBlurSamples(kRadialBlurSamples);
     }
   }
 
   // 加速ピーク（1.30s）に合わせて0.85s時点で白フェードアウトを開始
-  if (startTimer_ >= 0.85f && !hasTransitioned_) {
+  if (startTimer_ >= kLaunchTransitionStartTime && !hasTransitioned_) {
     hasTransitioned_ = true;
     SceneManager::GetInstance()->SetNextTransitionFade(
-        0.45f, Fade::FadeType::Solid, Vector4{1.0f, 1.0f, 1.0f, 1.0f});
+        kLaunchFadeDuration, Fade::FadeType::Solid, Vector4{1.0f, 1.0f, 1.0f, 1.0f});
     SceneManager::GetInstance()->ChangeScene("STAGE_SELECT");
   }
 }
@@ -580,10 +808,10 @@ namespace {
 // 臨界減衰ばね（Unity の SmoothDamp 相当）。目標へ慣性つきで滑らかに追従する。
 Vector3 SmoothDamp(const Vector3 &current, const Vector3 &target, Vector3 &velocity,
                    float smoothTime, float dt) {
-  smoothTime = (std::max)(0.0001f, smoothTime);
+  smoothTime = (std::max)(kMinSmoothTime, smoothTime);
   const float omega = 2.0f / smoothTime;
   const float x = omega * dt;
-  const float e = 1.0f / (1.0f + x + 0.48f * x * x + 0.235f * x * x * x);
+  const float e = 1.0f / (1.0f + x + kExpApproxQuad * x * x + kExpApproxCubic * x * x * x);
   Vector3 change = current - target;
   Vector3 temp = (velocity + change * omega) * dt;
   velocity = (velocity - temp * omega) * e;
@@ -593,25 +821,25 @@ Vector3 SmoothDamp(const Vector3 &current, const Vector3 &target, Vector3 &veloc
 
 void TitleScene::ScrollClouds(float speed) {
   cloudsScrollZ_ -= speed;
-  if (cloudsScrollZ_ <= -3000.0f) {
-    cloudsScrollZ_ += 3000.0f;
+  if (cloudsScrollZ_ <= -kCloudScrollLoopLength) {
+    cloudsScrollZ_ += kCloudScrollLoopLength;
   }
   if (cloudsObject_) {
-    cloudsObject_->SetTranslation({0.0f, -15.0f, 1500.0f + cloudsScrollZ_});
+    cloudsObject_->SetTranslation({0.0f, kNearCloudPosY, kNearCloudBasePosZ + cloudsScrollZ_});
   }
   if (cloudsObjectFar_) {
-    cloudsObjectFar_->SetTranslation({0.0f, -17.0f, 4500.0f + cloudsScrollZ_});
+    cloudsObjectFar_->SetTranslation({0.0f, kFarCloudPosY, kFarCloudBasePosZ + cloudsScrollZ_});
   }
 }
 
 void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // 起動時オープニング演出のタイマー
-  openingTimer_ += 1.0f / 60.0f;
+  openingTimer_ += kFixedDeltaTime;
 
   // 雲海スクロール
-  ScrollClouds(3.0f);
+  ScrollClouds(kBaseCloudScrollSpeed);
 
-  const float dt = 1.0f / 60.0f;
+  const float dt = kFixedDeltaTime;
   const float t = openingTimer_; // 起動からの連続時計（オープニングとカット1で共通）
   const bool isOpening = (t < config_.openingDuration);
 
@@ -625,21 +853,20 @@ void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCa
   //===========================
   // 頭上通過 → ゆっくり蛇行が育つ → 8の字、を同じ式で滑らかにつなぐ
   const float weaveEnv = EaseSmoothStep((t - config_.weaveStartTime) / config_.weaveRampTime);
-  const float noiseEnv = EaseSmoothStep(t / 1.5f);
+  const float noiseEnv = EaseSmoothStep(t / kNoiseRampTime);
   const float tau = (std::max)(0.0f, t - config_.weaveStartTime);
-  const float kTwoPi = 6.2831853f;
 
   // テンポの緩急: 蛇行の速さ(位相の進み)を周期的にゆっくり変える（一定の繰り返しに見せない）
   const float tempoW = kTwoPi / config_.tempoPeriod;
   const float tempoPhase = tau + (config_.tempoVariation / tempoW) * std::sin(tempoW * tau);
   const float tempoRate = 1.0f + config_.tempoVariation * std::cos(tempoW * tau); // d(tempoPhase)/dt
-  const float ft = tempoPhase * 0.7f;
+  const float ft = tempoPhase * kWeaveBaseFreq;
 
   // 振幅の波: 大きく振る時間と落ち着く時間を作る（育ち始めは weaveEnv で連続）
-  const float ampMod = 1.0f + config_.ampVariation * std::sin(kTwoPi * tau / config_.ampPeriod + 0.8f) * weaveEnv;
+  const float ampMod = 1.0f + config_.ampVariation * std::sin(kTwoPi * tau / config_.ampPeriod + kAmpModPhaseOffset) * weaveEnv;
 
-  float flightX = std::sin(ft) * 2.2f * ampMod * weaveEnv;
-  float flightY = -std::sin(ft * 2.0f) * 0.65f * weaveEnv;
+  float flightX = std::sin(ft) * kWeaveAmplitudeX * ampMod * weaveEnv;
+  float flightY = -std::sin(ft * 2.0f) * kWeaveAmplitudeY * weaveEnv;
 
   // 見せ場: 一定間隔で、ゆるく高度を上げながらバンクして戻る（Z方向は動かさずカメラ追従に影響させない）
   float eventY = 0.0f;
@@ -648,10 +875,10 @@ void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCa
   if (t >= config_.eventFirstTime) {
     const float u = std::fmod(t - config_.eventFirstTime, config_.eventInterval);
     if (u < config_.eventDuration) {
-      const float ph = 3.1415927f * u / config_.eventDuration;
+      const float ph = kPi * u / config_.eventDuration;
       const float bump = std::sin(ph) * std::sin(ph);
       eventY = config_.eventRise * bump;
-      eventVy = config_.eventRise * (3.1415927f / config_.eventDuration) * std::sin(2.0f * ph);
+      eventVy = config_.eventRise * (kPi / config_.eventDuration) * std::sin(2.0f * ph);
       eventRoll = config_.eventBank * std::sin(2.0f * ph) * bump;
     }
   }
@@ -659,19 +886,19 @@ void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCa
   // 後方の画面外から減速しながら入り、頭上を通過して定位置(3.0)へ向かう
   const float entryP = (std::min)(t / config_.entryDuration, 1.0f);
   const float entryEase = 1.0f - (1.0f - entryP) * (1.0f - entryP) * (1.0f - entryP);
-  float flightZ = config_.entryStartZ + (3.0f - config_.entryStartZ) * entryEase + (1.0f - std::cos(ft)) * 0.8f * weaveEnv;
+  float flightZ = config_.entryStartZ + (kDragonCruiseBaseZ - config_.entryStartZ) * entryEase + (1.0f - std::cos(ft)) * kWeaveAmplitudeZ * weaveEnv;
 
   // 揺らぎ: 周期の異なるsinを重ねて、規則的な繰り返しに見せない
-  flightX += (0.10f * std::sin(1.7f * t + 0.3f) + 0.06f * std::sin(2.9f * t + 1.1f)) * noiseEnv;
-  flightY += (0.06f * std::sin(2.3f * t + 0.7f) + 0.04f * std::sin(3.7f * t)) * noiseEnv;
+  flightX += (kNoiseAmpX1 * std::sin(kNoiseFreqX1 * t + kNoisePhaseX1) + kNoiseAmpX2 * std::sin(kNoiseFreqX2 * t + kNoisePhaseX2)) * noiseEnv;
+  flightY += (kNoiseAmpY1 * std::sin(kNoiseFreqY1 * t + kNoisePhaseY1) + kNoiseAmpY2 * std::sin(kNoiseFreqY2 * t)) * noiseEnv;
 
   // 速度ベクトルから目標の旋回・傾きを計算（蛇行の成長に合わせて姿勢も育つ）
-  float vx = std::cos(ft) * 2.2f * ampMod * 0.7f * tempoRate * weaveEnv;
-  float vy = -2.0f * std::cos(ft * 2.0f) * 0.65f * 0.7f * tempoRate * weaveEnv + eventVy;
+  float vx = std::cos(ft) * kWeaveAmplitudeX * ampMod * kWeaveBaseFreq * tempoRate * weaveEnv;
+  float vy = -2.0f * std::cos(ft * 2.0f) * kWeaveAmplitudeY * kWeaveBaseFreq * tempoRate * weaveEnv + eventVy;
 
-  float roll = -std::sin(ft) * 0.35f * weaveEnv + eventRoll + 0.03f * std::sin(1.3f * t + 0.5f) * noiseEnv;
-  float pitch = -vy * 0.18f + 0.03f + 0.015f * std::sin(1.9f * t) * noiseEnv;
-  float yaw = std::atan2(vx, 2.0f) * 0.40f;
+  float roll = -std::sin(ft) * kWeaveRollMax * weaveEnv + eventRoll + kNoiseRollAmp * std::sin(kNoiseRollFreq * t + 0.5f) * noiseEnv;
+  float pitch = -vy * kClimbPitchGain + kBaseCruisePitch + kNoisePitchAmp * std::sin(kNoisePitchFreq * t) * noiseEnv;
+  float yaw = std::atan2(vx, 2.0f) * kTurnYawGain;
 
   dragonTransform_.translate = baseDragonPos_ + Vector3{flightX, flightY, flightZ};
   dragonTransform_.rotate = baseDragonRot_ + Vector3{pitch, yaw, roll};
@@ -707,7 +934,7 @@ void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCa
 //===========================
 
 void TitleScene::UpdateFollowCamera(const CruiseContext &context, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
-  const float dt = 1.0f / 60.0f;
+  const float dt = kFixedDeltaTime;
   const float t = context.time;
   const float weaveEnv = context.weaveEnv;
   const float flightZ = context.flightZ;
@@ -715,30 +942,30 @@ void TitleScene::UpdateFollowCamera(const CruiseContext &context, Vector3 &outTa
   // 引きの進行: f=1 でドラゴン真下から見上げ、f=0 でカット1の定位置
   // 開始はSmootherStep、終盤はイーズアウトに寄せて、終端の平坦な尾を短くする
   float opProgress = (std::clamp)((t - config_.camTiltStartTime) / (config_.openingDuration - config_.camTiltStartTime), 0.0f, 1.0f);
-  float sSmoother = opProgress * opProgress * opProgress * (opProgress * (opProgress * 6.0f - 15.0f) + 10.0f);
-  float sOut = 1.0f - std::pow(1.0f - opProgress, 1.6f);
+  float sSmoother = opProgress * opProgress * opProgress * (opProgress * (opProgress * kSmootherStepCoeff5 - kSmootherStepCoeff4) + kSmootherStepCoeff3);
+  float sOut = 1.0f - std::pow(1.0f - opProgress, kOpeningEaseOutPower);
   float f = 1.0f - ((1.0f - opProgress) * sSmoother + opProgress * sOut);
 
   // 自機が頭上を通過してからカメラのZ追従を始める（それまではカメラは動かない）
   const float followW = EaseSmoothStep((t - config_.camFollowStartTime) / config_.camFollowBlendTime);
 
   // カット1のドリフト（時間の連続関数なので、オープニング終了時に継ぎ目が出ない）
-  Vector3 drift = {std::sin(t * 0.5f) * 0.40f * weaveEnv,
-                   std::cos((t - config_.openingDuration) * 0.35f) * config_.rearWideDriftY, 0.0f};
+  Vector3 drift = {std::sin(t * 0.5f) * kRearWideDriftAmpX * weaveEnv,
+                   std::cos((t - config_.openingDuration) * kRearWideDriftFreqY) * config_.rearWideDriftY, 0.0f};
 
   // カメラの基準位置: Zのみ自機に追従（X/Yの蛇行には追従せず、画面内で自機が動く）
   Vector3 anchor = baseDragonPos_ + Vector3{0.0f, 0.0f, flightZ * followW};
 
   Vector3 desiredPos = anchor + Vector3{
       drift.x * (1.0f - f),
-      -2.8f * f + (0.9f + drift.y) * (1.0f - f),
-      -0.5f * f - 5.5f * (1.0f - f)};
+      kOpeningUnderCamY * f + (kRearWideCamY + drift.y) * (1.0f - f),
+      -0.5f * f + kRearWideCamZ * (1.0f - f)};
 
-  Vector3 closeLook = anchor + Vector3{(dragonTransform_.translate.x - baseDragonPos_.x) * 0.25f, 0.25f, 1.2f};
-  Vector3 upLook = anchor + Vector3{0.0f, 5.0f, 0.5f};
+  Vector3 closeLook = anchor + Vector3{(dragonTransform_.translate.x - baseDragonPos_.x) * kRearWideLookFollowX, kRearWideLookOffsetY, kRearWideLookOffsetZ};
+  Vector3 upLook = anchor + kOpeningUpLookOffset;
   // 通過後に自機が画面下へ出ないよう、見上げの注視点を自機へ寄せていく
   const float trackW = config_.lookTrackMax * EaseSmoothStep((t - config_.lookTrackStartTime) / config_.lookTrackBlendTime);
-  upLook = Lerp(upLook, dragonTransform_.translate + Vector3{0.0f, 0.2f, 0.0f}, trackW);
+  upLook = Lerp(upLook, dragonTransform_.translate + kOpeningTrackLookOffset, trackW);
   Vector3 desiredLook = Lerp(closeLook, upLook, f);
 
   // ばね・ダンパーで追従（自機やカメラ目標の急な動きに少し遅れて追い、慣性を出す）
@@ -759,16 +986,16 @@ void TitleScene::UpdateFollowCamera(const CruiseContext &context, Vector3 &outTa
   outTargetCamPos = camSmoothPos_;
   outTargetCamRot = CalcLookAtRot(camSmoothPos_, camSmoothLook_);
   if (camera_) {
-    camera_->SetFovY(0.70f + 0.35f * f);
+    camera_->SetFovY(kDefaultCamFovY + kOpeningFovBoost * f);
   }
 }
 
 void TitleScene::UpdateFrontTrackingCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット2: 斜め前方並走
-  Vector3 baseOffset = {1.9f, 0.25f, 3.8f};
-  Vector3 drift = {std::cos(cutTimer_ * 0.45f) * 0.2f,
-                   std::sin(cutTimer_ * 0.35f) * 0.15f, -cutTimer_ * 0.05f};
-  outTargetCamPos = dragonTransform_.translate + baseOffset + drift;
+  Vector3 drift = {std::cos(cutTimer_ * kFrontTrackingDriftFreqX) * kFrontTrackingDriftAmpX,
+                   std::sin(cutTimer_ * kFrontTrackingDriftFreqY) * kFrontTrackingDriftAmpY,
+                   -cutTimer_ * kFrontTrackingDriftSpeedZ};
+  outTargetCamPos = dragonTransform_.translate + kFrontTrackingCamOffset + drift;
   // 注視点をドラゴンの画面右・上へずらし、ドラゴンを画面の左下寄りに配置する
   Vector3 toDragon = Normalize(dragonTransform_.translate - outTargetCamPos);
   Vector3 camRight = Normalize(Cross(Vector3{0.0f, 1.0f, 0.0f}, toDragon));
@@ -776,100 +1003,98 @@ void TitleScene::UpdateFrontTrackingCamera(Vector3 &outTargetCamPos, Vector3 &ou
                        Vector3{0.0f, config_.frameShiftUp, 0.0f};
   outTargetCamRot = CalcLookAtRot(outTargetCamPos, lookTarget);
   if (camera_) {
-    camera_->SetFovY(0.65f);
+    camera_->SetFovY(kFrontTrackingCamFovY);
   }
 }
 
 void TitleScene::UpdateLowAngleCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット3: 下からのあおり。ドラゴンの後方下から見上げ、ゆっくり浮上・接近する
-  Vector3 baseOffset = {0.9f, -1.9f, -3.6f};
-  Vector3 drift = {std::sin(cutTimer_ * 0.30f) * 0.20f,
-                   cutTimer_ * 0.05f, cutTimer_ * 0.06f};
-  outTargetCamPos = dragonTransform_.translate + baseOffset + drift;
-  Vector3 lookTarget = dragonTransform_.translate + Vector3{0.0f, 0.3f, 0.0f};
+  Vector3 drift = {std::sin(cutTimer_ * kLowAngleDriftFreqX) * kLowAngleDriftAmpX,
+                   cutTimer_ * kLowAngleDriftSpeedY, cutTimer_ * kLowAngleDriftSpeedZ};
+  outTargetCamPos = dragonTransform_.translate + kLowAngleCamOffset + drift;
+  Vector3 lookTarget = dragonTransform_.translate + kLowAngleLookOffset;
   outTargetCamRot = CalcLookAtRot(outTargetCamPos, lookTarget);
   if (camera_) {
-    camera_->SetFovY(0.75f);
+    camera_->SetFovY(kLowAngleCamFovY);
   }
 }
 
 void TitleScene::UpdateDistantOverlookCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット4: 遠景の俯瞰（ロングショット）。高空斜め後方から、広大な雲海と空、小さなドラゴンを見下ろす
-  Vector3 baseOffset = {-4.5f, 4.0f, -11.0f};
-  Vector3 drift = {std::sin(cutTimer_ * 0.22f) * 0.6f,
-                   std::cos(cutTimer_ * 0.18f) * 0.3f, cutTimer_ * 0.08f};
-  outTargetCamPos = dragonTransform_.translate + baseOffset + drift;
-  Vector3 lookTarget = dragonTransform_.translate + Vector3{0.2f, -0.3f, 1.5f};
+  Vector3 drift = {std::sin(cutTimer_ * kDistantDriftFreqX) * kDistantDriftAmpX,
+                   std::cos(cutTimer_ * kDistantDriftFreqY) * kDistantDriftAmpY,
+                   cutTimer_ * kDistantDriftSpeedZ};
+  outTargetCamPos = dragonTransform_.translate + kDistantOverlookCamOffset + drift;
+  Vector3 lookTarget = dragonTransform_.translate + kDistantLookOffset;
   outTargetCamRot = CalcLookAtRot(outTargetCamPos, lookTarget);
   if (camera_) {
-    camera_->SetFovY(0.70f);
+    camera_->SetFovY(kDefaultCamFovY);
   }
 }
 
 void TitleScene::UpdateWingtipCloseUpCamera(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット5: 翼端トレイルクローズアップ。右翼の先端に超近接し、光るトレイルと羽ばたきの迫力を捉える
   // 注視点を上にずらしてドラゴンを画面下寄りに収め、タイトルUIとの被りを防ぐ
-  Vector3 baseOffset = {2.2f, 0.65f, -2.0f};
-  Vector3 drift = {std::sin(cutTimer_ * 0.35f) * 0.10f,
-                   std::cos(cutTimer_ * 0.28f) * 0.08f, cutTimer_ * 0.05f};
-  outTargetCamPos = dragonTransform_.translate + baseOffset + drift;
-  Vector3 lookTarget = dragonTransform_.translate + Vector3{0.0f, 0.60f, 0.8f};
+  Vector3 drift = {std::sin(cutTimer_ * kWingtipDriftFreqX) * kWingtipDriftAmpX,
+                   std::cos(cutTimer_ * kWingtipDriftFreqY) * kWingtipDriftAmpY,
+                   cutTimer_ * kWingtipDriftSpeedZ};
+  outTargetCamPos = dragonTransform_.translate + kWingtipCamOffset + drift;
+  Vector3 lookTarget = dragonTransform_.translate + kWingtipLookOffset;
   outTargetCamRot = CalcLookAtRot(outTargetCamPos, lookTarget);
-  outTargetCamRot.z = dragonTransform_.rotate.z * 0.35f; // バンクに同調
+  outTargetCamRot.z = dragonTransform_.rotate.z * kWingtipBankSync; // バンクに同調
   if (camera_) {
-    camera_->SetFovY(0.75f);
+    camera_->SetFovY(kWingtipCamFovY);
   }
 }
 
 void TitleScene::LaunchFromRearWide(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット1（後方）：背後追従しながら前傾姿勢で加速
-  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, 0.15f * motion.progress, motion.accelDist};
-  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{0.14f, 0.0f, 0.0f}, motion.smoothPose);
+  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, kLaunchRearRiseY * motion.progress, motion.accelDist};
+  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{kLaunchPitchAngle, 0.0f, 0.0f}, motion.smoothPose);
 
   // 通常時の見やすい距離（約 -5.5m）を基準に、発進前傾姿勢に合わせてオフセットを調整
   Vector3 initialOffset = startCamPos_ - startDragonPos_;
-  Vector3 readyOffset = Vector3{0.0f, 0.85f, -5.5f};
-  Vector3 currentOffset = Lerp(initialOffset, readyOffset, motion.smoothPose);
+  Vector3 currentOffset = Lerp(initialOffset, kLaunchRearReadyOffset, motion.smoothPose);
 
   // 加速によるカメラの引き離され演出（ドラゴンの急加速にカメラが一瞬遅れて追従することで飛び出し感を表現）
-  float lagDistance = motion.accelCurve * 3.5f; // 最大で約3.5m後方に引き離される
+  float lagDistance = motion.accelCurve * kLaunchRearLagZ; // 最大で約3.5m後方に引き離される
   currentOffset.z -= lagDistance;
 
   outTargetCamPos = dragonTransform_.translate + currentOffset;
-  outTargetCamRot = Lerp(startCamRot_, Vector3{0.06f, 0.0f, 0.0f}, motion.smoothPose);
+  outTargetCamRot = Lerp(startCamRot_, kLaunchRearCamRot, motion.smoothPose);
 
   if (camera_) {
-    camera_->SetFovY(Lerp(startCamFov_, 0.88f, motion.accelCurve));
+    camera_->SetFovY(Lerp(startCamFov_, kLaunchRearFovY, motion.accelCurve));
   }
 }
 
 void TitleScene::LaunchFromFrontTracking(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット2（正面）：カメラ位置を保持し、ドラゴンの前進通過を注視追尾
-  float flybyDist = motion.accelCurve * 110.0f + motion.extraTime * 150.0f;
+  float flybyDist = motion.accelCurve * kLaunchFrontFlybyAccel + motion.extraTime * kLaunchFrontFlybyExtra;
 
-  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, 0.20f * motion.progress, flybyDist};
-  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{0.14f, 0.0f, 0.0f}, motion.smoothPose);
+  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, kLaunchFrontRiseY * motion.progress, flybyDist};
+  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{kLaunchPitchAngle, 0.0f, 0.0f}, motion.smoothPose);
 
   // カメラは初期位置でドラゴンの通過を注視
-  outTargetCamPos = startCamPos_ + Vector3{0.0f, 0.10f * motion.progress, 0.0f};
-  Vector3 lookTarget = dragonTransform_.translate + Vector3{0.0f, 0.2f, 0.0f};
+  outTargetCamPos = startCamPos_ + Vector3{0.0f, kLaunchFrontCamRiseY * motion.progress, 0.0f};
+  Vector3 lookTarget = dragonTransform_.translate + kLaunchFrontLookOffset;
   Vector3 desiredRot = CalcLookAtRot(outTargetCamPos, lookTarget);
   outTargetCamRot = Lerp(startCamRot_, desiredRot, motion.smoothPose);
 
   if (camera_) {
-    camera_->SetFovY(Lerp(startCamFov_, 0.80f, motion.accelCurve));
+    camera_->SetFovY(Lerp(startCamFov_, kLaunchFrontFovY, motion.accelCurve));
   }
 }
 
 void TitleScene::LaunchFromLowAngle(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット3（ローアングル）：下からの煽り構図。カメラのZ追従を抑え、ドラゴンが画面斜め上・前方へ一気に突き抜けて飛び去る
-  float flyupDist = motion.accelCurve * 240.0f + motion.extraTime * 280.0f;
-  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, 0.40f * motion.progress + motion.accelCurve * 12.0f, flyupDist};
-  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{0.25f, 0.0f, 0.0f}, motion.smoothPose);
+  float flyupDist = motion.accelCurve * kLaunchLowFlyupAccel + motion.extraTime * kLaunchLowFlyupExtra;
+  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, kLaunchLowRiseY * motion.progress + motion.accelCurve * kLaunchLowClimbAccelY, flyupDist};
+  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{kLaunchLowPitchAngle, 0.0f, 0.0f}, motion.smoothPose);
 
   Vector3 initialOffset = startCamPos_ - startDragonPos_;
   // カメラのZ移動はドラゴンの約25%に抑え、急加速Gで下へ沈みつつ飛び去るドラゴンを仰ぎ見る
-  Vector3 camProgressOffset = Vector3{initialOffset.x, initialOffset.y - 0.8f * motion.accelCurve, initialOffset.z + flyupDist * 0.25f - 2.0f * motion.accelCurve};
+  Vector3 camProgressOffset = Vector3{initialOffset.x, initialOffset.y - kLaunchLowCamSinkY * motion.accelCurve, initialOffset.z + flyupDist * kLaunchLowCamFollowZRatio - 2.0f * motion.accelCurve};
   outTargetCamPos = startDragonPos_ + camProgressOffset;
 
   Vector3 lookTarget = dragonTransform_.translate + Vector3{0.0f, 1.0f, 0.0f};
@@ -877,45 +1102,45 @@ void TitleScene::LaunchFromLowAngle(const LaunchMotion &motion, Vector3 &outTarg
   outTargetCamRot = Lerp(startCamRot_, desiredRot, motion.smoothPose);
 
   if (camera_) {
-    camera_->SetFovY(Lerp(startCamFov_, 0.95f, motion.accelCurve));
+    camera_->SetFovY(Lerp(startCamFov_, kLaunchLowFovY, motion.accelCurve));
   }
 }
 
 void TitleScene::LaunchFromDistantOverlook(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット4（遠景見下ろし）：広大な引きアングル。カメラ位置を固定気味にし、自機が遥か彼方（画面奥）へ飛び去る
-  float flyawayDist = motion.accelCurve * 280.0f + motion.extraTime * 320.0f;
-  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, 0.10f * motion.progress, flyawayDist};
-  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{0.14f, 0.0f, 0.0f}, motion.smoothPose);
+  float flyawayDist = motion.accelCurve * kLaunchDistantFlyawayAccel + motion.extraTime * kLaunchDistantFlyawayExtra;
+  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, kLaunchDistantRiseY * motion.progress, flyawayDist};
+  dragonTransform_.rotate = Lerp(startDragonRot_, Vector3{kLaunchPitchAngle, 0.0f, 0.0f}, motion.smoothPose);
 
   // カメラ位置は少しだけ上空をゆっくり並行移動
-  outTargetCamPos = startCamPos_ + Vector3{0.0f, 0.20f * motion.progress, motion.extraTime * 10.0f};
+  outTargetCamPos = startCamPos_ + Vector3{0.0f, kLaunchDistantCamRiseY * motion.progress, motion.extraTime * kLaunchDistantCamExtraZ};
   Vector3 lookTarget = dragonTransform_.translate + Vector3{0.0f, 0.0f, 0.0f};
   Vector3 desiredRot = CalcLookAtRot(outTargetCamPos, lookTarget);
   outTargetCamRot = Lerp(startCamRot_, desiredRot, motion.smoothPose);
 
   if (camera_) {
-    camera_->SetFovY(Lerp(startCamFov_, 0.75f, motion.accelCurve));
+    camera_->SetFovY(Lerp(startCamFov_, kLaunchDistantFovY, motion.accelCurve));
   }
 }
 
 void TitleScene::LaunchFromWingtipCloseUp(const LaunchMotion &motion, Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
   // カット5（翼端クローズアップ）：超至近距離。強烈な加速Gでカメラが一瞬大きく後方＆外側に置き去りにされる圧倒的臨場感
-  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, 0.15f * motion.progress, motion.accelDist};
-  Vector3 targetRot = Vector3{0.14f, 0.0f, startDragonRot_.z * 0.4f};
+  dragonTransform_.translate = startDragonPos_ + Vector3{0.0f, kLaunchWingtipRiseY * motion.progress, motion.accelDist};
+  Vector3 targetRot = Vector3{kLaunchPitchAngle, 0.0f, startDragonRot_.z * kLaunchWingtipRollRetention};
   dragonTransform_.rotate = Lerp(startDragonRot_, targetRot, motion.smoothPose);
 
   Vector3 wingOffset = startCamPos_ - startDragonPos_;
   float sideSign = (wingOffset.x >= 0.0f) ? 1.0f : -1.0f;
-  Vector3 gLag = Vector3{sideSign * 0.85f * motion.accelCurve, -0.3f * motion.accelCurve, -7.5f * motion.accelCurve};
+  Vector3 gLag = Vector3{sideSign * kLaunchWingtipLagX * motion.accelCurve, kLaunchWingtipLagY * motion.accelCurve, kLaunchWingtipLagZ * motion.accelCurve};
 
   outTargetCamPos = dragonTransform_.translate + wingOffset + gLag;
-  Vector3 lookTarget = dragonTransform_.translate + Vector3{0.0f, 0.15f, 4.0f};
+  Vector3 lookTarget = dragonTransform_.translate + kLaunchWingtipLookOffset;
   Vector3 desiredRot = CalcLookAtRot(outTargetCamPos, lookTarget);
-  desiredRot.z = Lerp(startCamRot_.z, dragonTransform_.rotate.z * 0.75f, motion.smoothPose);
+  desiredRot.z = Lerp(startCamRot_.z, dragonTransform_.rotate.z * kLaunchWingtipCamRollSync, motion.smoothPose);
   outTargetCamRot = Lerp(startCamRot_, desiredRot, motion.smoothPose);
 
   if (camera_) {
-    camera_->SetFovY(Lerp(startCamFov_, 0.98f, motion.accelCurve));
+    camera_->SetFovY(Lerp(startCamFov_, kLaunchWingtipFovY, motion.accelCurve));
   }
 }
 
@@ -928,11 +1153,10 @@ void TitleScene::UpdateLighting() {
   float currentAz = std::atan2(currentLightDir_.x, currentLightDir_.z);
 
   // 最短経路で方位角を補間（カット切替時に滑らかに回す）
-  const float kPi = 3.14159265f;
   float diff = targetAz - currentAz;
   while (diff > kPi) diff -= 2.0f * kPi;
   while (diff < -kPi) diff += 2.0f * kPi;
-  float az = currentAz + diff * 0.10f;
+  float az = currentAz + diff * kLightAzimuthLerpFactor;
 
   currentLightDir_ = Normalize(Vector3{std::sin(az) * config_.lightHorizontal, config_.lightY,
                                        std::cos(az) * config_.lightHorizontal});
@@ -999,7 +1223,7 @@ void TitleScene::Update3DObjects(const ICamera *activeCamera) {
   if (!isStarting_ && postProcess_ && activeCamera) {
     float distToDragon = Length(dragonTransform_.translate - activeCamera->GetTranslate());
     postProcess_->SetDofFocusDistance(distToDragon);
-    postProcess_->SetDofFocusRange(8.0f);
+    postProcess_->SetDofFocusRange(kNormalDofFocusRange);
   }
 }
 
@@ -1041,7 +1265,7 @@ void TitleScene::UpdateWingTrails(const ICamera *activeCamera, float launchAccel
       float dist = Length(delta);
       if (dist > config_.stepDist) {
         int steps = static_cast<int>(std::ceil(dist / config_.stepDist));
-        steps = (std::min)(steps, 24); // 上限クリップ
+        steps = (std::min)(steps, kMaxTrailSubSteps); // 上限クリップ
         for (int s = 1; s <= steps; ++s) {
           float t = static_cast<float>(s) / static_cast<float>(steps);
           history.push_front(prevPos + delta * t);
@@ -1058,7 +1282,7 @@ void TitleScene::UpdateWingTrails(const ICamera *activeCamera, float launchAccel
   AppendTrailNode(rightTrailHistory_, currentRightPos);
   AppendTrailNode(leftTrailHistory_, currentLeftPos);
 
-  size_t maxHistory = isStarting_ ? 256 : kMaxTrailHistory_;
+  size_t maxHistory = isStarting_ ? kMaxLaunchTrailHistory : kMaxTrailHistory_;
   while (rightTrailHistory_.size() > maxHistory) {
     rightTrailHistory_.pop_back();
   }
@@ -1068,7 +1292,7 @@ void TitleScene::UpdateWingTrails(const ICamera *activeCamera, float launchAccel
 
   // 発進加速時：一定以上後方に離れた（尾を引きすぎた）古いノードのみ自然に消去
   if (isStarting_) {
-    float minZ = currentRightPos.z - 28.0f;
+    float minZ = currentRightPos.z - kLaunchTrailMaxBackDist;
     while (!rightTrailHistory_.empty() && rightTrailHistory_.back().z < minZ) {
       rightTrailHistory_.pop_back();
     }
@@ -1094,21 +1318,21 @@ void TitleScene::UpdateWingTrails(const ICamera *activeCamera, float launchAccel
       float currentAlpha = config_.trailAlpha;
       if (isStarting_) {
         // 発進加速の進行度（launchAccelCurve）に合わせて滑らかに強調（決定直後の急変を防止）
-        currentWidth *= (1.0f + 0.25f * launchAccelCurve);
-        currentAlpha = (std::min)(1.0f, currentAlpha * (1.0f + 0.20f * launchAccelCurve));
+        currentWidth *= (1.0f + kLaunchTrailWidthBoost * launchAccelCurve);
+        currentAlpha = (std::min)(1.0f, currentAlpha * (1.0f + kLaunchTrailAlphaBoost * launchAccelCurve));
       }
 
       // 太さ: 翼端の付け根は適度に絞り、中間で最大幅、末尾で0に先細り
-      float width = currentWidth * (1.0f - t * 0.85f);
+      float width = currentWidth * (1.0f - t * kTrailTaperRatio);
       if (i == 0) {
-        width *= 0.35f;
+        width *= kTrailRootWidthScale;
       }
 
       // アルファ: 線形フェードアウト（背景の雲海・青空でもしっかりと視認可能）
       float alpha = (1.0f - t) * currentAlpha;
 
       // 色: コアが爽やかに光るライトシアン（ブルームと自然に調和）
-      Vector4 color = {0.85f * alpha, 0.95f * alpha, 1.15f * alpha, alpha};
+      Vector4 color = {kTrailColorRgb.x * alpha, kTrailColorRgb.y * alpha, kTrailColorRgb.z * alpha, alpha};
 
       nodes.push_back({history[i], width, color});
     }
@@ -1134,7 +1358,7 @@ void TitleScene::UpdateWindStreaks(const ICamera *activeCamera) {
 
   Vector3 camPos = activeCamera->GetTranslate();
   Vector3 dragonPos = dragonTransform_.translate;
-  float dt = 1.0f / 60.0f;
+  float dt = kFixedDeltaTime;
 
   // 発進演出に合わせた流速と長さのブースト
   float boostSpeed = 0.0f;
@@ -1143,8 +1367,8 @@ void TitleScene::UpdateWindStreaks(const ICamera *activeCamera) {
     float progress = (std::clamp)(startTimer_ / config_.startDuration, 0.0f, 1.0f);
     float accelCurve = progress * progress * progress;
     float extraTime = (std::max)(0.0f, startTimer_ - config_.startDuration);
-    boostSpeed = accelCurve * 140.0f + extraTime * 180.0f;
-    boostLen = 1.0f + accelCurve * 4.5f + extraTime * 6.0f;
+    boostSpeed = accelCurve * kWindLaunchBoostAccel + extraTime * kWindLaunchBoostExtra;
+    boostLen = 1.0f + accelCurve * kWindLaunchLenAccel + extraTime * kWindLaunchLenExtra;
   }
 
   for (auto &streak : windStreaks_) {
@@ -1154,11 +1378,11 @@ void TitleScene::UpdateWindStreaks(const ICamera *activeCamera) {
     float curLen = streak.baseLength * config_.windLengthMult * boostLen;
 
     // カメラ・ドラゴンの後方に抜けたら前方空間へ再配置
-    float backBound = (std::min)(dragonPos.z, camPos.z) - 6.0f;
+    float backBound = (std::min)(dragonPos.z, camPos.z) - kWindRespawnBackMargin;
     if (streak.pos.z + curLen < backBound) {
-      float rx = RandomFloat(-4.5f, 4.5f);
-      float ry = RandomFloat(-1.2f, 2.0f);
-      float rz = (std::max)(dragonPos.z, camPos.z) + 16.0f + RandomFloat(0.0f, 12.0f);
+      float rx = RandomFloat(-kWindStreakSpawnHalfWidth, kWindStreakSpawnHalfWidth);
+      float ry = RandomFloat(kWindStreakSpawnMinY, 2.0f);
+      float rz = (std::max)(dragonPos.z, camPos.z) + kWindRespawnFrontBaseZ + RandomFloat(0.0f, kWindRespawnFrontJitterZ);
       streak.pos = {rx, ry, rz};
     }
 
@@ -1169,12 +1393,12 @@ void TitleScene::UpdateWindStreaks(const ICamera *activeCamera) {
     float a = streak.alpha * config_.windAlpha;
 
     // 色: クッキリと光るライトシアン（先端から末尾へフェードアウト）
-    Vector4 headColor = {0.85f * a, 0.95f * a, 1.20f * a, a};
-    Vector4 tailColor = {0.85f * a * 0.1f, 0.95f * a * 0.1f, 1.20f * a * 0.1f, 0.0f};
+    Vector4 headColor = {kWindColorRgb.x * a, kWindColorRgb.y * a, kWindColorRgb.z * a, a};
+    Vector4 tailColor = {kWindColorRgb.x * a * kWindTailColorScale, kWindColorRgb.y * a * kWindTailColorScale, kWindColorRgb.z * a * kWindTailColorScale, 0.0f};
 
     std::vector<TrailRenderer::TrailNode> nodes;
     nodes.reserve(2);
-    nodes.push_back({head, streak.width * 0.40f, headColor});
+    nodes.push_back({head, streak.width * kWindHeadWidthScale, headColor});
     nodes.push_back({tail, streak.width, tailColor});
 
     TrailRenderer::GetInstance()->AddTrail(nodes, camPos);
@@ -1215,10 +1439,11 @@ void TitleScene::UpdateSky(const ICamera *activeCamera) {
        {1.45f, 1.10f, 0.95f}, 0.55f, 0.88f, 0.25f},
   };
 
-  skyTimer_ += 1.0f / 60.0f;
-  float phase = std::fmod(skyTimer_ / config_.skyCycleDuration, 1.0f) * 3.0f;
-  int i0 = static_cast<int>(phase) % 3;
-  int i1 = (i0 + 1) % 3;
+  skyTimer_ += kFixedDeltaTime;
+  constexpr int kSkyKeyCount = static_cast<int>(std::size(kKeys));
+  float phase = std::fmod(skyTimer_ / config_.skyCycleDuration, 1.0f) * static_cast<float>(kSkyKeyCount);
+  int i0 = static_cast<int>(phase) % kSkyKeyCount;
+  int i1 = (i0 + 1) % kSkyKeyCount;
   float f = phase - std::floor(phase);
   f = EaseSmoothStep(f);
   const SkyKeyframe &a = kKeys[i0];
@@ -1250,8 +1475,8 @@ void TitleScene::UpdateSky(const ICamera *activeCamera) {
   Vector3 fogColor = horizon;
   FogData fog;
   fog.color = Vector4(fogColor.x, fogColor.y, fogColor.z, 1.0f);
-  fog.nearDist = 700.0f;
-  fog.farDist = 8000.0f;
+  fog.nearDist = kSkyFogNearDist;
+  fog.farDist = kSkyFogFarDist;
   fog.enabled = 1.0f;
   engine_->GetObject3dRenderer()->SetFog(fog);
 
@@ -1288,8 +1513,8 @@ void TitleScene::Update() {
   UpdateUI();
 
   // 演出計算（カメラ目標位置・回転、加速カーブ）
-  Vector3 targetCamPos = {0.0f, 0.9f, -5.5f};
-  Vector3 targetCamRot = {0.08f, 0.0f, 0.0f};
+  Vector3 targetCamPos = kInitialCamPos;
+  Vector3 targetCamRot = kInitialCamRot;
   float launchAccelCurve = 0.0f;
 
   if (isStarting_) {

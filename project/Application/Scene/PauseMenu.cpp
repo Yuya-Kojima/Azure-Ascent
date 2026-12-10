@@ -1,4 +1,6 @@
 #include "PauseMenu.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Audio/SoundManager.h"
 #include "Framework/ConfigValue.h"
 #include "Framework/MenuInput.h"
@@ -13,15 +15,15 @@
 namespace {
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 const std::string kDir = "resources/UI/Pause/";
 // 文字の画像の縁の余白（px）。make_intro_text.py の縁のぼかし半径 × 3
 const float kTextPad = 12.0f;
 const float kChoicePad = 15.0f;
 
 //---- 配置（1280x720 の px）----
-const float kScreenWidth = 1280.0f;
-const float kScreenHeight = 720.0f;
+const float kScreenWidth = WindowSystem::kClientWidthF;
+const float kScreenHeight = WindowSystem::kClientHeightF;
 
 /// <summary>
 /// ポーズの画面の調整値（resources/config/PauseMenuConfig.json）

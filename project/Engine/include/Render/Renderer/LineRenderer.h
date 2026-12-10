@@ -35,6 +35,12 @@ public:
     void Render(const Matrix4x4& viewProjectionMatrix);
 
 private:
+  // ルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootTransform_ = 0, // ビュー射影行列（b0）
+    kRootParameterCount_ = 1,
+  };
+
     LineRenderer() = default;
     ~LineRenderer() = default;
     LineRenderer(const LineRenderer&) = delete;

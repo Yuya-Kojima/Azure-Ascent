@@ -32,7 +32,7 @@ void LightManager::Initialize(Dx12Core *dx12Core) {
 	spotLightResource_->Map(0, nullptr, reinterpret_cast<void **>(&spotLightData_));
 
 	// 定数バッファは 256 バイト単位で作る
-	const size_t countsSize = (sizeof(LightCounts) + 255) & ~size_t(255);
+	const size_t countsSize = AlignConstantBufferSize(sizeof(LightCounts));
 	countsResource_ = dx12Core_->CreateBufferResource(countsSize);
 	countsResource_->Map(0, nullptr, reinterpret_cast<void **>(&countsData_));
 	*countsData_ = {};
@@ -155,9 +155,10 @@ void LightManager::DrawImGui() {
 	if (ImGui::TreeNode("Point Light List")) {
 		for (uint32_t i = 0; i < GetPointLightCount(); ++i) {
 			const PointLight &light = pointLights_[i];
+			const ImVec2 kColorSwatchSize(12.0f, 12.0f);
 			ImGui::ColorButton(("##PointColor" + std::to_string(i)).c_str(),
 			                   ImVec4(light.color.x, light.color.y, light.color.z, 1.0f),
-			                   ImGuiColorEditFlags_NoTooltip, ImVec2(12.0f, 12.0f));
+			                   ImGuiColorEditFlags_NoTooltip, kColorSwatchSize);
 			ImGui::SameLine();
 			ImGui::Text("%3u pos(%.1f, %.1f, %.1f) int %.2f r %.1f decay %.1f", i, light.position.x,
 			            light.position.y, light.position.z, light.intensity, light.radius, light.decay);
@@ -167,9 +168,10 @@ void LightManager::DrawImGui() {
 	if (ImGui::TreeNode("Spot Light List")) {
 		for (uint32_t i = 0; i < GetSpotLightCount(); ++i) {
 			const SpotLight &light = spotLights_[i];
+			const ImVec2 kColorSwatchSize(12.0f, 12.0f);
 			ImGui::ColorButton(("##SpotColor" + std::to_string(i)).c_str(),
 			                   ImVec4(light.color.x, light.color.y, light.color.z, 1.0f),
-			                   ImGuiColorEditFlags_NoTooltip, ImVec2(12.0f, 12.0f));
+			                   ImGuiColorEditFlags_NoTooltip, kColorSwatchSize);
 			ImGui::SameLine();
 			ImGui::Text("%3u pos(%.1f, %.1f, %.1f) dir(%.2f, %.2f, %.2f) int %.2f dist %.1f", i, light.position.x,
 			            light.position.y, light.position.z, light.direction.x, light.direction.y,

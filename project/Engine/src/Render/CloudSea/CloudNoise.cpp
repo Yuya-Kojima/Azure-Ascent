@@ -7,6 +7,7 @@ namespace {
 // 作るノイズの種類（シェーダーの kind と同じ）
 constexpr uint32_t kKindBase = 0;
 constexpr uint32_t kKindDetail = 1;
+constexpr uint32_t kKindTop = 0; // 上の面のノイズ（シェーダーは kind を読まない）
 } // namespace
 
 void CloudNoise::Initialize(Dx12Core *dx12Core, SrvManager *srvManager) {
@@ -83,12 +84,12 @@ void CloudNoise::CreateRootSignature() {
   // 0 : 作り方の指示（b0、32 ビットの値 2 つ）
   // 1 : 書き込むテクスチャ（u0）
   //========================
-  D3D12_ROOT_PARAMETER rootParameters[2] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
 
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-  rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[0].Constants.ShaderRegister = 0;
-  rootParameters[0].Constants.Num32BitValues =
+  rootParameters[kRootParams_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  rootParameters[kRootParams_].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kRootParams_].Constants.ShaderRegister = 0;
+  rootParameters[kRootParams_].Constants.Num32BitValues =
       sizeof(ParamsForGPU) / sizeof(uint32_t);
 
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
@@ -98,10 +99,10 @@ void CloudNoise::CreateRootSignature() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  rootParameters[1].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameters[1].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kRootOutput_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kRootOutput_].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  rootParameters[kRootOutput_].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameters[kRootOutput_].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   D3D12_ROOT_SIGNATURE_DESC descriptionRootSignature{};
@@ -126,9 +127,9 @@ void CloudNoise::Dispatch(const NoiseTexture &texture, uint32_t kind,
 
   const ParamsForGPU params = {texture.size, kind};
   commandList->SetComputeRoot32BitConstants(
-      0, sizeof(ParamsForGPU) / sizeof(uint32_t), &params, 0);
+      kRootParams_, sizeof(ParamsForGPU) / sizeof(uint32_t), &params, 0);
   commandList->SetComputeRootDescriptorTable(
-      1, srvManager_->GetGPUDescriptorHandle(texture.uav.Index()));
+      kRootOutput_, srvManager_->GetGPUDescriptorHandle(texture.uav.Index()));
 
   const UINT groups = (texture.size + groupSize - 1) / groupSize;
   commandList->Dispatch(groups, groups, isVolume ? groups : 1);
@@ -145,7 +146,7 @@ void CloudNoise::GenerateIfNeeded() {
   Dispatch(base_, kKindBase, kVolumeThreadGroupSize_, true);
   Dispatch(detail_, kKindDetail, kVolumeThreadGroupSize_, true);
   commandList->SetPipelineState(topPipelineState_.Get());
-  Dispatch(top_, 0, kTopThreadGroupSize_, false);
+  Dispatch(top_, kKindTop, kTopThreadGroupSize_, false);
 
   // 書き終わったらピクセルシェーダーで読む状態にする
   dx12Core_->TransitionResource(base_.resource.Get(),

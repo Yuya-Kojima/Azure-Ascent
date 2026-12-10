@@ -6,6 +6,10 @@
 #include <cmath>
 #include <limits>
 
+namespace {
+constexpr UINT kSkinningThreadGroupSize = 1024; // 1 グループで計算する頂点の数（Skinning.CS.hlsl の numthreads と同じ）
+} // namespace
+
 void SkinnedObject::Initialize(Object3dRenderer *object3dRenderer,
                                SrvManager *srvManager,
                                const std::string &directoryPath,
@@ -103,19 +107,19 @@ void SkinnedObject::Update(float deltaTime) {
         object3dRenderer_->GetSkinningComputePipelineState());
 
     commandList->SetComputeRootDescriptorTable(
-        0, skinCluster_.paletteSrvHandle.second);
+        Object3dRenderer::kSkinningRootPalette_, skinCluster_.paletteSrvHandle.second);
     commandList->SetComputeRootDescriptorTable(
-        1, skinCluster_.inputVertexSrvHandle.second);
+        Object3dRenderer::kSkinningRootInputVertices_, skinCluster_.inputVertexSrvHandle.second);
     commandList->SetComputeRootDescriptorTable(
-        2, skinCluster_.influenceSrvHandle.second);
+        Object3dRenderer::kSkinningRootInfluences_, skinCluster_.influenceSrvHandle.second);
     commandList->SetComputeRootDescriptorTable(
-        3, skinCluster_.skinnedVertexUavHandle.second);
+        Object3dRenderer::kSkinningRootOutputVertices_, skinCluster_.skinnedVertexUavHandle.second);
     commandList->SetComputeRootConstantBufferView(
-        4, skinCluster_.skinningInformationResource->GetGPUVirtualAddress());
+        Object3dRenderer::kSkinningRootInformation_, skinCluster_.skinningInformationResource->GetGPUVirtualAddress());
 
     UINT numVertices =
         static_cast<UINT>(model_->GetModelData().vertices.size());
-    commandList->Dispatch((numVertices + 1023) / 1024, 1, 1);
+    commandList->Dispatch((numVertices + kSkinningThreadGroupSize - 1) / kSkinningThreadGroupSize, 1, 1);
 
     // ResourceBarrier: UNORDERED_ACCESS -> VBV
     D3D12_RESOURCE_BARRIER barrierVBV{};

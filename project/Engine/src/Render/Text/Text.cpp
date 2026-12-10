@@ -9,6 +9,13 @@
 #include <algorithm>
 #include <array>
 
+namespace {
+constexpr size_t kQuadVertexCount = 4;
+constexpr size_t kQuadIndexCount = 6;
+constexpr char kAsciiFirstChar = 32; // ' '
+constexpr int kAsciiEndChar = 128;   // ASCII 範囲の上限
+} // namespace
+
 void Text::Initialize(SpriteRenderer *spriteRenderer,
                       const std::string &fontName) {
   spriteRenderer_ = spriteRenderer;
@@ -20,27 +27,27 @@ void Text::Initialize(SpriteRenderer *spriteRenderer,
 
 void Text::CreateBuffers() {
   vertexResource =
-      dx12Core_->CreateBufferResource(sizeof(VertexData) * kMaxCharacters * 4);
+      dx12Core_->CreateBufferResource(sizeof(VertexData) * kMaxCharacters * kQuadVertexCount);
   vertexResource->Map(0, nullptr, reinterpret_cast<void **>(&vertexData));
 
   indexResource =
-      dx12Core_->CreateBufferResource(sizeof(uint32_t) * kMaxCharacters * 6);
+      dx12Core_->CreateBufferResource(sizeof(uint32_t) * kMaxCharacters * kQuadIndexCount);
   indexResource->Map(0, nullptr, reinterpret_cast<void **>(&indexData));
 
   // 1 文字の四角形の中の頂点の番号（0 左下・1 左上・2 右下・3 右上）。三角形 2 枚ぶん
-  constexpr std::array<uint32_t, 6> kQuadIndices = {0, 1, 2, 1, 3, 2};
+  constexpr std::array<uint32_t, kQuadIndexCount> kQuadIndices = {0, 1, 2, 1, 3, 2};
   for (int i = 0; i < kMaxCharacters; ++i) {
     for (size_t j = 0; j < kQuadIndices.size(); ++j) {
-      indexData[i * 6 + j] = static_cast<uint32_t>(i * 4) + kQuadIndices[j];
+      indexData[i * kQuadIndexCount + j] = static_cast<uint32_t>(i * kQuadVertexCount) + kQuadIndices[j];
     }
   }
 
   vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
-  vertexBufferView.SizeInBytes = sizeof(VertexData) * kMaxCharacters * 4;
+  vertexBufferView.SizeInBytes = sizeof(VertexData) * kMaxCharacters * kQuadVertexCount;
   vertexBufferView.StrideInBytes = sizeof(VertexData);
 
   indexBufferView.BufferLocation = indexResource->GetGPUVirtualAddress();
-  indexBufferView.SizeInBytes = sizeof(uint32_t) * kMaxCharacters * 6;
+  indexBufferView.SizeInBytes = sizeof(uint32_t) * kMaxCharacters * kQuadIndexCount;
   indexBufferView.Format = DXGI_FORMAT_R32_UINT;
 
   materialResource = dx12Core_->CreateBufferResource(sizeof(Material));
@@ -72,13 +79,13 @@ void Text::UpdateVertices() {
 
   for (int i = 0; i < charCount; ++i) {
     char c = text_[i];
-    if (c >= 32 && c < 128) {
+    if (c >= kAsciiFirstChar && c < kAsciiEndChar) {
       stbtt_aligned_quad q;
       stbtt_GetBakedQuad(const_cast<stbtt_bakedchar *>(fontData->cdata.data()),
                          fontData->textureWidth, fontData->textureHeight,
-                         c - 32, &x, &y, &q, 1);
+                         c - kAsciiFirstChar, &x, &y, &q, 1);
 
-      int vIdx = i * 4;
+      int vIdx = i * static_cast<int>(kQuadVertexCount);
 
       // Bottom-Left
       vertexData[vIdx + 0].position = {q.x0, q.y1, 0.0f, 1.0f};
@@ -96,8 +103,8 @@ void Text::UpdateVertices() {
       vertexData[vIdx + 3].position = {q.x1, q.y0, 0.0f, 1.0f};
       vertexData[vIdx + 3].texcoord = {q.s1, q.t0};
     } else {
-      int vIdx = i * 4;
-      for (int j = 0; j < 4; ++j) {
+      int vIdx = i * static_cast<int>(kQuadVertexCount);
+      for (int j = 0; j < static_cast<int>(kQuadVertexCount); ++j) {
         vertexData[vIdx + j].position = {0, 0, 0, 1};
         vertexData[vIdx + j].texcoord = {0, 0};
       }
@@ -108,7 +115,7 @@ void Text::UpdateVertices() {
   // アンカーポイントの適用
   float offsetX = size_.x * anchorPoint_.x;
   float offsetY = size_.y * anchorPoint_.y;
-  for (int i = 0; i < charCount * 4; ++i) {
+  for (int i = 0; i < charCount * static_cast<int>(kQuadVertexCount); ++i) {
     vertexData[i].position.x -= offsetX;
     vertexData[i].position.y -= offsetY;
   }
@@ -125,7 +132,7 @@ void Text::Update() {
   Matrix4x4 viewMatrix = MakeIdentity4x4();
   Matrix4x4 projectionMatrix =
       MakeOrthographicMatrix(0.0f, 0.0f, (float)WindowSystem::kClientWidth,
-                             (float)WindowSystem::kClientHeight, 0.0f, 100.0f);
+                             (float)WindowSystem::kClientHeight, SpriteRenderer::kOrthoNear_, SpriteRenderer::kOrthoFar_);
   Matrix4x4 wvpMatrix =
       Multiply(worldMatrix, Multiply(viewMatrix, projectionMatrix));
 
@@ -142,13 +149,13 @@ void Text::Draw() {
   commandList->IASetIndexBuffer(&indexBufferView);
 
   commandList->SetGraphicsRootConstantBufferView(
-      0, materialResource->GetGPUVirtualAddress());
+      SpriteRenderer::kRootMaterial_, materialResource->GetGPUVirtualAddress());
   commandList->SetGraphicsRootConstantBufferView(
-      1, transformationMatrixResource->GetGPUVirtualAddress());
+      SpriteRenderer::kRootTransform_, transformationMatrixResource->GetGPUVirtualAddress());
 
   commandList->SetGraphicsRootDescriptorTable(
-      2, TextureManager::GetInstance()->GetSrvHandleGPU(fontName_));
+      SpriteRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(fontName_));
 
   int charCount = (std::min)((int)text_.size(), kMaxCharacters);
-  commandList->DrawIndexedInstanced(charCount * 6, 1, 0, 0, 0);
+  commandList->DrawIndexedInstanced(charCount * static_cast<int>(kQuadIndexCount), 1, 0, 0, 0);
 }

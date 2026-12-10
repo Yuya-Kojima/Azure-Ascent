@@ -123,7 +123,7 @@ void TiledLightCuller::CreateComputePipeline() {
 	pipelineState_ = dx12Core_->CreateComputePipeline(rootSignature_, L"resources/shaders/LightCulling.CS.hlsl");
 
 	// 定数バッファは 256 バイト単位で作る
-	const size_t paramsSize = (sizeof(CullingParams) + 255) & ~size_t(255);
+	const size_t paramsSize = AlignConstantBufferSize(sizeof(CullingParams));
 	paramsResource_ = dx12Core_->CreateBufferResource(paramsSize);
 	paramsResource_->Map(0, nullptr, reinterpret_cast<void **>(&paramsData_));
 	*paramsData_ = {};

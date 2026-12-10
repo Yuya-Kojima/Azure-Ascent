@@ -1,4 +1,6 @@
 #include "ReticleTunnel.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Framework/JsonFile.h"
 #include "Camera/ICamera.h"
 #include "Input/Input.h"
@@ -19,6 +21,7 @@
 namespace {
 const char* const kConfigDirectory = "resources/config";
 const char* const kConfigPath = "resources/config/ReticleTunnelConfig.json";
+constexpr int kSquareCornerCount = 4; // 四角の角の数
 } // namespace
 
 void ReticleTunnel::Initialize(SpriteRenderer* spriteRenderer) {
@@ -32,14 +35,15 @@ void ReticleTunnel::Initialize(SpriteRenderer* spriteRenderer) {
     lineSprites_[i]->Initialize(spriteRenderer_, "white.png");
     // 直線の中央を中心に回転・スケーリングするためにアンカーポイントを (0.5, 0.5) に設定
     lineSprites_[i]->SetAnchorPoint({ 0.5f, 0.5f });
-    lineSprites_[i]->SetColor({ 0.0f, 0.9f, 1.0f, 0.85f }); // シアンカラー（高輝度）
+    const Vector4 kDefaultLineColor = { 0.0f, 0.9f, 1.0f, 0.85f };
+    lineSprites_[i]->SetColor(kDefaultLineColor); // シアンカラー（高輝度）
   }
 
   ResetPosition();
 }
 
 void ReticleTunnel::ResetPosition() {
-  position_ = { 640.0f, 360.0f };
+  position_ = { WindowSystem::kClientCenterX, WindowSystem::kClientCenterY };
   spinRot_ = 0.0f;
 }
 
@@ -47,10 +51,12 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   if (!camera) return;
 
   // ロックオン時のLerpアニメーション更新 (数フレームで滑らかに開閉)
+  constexpr float kLockOnLerpInStep = 0.15f;
+  constexpr float kLockOnLerpOutStep = 0.20f;
   if (isLockOn) {
-    lockOnLerp_ = (std::min)(lockOnLerp_ + 0.15f, 1.0f);
+    lockOnLerp_ = (std::min)(lockOnLerp_ + kLockOnLerpInStep, 1.0f);
   } else {
-    lockOnLerp_ = (std::max)(lockOnLerp_ - 0.20f, 0.0f);
+    lockOnLerp_ = (std::max)(lockOnLerp_ - kLockOnLerpOutStep, 0.0f);
   }
 
   // -------------------------------------------------------------
@@ -73,15 +79,17 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   position_.x += moveInput.x * config_.reticleMaxSpeed;
   position_.y -= moveInput.y * config_.reticleMaxSpeed; // 画面Y軸反転を考慮
 
-  // 画面可動域内に制限（1280x720 想定）
-  position_.x = std::clamp(position_.x, 60.0f, 1220.0f);
-  position_.y = std::clamp(position_.y, 40.0f, 680.0f);
+  // 画面可動域内に制限
+  constexpr float kMarginX = 60.0f;
+  constexpr float kMarginY = 40.0f;
+  position_.x = std::clamp(position_.x, kMarginX, WindowSystem::kClientWidthF - kMarginX);
+  position_.y = std::clamp(position_.y, kMarginY, WindowSystem::kClientHeightF - kMarginY);
 
   // -------------------------------------------------------------
   // 2. 3D 視線レイ（Ray）および 3D 目標地点の計算
   // -------------------------------------------------------------
-  float ndcX = (position_.x / 1280.0f) * 2.0f - 1.0f;
-  float ndcY = 1.0f - (position_.y / 720.0f) * 2.0f;
+  float ndcX = (position_.x / WindowSystem::kClientWidthF) * 2.0f - 1.0f;
+  float ndcY = 1.0f - (position_.y / WindowSystem::kClientHeightF) * 2.0f;
 
   Matrix4x4 viewMatrix = camera->GetViewMatrix();
   Matrix4x4 projectionMatrix = camera->GetProjectionMatrix();
@@ -91,9 +99,10 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   const Vector3 &cameraPos = cameraAxes.position;
   const Vector3 &cameraUp = cameraAxes.up;
 
-  float fovY = DegToRad(45.0f);
+  constexpr float kCameraFovDeg = 45.0f;
+  float fovY = DegToRad(kCameraFovDeg);
   float maxMoveY = config_.targetDistance * std::tan(fovY * 0.5f);
-  float maxMoveX = maxMoveY * (1280.0f / 720.0f);
+  float maxMoveX = maxMoveY * WindowSystem::kClientAspectRatio;
 
   target3DPos_ = cameraAxes.position +
     cameraAxes.forward * config_.targetDistance +
@@ -108,7 +117,7 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   // -------------------------------------------------------------
   // ロックオン中だけトンネル全体を回し、解除後は最寄りの正位置（90度刻み）へ戻す
   if (isLockOn) {
-    spinRot_ += config_.lockOnSpinSpeed * lockOnLerp_ * (1.0f / 60.0f);
+    spinRot_ += config_.lockOnSpinSpeed * lockOnLerp_ * kFixedDeltaTime;
   } else {
     float uprightRot = std::round(spinRot_ / kQuarterTurn_) * kQuarterTurn_;
     spinRot_ = Lerp(spinRot_, uprightRot, config_.spinReturnRate);
@@ -126,7 +135,7 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   // 各枠は奥枠の距離に対する割合で並べ、奥枠がちょうど端に来るようにする
   float distanceScale = Length(toTunnelEnd) / config_.farDistance;
 
-  auto CalculateSquareVertices = [&](float distance, float size, float rotation, Vector2 outScreen[4]) {
+  auto CalculateSquareVertices = [&](float distance, float size, float rotation, Vector2 outScreen[kSquareCornerCount]) {
     Vector3 center = tunnelOrigin + tunnelDirection * (distance * distanceScale);
 
     // トンネルの向きに直交するローカルの右・上軸を外積で計算
@@ -142,24 +151,25 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
     Vector3 upAxis = rayRight * (-sinR) + rayUp * cosR;
 
     float halfS = size * 0.5f;
-    Vector3 v3D[4] = {
+    Vector3 v3D[kSquareCornerCount] = {
       center - rightAxis * halfS + upAxis * halfS, // Top-Left
       center + rightAxis * halfS + upAxis * halfS, // Top-Right
       center + rightAxis * halfS - upAxis * halfS, // Bottom-Right
       center - rightAxis * halfS - upAxis * halfS  // Bottom-Left
     };
 
-    for (int k = 0; k < 4; ++k) {
-      outScreen[k] = WorldToScreen(v3D[k], viewProjMatrix, 1280.0f, 720.0f);
+    for (int k = 0; k < kSquareCornerCount; ++k) {
+      outScreen[k] = WorldToScreen(v3D[k], viewProjMatrix, WindowSystem::kClientWidthF, WindowSystem::kClientHeightF);
     }
   };
 
-  Vector2 nearScreen[4];
-  Vector2 midScreen[4];
-  Vector2 farScreen[4];
+  Vector2 nearScreen[kSquareCornerCount];
+  Vector2 midScreen[kSquareCornerCount];
+  Vector2 farScreen[kSquareCornerCount];
 
   // ロックオン中は枠のサイズを広げる（最大1.3倍）
-  float sizeScale = 1.0f + (lockOnLerp_ * 0.3f);
+  constexpr float kLockOnSizeBoost = 0.3f;
+  float sizeScale = 1.0f + (lockOnLerp_ * kLockOnSizeBoost);
 
   CalculateSquareVertices(config_.nearDistance, config_.nearSize * sizeScale, spinRot_, nearScreen);
   CalculateSquareVertices(config_.midDistance, config_.midSize * sizeScale, spinRot_, midScreen);
@@ -171,26 +181,29 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   size_t spriteIdx = 0;
 
   // ロックオン時のメイン色計算 (通常は水色、ロックオンで赤色へLerp)
+  constexpr float kLockOnGbDrop = 0.8f;
+  constexpr float kOutlineAlpha = 0.7f;
+  constexpr float kOutlineExtraThickness = 2.0f;
   Vector4 mainColor = {
     0.0f + lockOnLerp_ * 1.0f, // R: 0.0 -> 1.0
-    1.0f - lockOnLerp_ * 0.8f, // G: 1.0 -> 0.2
-    1.0f - lockOnLerp_ * 0.8f, // B: 1.0 -> 0.2
+    1.0f - lockOnLerp_ * kLockOnGbDrop, // G: 1.0 -> 0.2
+    1.0f - lockOnLerp_ * kLockOnGbDrop, // B: 1.0 -> 0.2
     1.0f
   };
-  const Vector4 outlineColor = { 0.0f, 0.0f, 0.0f, 0.7f }; // 縁取りの色（半透明の黒）
+  const Vector4 outlineColor = { 0.0f, 0.0f, 0.0f, kOutlineAlpha }; // 縁取りの色（半透明の黒）
 
   // 縁取り（少し太い半透明の黒）とメインの線を重ねて1本の線を描く
   auto ApplyOutlinedLine = [&](Vector2 p1, Vector2 p2, float thickness) {
-    UpdateLineSprite(spriteIdx++, p1, p2, thickness + 2.0f, outlineColor);
+    UpdateLineSprite(spriteIdx++, p1, p2, thickness + kOutlineExtraThickness, outlineColor);
     UpdateLineSprite(spriteIdx++, p1, p2, thickness, mainColor);
   };
 
   // A. 接続線：各枠の同じ角どうしを結んで筒状にする
   // 枠線より先に描き、枠線の下に重ねる
-  auto ApplyConnectors = [&](const Vector2 from[4], const Vector2 to[4], float alpha) {
+  auto ApplyConnectors = [&](const Vector2 from[kSquareCornerCount], const Vector2 to[kSquareCornerCount], float alpha) {
     Vector4 color = mainColor;
     color.w = alpha;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kSquareCornerCount; ++i) {
       UpdateLineSprite(spriteIdx++, from[i], to[i], config_.connectorThickness, color);
     }
   };
@@ -201,27 +214,29 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   auto PointAlong = [](Vector2 from, Vector2 to, float t) {
     return Lerp(from, to, t);
   };
-  auto ApplyCornerBrackets = [&](const Vector2 screen[4], float thickness) {
-    for (int i = 0; i < 4; ++i) {
+  auto ApplyCornerBrackets = [&](const Vector2 screen[kSquareCornerCount], float thickness) {
+    for (int i = 0; i < kSquareCornerCount; ++i) {
       const Vector2& corner = screen[i];
-      const Vector2& next = screen[(i + 1) % 4];
-      const Vector2& prev = screen[(i + 3) % 4];
+      const Vector2& next = screen[(i + 1) % kSquareCornerCount];
+      const Vector2& prev = screen[(i + kSquareCornerCount - 1) % kSquareCornerCount];
       ApplyOutlinedLine(corner, PointAlong(corner, next, config_.bracketRatio), thickness);
       ApplyOutlinedLine(corner, PointAlong(corner, prev, config_.bracketRatio), thickness);
     }
   };
 
   // C. 中・奥枠：四角の枠線
-  auto ApplySquareLines = [&](const Vector2 screen[4], float thickness) {
-    for (int i = 0; i < 4; ++i) {
-      ApplyOutlinedLine(screen[i], screen[(i + 1) % 4], thickness);
+  auto ApplySquareLines = [&](const Vector2 screen[kSquareCornerCount], float thickness) {
+    for (int i = 0; i < kSquareCornerCount; ++i) {
+      ApplyOutlinedLine(screen[i], screen[(i + 1) % kSquareCornerCount], thickness);
     }
   };
 
   // 空気遠近法：奥に行くほど線を細くして立体感を強調
+  constexpr float kMidThicknessRatio = 0.6f;
+  constexpr float kFarThicknessRatio = 0.3f;
   ApplyCornerBrackets(nearScreen, config_.lineThickness);
-  ApplySquareLines(midScreen, config_.lineThickness * 0.6f);
-  ApplySquareLines(farScreen, config_.lineThickness * 0.3f);
+  ApplySquareLines(midScreen, config_.lineThickness * kMidThicknessRatio);
+  ApplySquareLines(farScreen, config_.lineThickness * kFarThicknessRatio);
 
   // D. 奥枠の中心点：弾が飛んでいく一点を示す
   Vector2 farCenter = PointAlong(farScreen[0], farScreen[2], 0.5f);

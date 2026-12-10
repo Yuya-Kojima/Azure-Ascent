@@ -1,4 +1,6 @@
 #include "RailCamera.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include <algorithm>
@@ -18,7 +20,14 @@ Vector3 RotateAroundAxis(const Vector3 &v, const Vector3 &axis, float angle) {
   return v * c + Cross(axis, v) * s + axis * (Dot(axis, v) * (1.0f - c));
 }
 
-constexpr float kFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
+constexpr float kFrameTime = kFixedDeltaTime; // 1 フレームの秒数
+constexpr float kNearClip = 0.1f;               // 近くの描画限界の距離（m）
+constexpr float kFarClip = 1000.0f;             // 遠くの描画限界の距離（m）
+constexpr float kShakeCarryOverRatio = 0.2f;    // 揺れを重ねるときに今の強さから上乗せする割合
+constexpr float kLookKeySpanEpsilon = 1e-6f;    // 顔の向きのキーの間が 0 とみなす幅（t）
+constexpr float kTangentSampleDelta = 0.01f;    // 接線を求めるときに前後を見る幅（t）
+constexpr float kZoomMagnificationEpsilon = 1e-4f; // 拡大なしとみなす倍率の誤差
+constexpr float kMinClipW = 1e-3f;              // 拡大の中心を求めるのに使う w の下限
 // レールカメラの構図の調整値のファイル
 const char *const kRailCameraConfigPath = "resources/config/RailCameraConfig.json";
 } // namespace
@@ -35,9 +44,9 @@ RailCamera::RailCamera() {
   transform_.translate = {0.0f, 0.0f, 0.0f};
 
   fov_ = kDefaultFov_;
-  aspectRatio_ = 1280.0f / 720.0f;
-  nearClip_ = 0.1f;
-  farClip_ = 1000.0f;
+  aspectRatio_ = WindowSystem::kClientAspectRatio;
+  nearClip_ = kNearClip;
+  farClip_ = kFarClip;
 
   worldMatrix_ = MakeIdentity4x4();
   viewMatrix_ = MakeIdentity4x4();
@@ -117,13 +126,13 @@ void RailCamera::Update() {
     frameTarget += shift;
 
     // 見る向きと上の向きを、レールの上の軸まわりに yaw だけ回す（正で右へ）
-    const float yawRad = look.yaw * (std::numbers::pi_v<float> / 180.0f);
+    const float yawRad = look.yaw * (kPi / kHalfCircleDegrees);
     const Vector3 viewDir = RotateAroundAxis(frameTarget - framePos, upApprox, yawRad);
     frameUp = SafeNormalize(RotateAroundAxis(frameUp, upApprox, yawRad));
     frameTarget = framePos + viewDir;
 
     // 上の向きを、見る向きの軸まわりに roll だけ傾ける（バンクと同じ向きの正負）
-    const float rollRad = look.roll * (std::numbers::pi_v<float> / 180.0f);
+    const float rollRad = look.roll * (kPi / kHalfCircleDegrees);
     const Vector3 viewForward = SafeNormalize(viewDir);
     const Vector3 viewRight = SafeNormalize(Cross(frameUp, viewForward));
     frameUp = SafeNormalize(frameUp * std::cos(rollRad) - viewRight * std::sin(rollRad));
@@ -211,7 +220,7 @@ Vector3 RailCamera::CalcPosition(float t) const {
 
 void RailCamera::Shake(float intensity, float duration) {
   shakeIntensity_ =
-      (std::max)(shakeIntensity_, intensity + (shakeIntensity_ * 0.2f));
+      (std::max)(shakeIntensity_, intensity + (shakeIntensity_ * kShakeCarryOverRatio));
   shakeDuration_ = (std::max)(shakeDuration_, duration);
   shakeTimer_ = (std::max)(shakeTimer_, duration);
 }
@@ -228,6 +237,8 @@ void RailCamera::SortLookKeys() {
 
 void RailCamera::DrawLookKeysImGui() {
 #ifdef USE_IMGUI
+  constexpr float kLookKeyTWidth = 70.0f;     // t の入力欄の幅（ピクセル）
+  constexpr float kLookKeyValueWidth = 60.0f; // yaw・roll・out の入力欄の幅（ピクセル）
   ImGui::SeparatorText("カメラの向き");
   ImGui::TextDisabled("yaw: 左が負（度） roll: 傾き（度） out: 右へずらす（m）");
   ImGui::TextDisabled("キーの間は smoothstep、最初と最後のキーの外は 0");
@@ -239,16 +250,16 @@ void RailCamera::DrawLookKeysImGui() {
   ImGui::PushID("LookKeys");
   for (size_t i = 0; i < lookKeys_.size(); ++i) {
     ImGui::PushID(static_cast<int>(i));
-    ImGui::SetNextItemWidth(70.0f);
+    ImGui::SetNextItemWidth(kLookKeyTWidth);
     ImGui::DragFloat("t", &lookKeys_[i].t, 0.01f, 0.0f, 0.0f, "%.2f");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(60.0f);
+    ImGui::SetNextItemWidth(kLookKeyValueWidth);
     ImGui::DragFloat("yaw", &lookKeys_[i].yaw, 0.5f, -180.0f, 180.0f, "%.1f");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(60.0f);
+    ImGui::SetNextItemWidth(kLookKeyValueWidth);
     ImGui::DragFloat("roll", &lookKeys_[i].roll, 0.5f, -180.0f, 180.0f, "%.1f");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(60.0f);
+    ImGui::SetNextItemWidth(kLookKeyValueWidth);
     ImGui::DragFloat("out", &lookKeys_[i].out, 0.1f, -100.0f, 100.0f, "%.1f");
     ImGui::SameLine();
     if (ImGui::SmallButton("消す")) {
@@ -289,7 +300,7 @@ RailCamera::LookKey RailCamera::SampleLook(float t) const {
       continue;
     }
     const float span = b.t - a.t;
-    const float k = (span > 1e-6f) ? EaseSmoothStep((t - a.t) / span) : 1.0f;
+    const float k = (span > kLookKeySpanEpsilon) ? EaseSmoothStep((t - a.t) / span) : 1.0f;
     result.yaw = Lerp(a.yaw, b.yaw, k);
     result.roll = Lerp(a.roll, b.roll, k);
     result.out = Lerp(a.out, b.out, k);
@@ -304,7 +315,7 @@ RailCamera::LookKey RailCamera::SampleLook(float t) const {
 }
 
 Vector3 RailCamera::CalcTangent(float t) const {
-  float delta = 0.01f;
+  float delta = kTangentSampleDelta;
   float maxT = static_cast<float>(waypoints_.size() - 1);
   Vector3 p0 = CalcPosition((std::max)(t - delta, 0.0f));
   Vector3 p1 = CalcPosition((std::min)(t + delta, maxT));
@@ -340,7 +351,7 @@ void RailCamera::ApplyZoomPunch() {
   // 画角を fovScale 倍に狭めたときと同じだけ、画面の上の点を拡大する倍率
   const float halfFov = fov_ * 0.5f;
   const float magnification = std::tan(halfFov) / std::tan(halfFov * ZoomPunchFovScale());
-  if (magnification <= 1.0f + 1e-4f) {
+  if (magnification <= 1.0f + kZoomMagnificationEpsilon) {
     return;
   }
   // 拡大の中心: 拡大する前の画面での、見る所の位置（-1〜1）
@@ -354,7 +365,7 @@ void RailCamera::ApplyZoomPunch() {
   const float clipY = view.x * p.m[0][1] + view.y * p.m[1][1] + view.z * p.m[2][1] + p.m[3][1];
   const float clipW = view.x * p.m[0][3] + view.y * p.m[1][3] + view.z * p.m[2][3] + p.m[3][3];
   Vector2 center = {0.0f, 0.0f};
-  if (clipW > 1e-3f) {
+  if (clipW > kMinClipW) {
     center = {std::clamp(clipX / clipW, -1.0f, 1.0f), std::clamp(clipY / clipW, -1.0f, 1.0f)};
   }
   // 画面の上で center を動かさずに拡大する: x' = m × x + (1 − m) × center × w（y も同じ）

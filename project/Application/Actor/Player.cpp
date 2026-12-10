@@ -1,4 +1,6 @@
 #include "Actor/Player.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Framework/ConfigValue.h"
 #include "Framework/JsonFile.h"
 #include "Audio/SoundManager.h"
@@ -38,7 +40,11 @@ namespace {
 // 自機の調整値のファイル
 const char *const kPlayerConfigPath = "resources/config/PlayerConfig.json";
 // 1 フレームの秒数
-const float kFrameTime_ = 1.0f / 60.0f;
+const float kFrameTime_ = kFixedDeltaTime;
+// 照準の奥の目標地点までの距離（m）
+constexpr float kAimRayDistance = 1000.0f;
+// 姿勢基底の軸数（右・上・前）
+constexpr int kBodyAxisCount = 3;
 
 /// <summary>
 /// 回転（クォータニオン）を長さ 1 にする
@@ -188,8 +194,8 @@ void Player::Update() {
 
   // レールの曲がる速さと登りの角度を測る（構図の演出の振り向き・ずれは含めない）
   {
-    const float kRadToDeg = 180.0f / std::numbers::pi_v<float>;
-    const float kFramesPerSecond = 60.0f;
+    const float kRadToDeg = kHalfCircleDegrees / kPi;
+    const float kFramesPerSecond = kFixedFps;
     const Vector3 &railForward = camera_->GetRailForward();
     float measuredTurn = 0.0f;
     if (hasPrevRailForward_) {
@@ -214,7 +220,7 @@ void Player::Update() {
                          frame.up * (framingOffset_.y + railLag.y) + frame.forward * distance;
 
   //  弾の実際の目標地点を計算し、自機をそちらに向かせる
-  float bulletTargetDist = 1000.0f;
+  float bulletTargetDist = kAimRayDistance;
   Vector3 bulletTargetPos = CalcReticleAimPoint(ndc, bulletTargetDist);
 
   //  自機から弾の目標地点へのベクトル
@@ -243,7 +249,7 @@ void Player::Update() {
   Vector3 bodyForward = railForward;
   if (dragonModel_) {
     const float neckMaxRad =
-        dragonModel_->GetWingAnimator().GetConfig().headMaxAngle * (std::numbers::pi_v<float> / 180.0f);
+        DegToRad(dragonModel_->GetWingAnimator().GetConfig().headMaxAngle);
     const float aimAngle = std::acos(std::clamp(Dot(railForward, aimForward), -1.0f, 1.0f));
     if (aimAngle > neckMaxRad) {
       const Quaternion railToAim = MakeRotationFromTo(railForward, aimForward);
@@ -256,19 +262,17 @@ void Player::Update() {
   const Vector3 bodyRight = SafeNormalize(Cross(camera_->GetRailUp(), bodyForward));
   const Vector3 bodyUp = Cross(bodyForward, bodyRight);
   Matrix4x4 bodyBasis = MakeIdentity4x4();
-  const Vector3 axes[3] = {bodyRight, bodyUp, bodyForward};
-  for (int i = 0; i < 3; ++i) {
+  const Vector3 axes[kBodyAxisCount] = {bodyRight, bodyUp, bodyForward};
+  for (int i = 0; i < kBodyAxisCount; ++i) {
     bodyBasis.m[i][0] = axes[i].x;
     bodyBasis.m[i][1] = axes[i].y;
     bodyBasis.m[i][2] = axes[i].z;
   }
   // レールの曲がりで曲がる側へ傾け、登りで機首を上げる（ラジアン。ロールは右へ傾くのが正、機首は上げるのが正）
-  const float kDegToRad = std::numbers::pi_v<float> / 180.0f;
-  const float railBankRight =
+  const float railBankRight = DegToRad(
       std::clamp(railTurnRate_ * actionConfig_.railBankPerTurn, -actionConfig_.railBankMax,
-                 actionConfig_.railBankMax) *
-      kDegToRad;
-  const float railNoseUp = (std::max)(railClimb_, 0.0f) * actionConfig_.railClimbNose * kDegToRad;
+                 actionConfig_.railBankMax));
+  const float railNoseUp = DegToRad((std::max)(railClimb_, 0.0f) * actionConfig_.railClimbNose);
 
   // 移動量とレールの曲がり・登りに応じて、自機の軸のまわりに傾ける（ピッチ: 右の軸で正が機首を下げる、ヨー: 上の軸、ロール: 前の軸で正が左へ傾く）
   const Vector3 motionTilt = {localVelY * actionConfig_.pitchStrength - railNoseUp,
@@ -302,10 +306,9 @@ void Player::Update() {
   transform_.rotate.y =
       LerpAngle(transform_.rotate.y, targetYaw, actionConfig_.yawLerp);
   // 角度を -π〜π に戻す
-  const float kFullTurn = 2.0f * std::numbers::pi_v<float>;
-  transform_.rotate.x = std::remainder(transform_.rotate.x, kFullTurn);
-  transform_.rotate.y = std::remainder(transform_.rotate.y, kFullTurn);
-  transform_.rotate.z = std::remainder(transform_.rotate.z, kFullTurn);
+  transform_.rotate.x = std::remainder(transform_.rotate.x, kTwoPi);
+  transform_.rotate.y = std::remainder(transform_.rotate.y, kTwoPi);
+  transform_.rotate.z = std::remainder(transform_.rotate.z, kTwoPi);
 
   UpdateTransform();
 
@@ -319,7 +322,7 @@ void Player::Update() {
     bool isRelease =
         input_->IsReleaseKey(DIK_SPACE) || input_->IsPadRelease(PadButton::A);
 
-    float deltaTime = 1.0f / 60.0f; // 固定フレームレート前提
+    float deltaTime = kFixedDeltaTime; // 固定フレームレート前提
 
     if (isTrigger) {
       attackState_ = AttackState::Pressing;
@@ -358,7 +361,8 @@ void Player::Update() {
   // ロックオンの更新処理
   if (lockOn_) {
     bool isLockOnMode = (attackState_ == AttackState::LockOn);
-    Vector2 rPos = reticleTunnel_ ? reticleTunnel_->Get2DPosition() : Vector2{640.0f, 360.0f};
+    Vector2 rPos = reticleTunnel_ ? reticleTunnel_->Get2DPosition()
+                                  : Vector2{WindowSystem::kClientCenterX, WindowSystem::kClientCenterY};
     lockOn_->Update(lockOnTargets_, camera_->GetViewProjectionMatrix(),
                     rPos, isLockOnMode, actionConfig_.lockOnRadius,
                     camera_->GetTranslate());
@@ -450,7 +454,7 @@ int Player::GetLockingCount() const {
 
 Vector2 Player::GetReticlePosition() const {
   return reticleTunnel_ ? reticleTunnel_->Get2DPosition()
-                        : Vector2{640.0f, 360.0f};
+                        : Vector2{WindowSystem::kClientCenterX, WindowSystem::kClientCenterY};
 }
 
 void Player::SpawnHomingBullet(BaseActor *target, int index, int totalCount,
@@ -551,7 +555,7 @@ void Player::FireNormalShot() {
 
   // 照準の奥深くを目標座標とすることで、交差して弾が外れるのを防ぐ
   // 弾の目標地点は「自機から」ではなく「カメラから」見たレティクルの延長線上で計算する
-  float distance = 1000.0f;
+  float distance = kAimRayDistance;
   Vector3 targetPos = CalcReticleAimPoint(GetReticleNdc(), distance);
 
   // 弾が向かう地点を決める
@@ -561,7 +565,7 @@ void Player::FireNormalShot() {
   targetPos = cameraPos + aimRayDir * config_.aimConvergenceDistance;
 
   Vector2 reticlePos = reticleTunnel_ ? reticleTunnel_->Get2DPosition()
-                                      : Vector2{640.0f, 360.0f};
+                                      : Vector2{WindowSystem::kClientCenterX, WindowSystem::kClientCenterY};
   Matrix4x4 viewProj = camera_->GetViewProjectionMatrix();
   float nearestDepth = (std::numeric_limits<float>::max)();
   std::vector<BaseActor *> aimTargets = lockOnTargets_;
@@ -577,7 +581,7 @@ void Player::FireNormalShot() {
       continue;
     }
     // 画面上でレティクルに重なっている相手のうち、いちばん手前の相手を狙う
-    Vector2 screenPos = WorldToScreen(enemyPos, viewProj, 1280.0f, 720.0f);
+    Vector2 screenPos = WorldToScreen(enemyPos, viewProj, WindowSystem::kClientWidthF, WindowSystem::kClientHeightF);
     float dx = screenPos.x - reticlePos.x;
     float dy = screenPos.y - reticlePos.y;
     if (dx * dx + dy * dy <= config_.aimAssistScreenRadius * config_.aimAssistScreenRadius &&
@@ -918,7 +922,7 @@ Vector2 Player::GetReticleNdc() const {
     return {0.0f, 0.0f};
   }
   const Vector2 screen = reticleTunnel_->Get2DPosition();
-  return {(screen.x / 1280.0f) * 2.0f - 1.0f, 1.0f - (screen.y / 720.0f) * 2.0f};
+  return {(screen.x / WindowSystem::kClientWidthF) * 2.0f - 1.0f, 1.0f - (screen.y / WindowSystem::kClientHeightF) * 2.0f};
 }
 
 Vector2 Player::CalcTargetFramingOffset(Vector2 ndc) const {
@@ -945,8 +949,9 @@ Vector2 Player::CalcTargetFramingOffset(Vector2 ndc) const {
 
 Vector3 Player::CalcReticleAimPoint(Vector2 ndc, float distance) const {
   // 画角 45 度・画面 1280x720 のとき、distance 先で画面の端に当たるずれ
-  const float maxMoveY = distance * std::tan(45.0f * 3.14159265f / 180.0f / 2.0f);
-  const float maxMoveX = maxMoveY * (1280.0f / 720.0f);
+  constexpr float kAimFovDeg = 45.0f;
+  const float maxMoveY = distance * std::tan(DegToRad(kAimFovDeg) * 0.5f);
+  const float maxMoveX = maxMoveY * WindowSystem::kClientAspectRatio;
   const ICamera::WorldAxes axes = camera_->GetWorldAxes();
   return axes.position + axes.forward * distance + axes.right * (ndc.x * maxMoveX) +
          axes.up * (ndc.y * maxMoveY);

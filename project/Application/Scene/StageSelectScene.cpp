@@ -1,4 +1,5 @@
 #include "StageSelectScene.h"
+#include "Core/GameTime.h"
 #include "Actor/DragonModel.h"
 #include "Camera/GameCamera.h"
 #include "Debug/DebugCamera.h"
@@ -30,6 +31,22 @@
 namespace {
 // 拠点の調整値のファイル
 const char *const kStageSelectConfigPath = "resources/config/StageSelectConfig.json";
+
+// いつもの昼の空
+const Vector3 kDayZenithColor = {0.04f, 0.24f, 0.74f}; // 昼の空の天頂の色
+const Vector3 kDayHorizonColor = {0.36f, 0.62f, 0.96f}; // 昼の空の地平線の色
+constexpr float kDaySunIntensity = 0.70f; // 昼の空の太陽の強さ
+constexpr float kDayCloudAmount = 0.6f; // 昼の空の雲量
+// ライト
+const Vector3 kDayLightDirection = {0.55f, -0.45f, 0.65f}; // ライトの向き（正規化前）
+constexpr float kDayLightIntensity = 1.05f; // 昼の空のときのライトの強さ
+// フォグ
+constexpr float kFogNearDist = 40.0f; // フォグがかかり始める距離
+constexpr float kFogFarDist = 300.0f; // フォグで完全に溶ける距離
+// 跳ねた瞬間のカメラの揺れ
+constexpr float kLeapShakeFreqX = 53.0f; // 横の揺れの角周波数（ラジアン/秒）
+constexpr float kLeapShakeFreqY = 71.0f; // 縦の揺れの角周波数（ラジアン/秒）
+constexpr float kLeapShakePhaseY = 1.3f; // 縦の揺れの位相のずれ（ラジアン）
 } // namespace
 
 StageSelectScene::StageSelectScene() = default;
@@ -302,14 +319,14 @@ void StageSelectScene::UpdateSky(const ICamera *activeCamera) {
   // タイトルの「昼」と同じ空。頭上に雲がかかるよう雲量はタイトルより多め
   // gloom_ の分だけ、ゲームオーバーから戻ったときの暗い空へ寄せる
   const Vector3 kZenith =
-      Lerp(Vector3{0.04f, 0.24f, 0.74f}, config_.gloomZenithColor, gloom_);
+      Lerp(kDayZenithColor, config_.gloomZenithColor, gloom_);
   const Vector3 kHorizon =
-      Lerp(Vector3{0.36f, 0.62f, 0.96f}, config_.gloomHorizonColor, gloom_);
+      Lerp(kDayHorizonColor, config_.gloomHorizonColor, gloom_);
   const Vector3 kSunDir = {-0.35f, 0.62f, 0.70f};
   const Vector3 kSunColor = {1.00f, 0.97f, 0.90f};
-  const float kSunIntensity = Lerp(0.70f, config_.gloomSunIntensity, gloom_);
-  const float kCloudAmount = Lerp(0.6f, config_.gloomCloudAmount, gloom_);
-  const float kSkyTimeStep = 1.0f / 60.0f;
+  const float kSunIntensity = Lerp(kDaySunIntensity, config_.gloomSunIntensity, gloom_);
+  const float kCloudAmount = Lerp(kDayCloudAmount, config_.gloomCloudAmount, gloom_);
+  const float kSkyTimeStep = kFixedDeltaTime;
 
   skyTimer_ += kSkyTimeStep;
   skybox_->SetCamera(activeCamera);
@@ -320,16 +337,16 @@ void StageSelectScene::UpdateSky(const ICamera *activeCamera) {
 
   // ライト：ライトとフォグは全シーン共通の設定なので、このシーンの値で毎フレーム上書きする
   if (auto *dl = engine_->GetObject3dRenderer()->GetDirectionalLightData()) {
-    dl->direction = Normalize({0.55f, -0.45f, 0.65f});
+    dl->direction = Normalize(kDayLightDirection);
     dl->color = {1.0f, 1.0f, 1.0f, 1.0f};
-    dl->intensity = Lerp(1.05f, config_.gloomLightIntensity, gloom_);
+    dl->intensity = Lerp(kDayLightIntensity, config_.gloomLightIntensity, gloom_);
   }
 
   // フォグ：地面の端を地平線の色に溶かして、空との境目を消す
   FogData fog;
   fog.color = Vector4(kHorizon.x, kHorizon.y, kHorizon.z, 1.0f);
-  fog.nearDist = 40.0f;
-  fog.farDist = 300.0f;
+  fog.nearDist = kFogNearDist;
+  fog.farDist = kFogFarDist;
   fog.enabled = 1.0f;
   engine_->GetObject3dRenderer()->SetFog(fog);
 
@@ -387,7 +404,7 @@ void StageSelectScene::StartLaunch(bool isRetry) {
 }
 
 void StageSelectScene::UpdateLaunch() {
-  const float kFrameSec = 1.0f / 60.0f;
+  const float kFrameSec = kFixedDeltaTime;
   launchTimer_ += kFrameSec;
 
   // メニュー：薄くして消す
@@ -462,8 +479,8 @@ void StageSelectScene::UpdateLaunch() {
     float shakeRemain =
         1.0f - (std::min)(flightTime / config_.leapShakeSec, 1.0f);
     float shakePower = config_.leapShake * shakeRemain * shakeRemain;
-    cameraPos += Vector3{std::sin(flightTime * 53.0f),
-                         std::sin(flightTime * 71.0f + 1.3f), 0.0f} *
+    cameraPos += Vector3{std::sin(flightTime * kLeapShakeFreqX),
+                         std::sin(flightTime * kLeapShakeFreqY + kLeapShakePhaseY), 0.0f} *
                  shakePower;
 
     //===========================

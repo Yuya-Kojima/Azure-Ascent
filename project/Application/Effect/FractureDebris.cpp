@@ -13,6 +13,13 @@ namespace {
 // 角速度の乱数のシード（実行ごとの再現性のため固定。爆発ごとには違う値が続けて出る）
 const uint32_t kRandomSeed = 1;
 
+// 割り算に使う秒数の下限（0 で割らないため、秒）
+constexpr float kMinDurationSec = 1e-3f;
+// 割れ目が開ききるまでの距離の下限（0 で割らないため、m）
+constexpr float kMinOpenWidth = 1e-3f;
+// 三角形 1 つの頂点の数
+constexpr size_t kTriangleVertexCount = 3;
+
 // 全爆発で共有する乱数（爆発のたびに作り直すと、毎回同じ回り方になってしまう）
 std::mt19937 &GetRandomEngine() {
   static std::mt19937 engine(kRandomSeed);
@@ -182,7 +189,7 @@ void FractureDebris::Hold(const Matrix4x4 &boxWorld, const Opening &opening) {
     const float distance =
         Length(TransformPoint(piece.localCenter, boxWorld) - opening.frontCenter);
     piece.openRate = std::clamp((opening.frontRadius - distance) /
-                                    (std::max)(opening.openWidth, 1e-3f),
+                                    (std::max)(opening.openWidth, kMinOpenWidth),
                                 0.0f, 1.0f);
     piece.position = TransformPoint(
         piece.localCenter + piece.localOutward * (opening.gap * piece.openRate), boxWorld);
@@ -266,13 +273,13 @@ void FractureDebris::UpdateBurning(Piece &piece) {
   // 割れ口を、放したときの光る色から冷めた色へ近づける
   if (piece.capObject && capGlowColor_) {
     const float cool =
-        std::clamp(releasedTime_ / (std::max)(burning.coolSeconds, 1e-3f), 0.0f, 1.0f);
+        std::clamp(releasedTime_ / (std::max)(burning.coolSeconds, kMinDurationSec), 0.0f, 1.0f);
     piece.capObject->SetColor(Lerp(*capGlowColor_, burning.cooledColor, cool));
   }
 
   // 炎と黒煙は燃え始めが一番多く、寿命の終わりへ 0 に減る
   const float remain =
-      std::clamp(1.0f - releasedTime_ / (std::max)(lifetime_, 1e-3f), 0.0f, 1.0f);
+      std::clamp(1.0f - releasedTime_ / (std::max)(lifetime_, kMinDurationSec), 0.0f, 1.0f);
   const Vector3 trailVelocity = piece.velocity * burning.trailInherit;
   piece.flameCarry += burning.flameRate * remain * kFixedDeltaTime;
   piece.smokeCarry += burning.smokeRate * remain * kFixedDeltaTime;
@@ -285,12 +292,12 @@ void FractureDebris::UpdateBurning(Piece &piece) {
 }
 
 Vector3 FractureDebris::PickCapPoint(const Piece &piece) const {
-  if (!piece.capShape || piece.capShape->indices.size() < 3) {
+  if (!piece.capShape || piece.capShape->indices.size() < kTriangleVertexCount) {
     return piece.position;
   }
   // 割れ口の三角形を 1 つ選び、三角形の中の点を選ぶ（破片の重心からの位置、元のモデルの大きさ）
   std::mt19937 &engine = GetRandomEngine();
-  const size_t triangleCount = piece.capShape->indices.size() / 3;
+  const size_t triangleCount = piece.capShape->indices.size() / kTriangleVertexCount;
   const size_t triangle = std::uniform_int_distribution<size_t>(0, triangleCount - 1)(engine);
   std::uniform_real_distribution<float> unit(0.0f, 1.0f);
   float u = unit(engine);
@@ -299,9 +306,9 @@ Vector3 FractureDebris::PickCapPoint(const Piece &piece) const {
     u = 1.0f - u;
     v = 1.0f - v;
   }
-  const Vector4 &a = piece.capShape->vertices[piece.capShape->indices[triangle * 3 + 0]].position;
-  const Vector4 &b = piece.capShape->vertices[piece.capShape->indices[triangle * 3 + 1]].position;
-  const Vector4 &c = piece.capShape->vertices[piece.capShape->indices[triangle * 3 + 2]].position;
+  const Vector4 &a = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 0]].position;
+  const Vector4 &b = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 1]].position;
+  const Vector4 &c = piece.capShape->vertices[piece.capShape->indices[triangle * kTriangleVertexCount + 2]].position;
   const Vector3 onCap = {a.x + (b.x - a.x) * u + (c.x - a.x) * v,
                          a.y + (b.y - a.y) * u + (c.y - a.y) * v,
                          a.z + (b.z - a.z) * u + (c.z - a.z) * v};

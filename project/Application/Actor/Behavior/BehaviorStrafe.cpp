@@ -1,10 +1,12 @@
 #include "BehaviorStrafe.h"
+#include "Core/GameTime.h"
 #include "Actor/Enemy.h"
 #include "Actor/Player.h"
 #include "Camera/RailCamera.h"
 #include "Actor/EnemyBullet.h"
 #include "Framework/ActorManager.h"
 #include "Framework/PrefabManager.h"
+#include "Math/MathUtil.h"
 #include <cmath>
 
 BehaviorStrafe::BehaviorStrafe() : stateTimer_(0.0f), shotTimer_(0) {}
@@ -13,7 +15,7 @@ BehaviorStrafe::BehaviorStrafe(Config config) : config_(config), stateTimer_(0.0
 void BehaviorStrafe::Update(Enemy* enemy) {
   if (!enemy) return;
 
-  stateTimer_ += 1.0f / 60.0f;
+  stateTimer_ += kFixedDeltaTime;
   shotTimer_++;
 
   auto camera = enemy->GetCamera();
@@ -26,12 +28,12 @@ void BehaviorStrafe::Update(Enemy* enemy) {
 
   // 横断方向の決定 (右からなら左へ、左からなら右へ)
   float direction = (spawnOffset.x > 0.0f) ? -1.0f : 1.0f;
-  float currentXOffset = spawnOffset.x + (direction * speed * aliveTime * 60.0f);
+  float currentXOffset = spawnOffset.x + (direction * speed * aliveTime * kFixedFps);
   
   enemy->GetTransform().translate = enemy->BaseToWorld({currentXOffset, spawnOffset.y, spawnOffset.z});
 
   // 正面（手前）を向かせる
-  enemy->GetTransform().rotate.y = 3.14159f; 
+  enemy->GetTransform().rotate.y = kPi; 
 
   // 射撃（手前に向かって弾をばらまく）
   if (shotTimer_ >= config_.fireIntervalFrames) {

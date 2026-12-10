@@ -71,8 +71,9 @@ void GpuTimer::ReadPendingResult() {
   if (FAILED(hr) || !timestamps) {
     return;
   }
+  constexpr double kMillisecondsPerSecond = 1000.0;
   const float latest = float(double(timestamps[1] - timestamps[0]) /
-                             double(frequency_) * 1000.0);
+                             double(frequency_) * kMillisecondsPerSecond);
   const D3D12_RANGE writtenRange = {0, 0};
   readbackResource_->Unmap(0, &writtenRange);
 

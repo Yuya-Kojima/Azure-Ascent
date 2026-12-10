@@ -10,6 +10,15 @@
 #include <numbers>
 
 //=========================
+// Constants
+//=========================
+
+inline constexpr float kPi = std::numbers::pi_v<float>;
+inline constexpr float kTwoPi = 2.0f * kPi;
+inline constexpr float kHalfPi = 0.5f * kPi;
+inline constexpr float kHalfCircleDegrees = 180.0f;
+
+//=========================
 // Vector3
 //=========================
 
@@ -70,7 +79,7 @@ inline float Progress(float time, float start, float duration) {
 
 // 角度の補間（差を -π〜π に丸めて、近い向きに回る）
 inline float LerpAngle(float a, float b, float t) {
-  float diff = std::remainder(b - a, 2.0f * std::numbers::pi_v<float>);
+  float diff = std::remainder(b - a, kTwoPi);
   return a + diff * t;
 }
 
@@ -295,7 +304,7 @@ inline Line2DTransform CalculateLine2DTransform(Vector2 p1, Vector2 p2, float th
 
 Matrix4x4 Transpose(const Matrix4x4 &matrix);
 
-static float DegToRad(float deg) { return deg * 3.14159265f / 180.0f; }
+static float DegToRad(float deg) { return deg * kPi / kHalfCircleDegrees; }
 
 //=========================
 // Easing
@@ -374,10 +383,24 @@ inline float IrregularWave(float time, float frequency, float offset) {
   const float kSecondRatio = 1.73f;  // 重ねる波の速さの倍率
   const float kSecondWeight = 0.4f;  // 重ねる波の割合
   const float kSecondOffset = 2.3f;  // 重ねる波の位置のずらし方の倍率
-  const float phase = 2.0f * 3.14159265f * frequency * time;
+  const float phase = kTwoPi * frequency * time;
   return (1.0f - kSecondWeight) * std::sin(phase + offset) +
          kSecondWeight *
              std::sin(kSecondRatio * phase + kSecondOffset * offset);
+}
+
+/// <summary>
+/// 3軸それぞれ異なる周波数・位相の sin で作るカメラ揺れベクトル（各成分 -1〜1）
+/// </summary>
+inline Vector3 IrregularShake3D(float time) {
+  constexpr float kFreqX = 53.0f;
+  constexpr float kFreqY = 71.0f;
+  constexpr float kFreqZ = 37.0f;
+  constexpr float kPhaseY = 1.3f;
+  constexpr float kPhaseZ = 0.7f;
+  return {std::sin(time * kFreqX),
+          std::sin(time * kFreqY + kPhaseY),
+          std::sin(time * kFreqZ + kPhaseZ)};
 }
 
 /// <summary>

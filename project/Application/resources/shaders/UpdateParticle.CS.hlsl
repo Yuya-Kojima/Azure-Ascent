@@ -34,9 +34,12 @@ void main(uint32_t3 DTid : SV_DispatchThreadID) {
             Particle particle = gParticles[particleIndex];
             float32_t dt = gPerFrame.deltaTime;
 
+            const float32_t kMinParticleWeight = 1e-4f; // 重さの0除算を防ぐ最小値
+            const float32_t kMinFadeLength = 1e-4f;     // フェード区間の0除算を防ぐ最小値
+
             // 速さ: 重力と、風との速さの差に比例する空気の抵抗を受ける
             // 抵抗 ÷ 重さ が、風の速さへ近づく割合（1/秒）。軽い粒ほど早く風に乗る
-            float32_t rate = gMotion.drag / max(particle.weight, 1e-4f);
+            float32_t rate = gMotion.drag / max(particle.weight, kMinParticleWeight);
             if (rate > 0.0f) {
                 // 重力と抵抗がつり合って落ち着く速さ（終端速度）
                 float32_t3 terminal = gMotion.wind + gMotion.gravity / rate;
@@ -62,7 +65,7 @@ void main(uint32_t3 DTid : SV_DispatchThreadID) {
             particle.scale = max(float32_t3(0.0f, 0.0f, 0.0f), scale * lerp(1.0f, particle.scaleEndRate, scaleProgress));
 
             // 透明度: fadeStart までは 1、そこから寿命の終わりで 0
-            float32_t fadeLength = max(1.0f - particle.fadeStart, 1e-4f);
+            float32_t fadeLength = max(1.0f - particle.fadeStart, kMinFadeLength);
             particle.color.a = 1.0f - saturate((ratio - particle.fadeStart) / fadeLength);
 
             // 寿命が尽きたかは時間で決め、尽きたら透明度を 0 にそろえる

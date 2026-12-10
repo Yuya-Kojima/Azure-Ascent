@@ -84,7 +84,7 @@ SkinCluster CreateSkinCluster(Dx12Core* dx12Core, SrvManager* srvManager, const 
     skinCluster.skinnedVertexBufferView.StrideInBytes = sizeof(Model::VertexData);
 
     // 11. SkinningInformation (CBV) を作成 (256バイトアラインメント)
-    UINT cbvSize = (sizeof(SkinningInformation) + 255) & ~255;
+    UINT cbvSize = AlignConstantBufferSize(sizeof(SkinningInformation));
     skinCluster.skinningInformationResource = dx12Core->CreateBufferResource(cbvSize);
     SkinningInformation* mappedInfo = nullptr;
     skinCluster.skinningInformationResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfo));

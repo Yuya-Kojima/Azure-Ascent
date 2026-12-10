@@ -47,6 +47,19 @@ static const float kRimLightFirstStep = 0.5;
 
 // 前へ散る光の偏り（Henyey-Greenstein の g）
 static const float kForwardScatterG = 0.6;
+// 確認用表示モード（C++ 側の debugView の番号の並びと同じ）
+static const int kDebugViewSunOnly = 1;     // 太陽の光だけ
+static const int kDebugViewAmbientOnly = 2; // 環境光だけ
+static const int kDebugViewDensityOnly = 3; // 濃さだけ
+static const int kDebugViewStepCount = 4;   // 濃さを測った回数
+// 0除算・無限遠・微小値の定数
+static const float kMinPhaseDenom = 1e-4;     // 位相関数の分母の最小値
+static const float kMinCloudParam = 1e-3;     // 雲の厚み・振幅パラメータの最小値
+static const float kMinRayVertical = 1e-5;    // 水平視線とみなす rayDir.y のしきい値
+static const float kMinApproachSlope = 1e-4;  // 上面スキップ計算の分母の最小値
+static const float kFarRayDistance = 1e9;     // 背景・上限なしのレイ最大距離
+static const float kDebugExhaustedRed = 4.0;  // ステップ上限到達時の赤表示輝度
+static const float kDebugStepScale = 2.0;     // ステップ回数表示の明るさ倍率
 
 // 雲の色の値（視線の向きごとに、晴れの円の内外で変わる）
 struct CloudTint {
@@ -58,7 +71,7 @@ struct CloudTint {
 // Henyey-Greenstein の位相関数を、全方向へ同じに散るときを 1 として表した値
 float HenyeyGreenstein(float cosTheta, float g) {
 	float g2 = g * g;
-	return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4), 1.5);
+	return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * cosTheta, kMinPhaseDenom), 1.5);
 }
 
 // 画素ごとに 0〜1 の値（Interleaved Gradient Noise）
@@ -104,16 +117,16 @@ float3 InScatteredLight(float3 p, float sampleDensity, float top, float3 rayDir,
 	float3 sun = gDirectionalLight.color.rgb * gDirectionalLight.intensity * sunEnergy;
 
 	// 上下の環境光：上の面が高い所ほど空の色、低い所（谷・層の中）ほど照り返しの色で暗い
-	float amplitude = max(gCloudSea.amplitude, 1e-3);
+	float amplitude = max(gCloudSea.amplitude, kMinCloudParam);
 	float heightRatio = saturate((p.y - (gCloudSea.height - amplitude)) / (2.0 * amplitude));
 	float3 ambient = lerp(gDirectionalLight.groundAmbient.rgb, gDirectionalLight.skyAmbient.rgb, 0.5 + 0.5 * heightRatio);
 	ambient *= 1.0 - tint.valleyDarkness * (1.0 - heightRatio);
 
-	if (gCloudSea.debugView == 1) {
+	if (gCloudSea.debugView == kDebugViewSunOnly) {
 		ambient = 0.0;
-	} else if (gCloudSea.debugView == 2) {
+	} else if (gCloudSea.debugView == kDebugViewAmbientOnly) {
 		sun = 0.0;
-	} else if (gCloudSea.debugView == 3) {
+	} else if (gCloudSea.debugView == kDebugViewDensityOnly) {
 		return float3(1.0, 1.0, 1.0);
 	}
 
@@ -135,7 +148,7 @@ float3 InScatteredLight(float3 p, float sampleDensity, float top, float3 rayDir,
 		float rimDepth = LightOpticalDepth(p, toRim, maxTop, kRimLightSteps, kRimLightFirstStep);
 		float rimCos = dot(gDirectionalLight.backRimDirection, -rayDir);
 		float rimG = saturate(1.0 - 1.0 / max(gCloudSea.rimPower, 1.0));
-		float nearTop = exp(-max(top - p.y, 0.0) / max(gCloudSea.edgeSoftness, 1e-3));
+		float nearTop = exp(-max(top - p.y, 0.0) / max(gCloudSea.edgeSoftness, kMinCloudParam));
 		light += gDirectionalLight.backRimColor.rgb * gCloudSea.rimStrength * HenyeyGreenstein(rimCos, rimG) * exp(-rimDepth) * nearTop;
 	}
 	return light;
@@ -172,14 +185,14 @@ PixelShaderOutput main(VertexShaderOutput input) {
 	// 物があればその手前まで（空は深度 1 のまま）
 	float depth = gDepth.Load(int3(fullPixel, 0));
 	bool hitObject = depth < 1.0;
-	float objectDistance = hitObject ? length(ReconstructWorldPosition(ndc, depth) - cameraPosition) : 1e9;
+	float objectDistance = hitObject ? length(ReconstructWorldPosition(ndc, depth) - cameraPosition) : kFarRayDistance;
 
 	// 層（底〜上の面の一番高い所）の中を通る区間
 	float maxTop = CloudSeaMaxTopHeight();
 	float bottom = CloudSeaBottomHeight();
 	float tStart = 0.0;
-	float tEnd = 1e9;
-	if (abs(rayDir.y) > 1e-5) {
+	float tEnd = kFarRayDistance;
+	if (abs(rayDir.y) > kMinRayVertical) {
 		float tBottom = (bottom - cameraPosition.y) / rayDir.y;
 		float tTop = (maxTop - cameraPosition.y) / rayDir.y;
 		tStart = max(min(tBottom, tTop), 0.0);
@@ -188,7 +201,7 @@ PixelShaderOutput main(VertexShaderOutput input) {
 		tEnd = 0.0;
 	}
 	// 霧の距離より遠くは描かない
-	float fogFar = gFog.enabled != 0.0 ? gFog.farDist : 1e9;
+	float fogFar = gFog.enabled != 0.0 ? gFog.farDist : kFarRayDistance;
 	tEnd = min(tEnd, min(objectDistance, fogFar));
 
 	float3 scattered = 0.0;
@@ -204,7 +217,7 @@ PixelShaderOutput main(VertexShaderOutput input) {
 		// 上の面より上：上の面に届きうる所まで一気に進む（上の面を kMinStep より深く越えない）
 		if (p.y > top) {
 			float approach = max(-rayDir.y, 0.0) + kMaxTopSlope * length(rayDir.xz);
-			t += max((p.y - top) / max(approach, 1e-4), kMinStep);
+			t += max((p.y - top) / max(approach, kMinApproachSlope), kMinStep);
 			continue;
 		}
 
@@ -237,10 +250,10 @@ PixelShaderOutput main(VertexShaderOutput input) {
 	}
 
 	// 調べるための表示：濃さを測った回数を白黒で、上限で打ち切った所を赤で出す
-	if (gCloudSea.debugView == 4) {
+	if (gCloudSea.debugView == kDebugViewStepCount) {
 		bool exhausted = stepCount >= kMaxSteps && t < tEnd && transmittance >= kMinTransmittance;
 		float ratio = float(stepCount) / float(kMaxSteps);
-		output.color = float4(exhausted ? float3(4.0, 0.0, 0.0) : float3(ratio, ratio, ratio) * 2.0, 0.0);
+		output.color = float4(exhausted ? float3(kDebugExhaustedRed, 0.0, 0.0) : float3(ratio, ratio, ratio) * kDebugStepScale, 0.0);
 		return output;
 	}
 

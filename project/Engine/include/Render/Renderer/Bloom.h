@@ -26,6 +26,13 @@ public:
   float GetSigma() const { return sigma_; }
 
 private:
+  // 抜き出し・ぼかしで共通のルートシグネチャの番号
+  enum RootParameter : uint32_t {
+    kRootParams_ = 0, // ブルームの値（b0）
+    kRootSource_ = 1, // 元の絵（t0、表）
+    kRootParameterCount_ = 2,
+  };
+
   // 中間テクスチャ
   std::unique_ptr<RenderTexture> luminanceTexture_;
   std::unique_ptr<RenderTexture> blurXTexture_;
@@ -34,8 +41,8 @@ private:
   float threshold_ = 0.8f;
   float sigma_ = 5.0f;
   
-  uint32_t width_ = 1280;
-  uint32_t height_ = 720;
+  uint32_t width_ = 0;
+  uint32_t height_ = 0;
 
   // 定数バッファの構造体
   struct ExtractData {

@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Audio/SoundManager.h"
 #include "Core/EngineBase.h"
 #include "Math/MathUtil.h"
@@ -123,7 +124,7 @@ private: // メンバ変数(ゲーム用)
   // 開始の合図（操作開始の瞬間に鳴らすドラゴンの吠え声）の音量
   static constexpr float kRoarSeVolume_ = 1.0f;
   // 羽ばたきを進める1フレームの時間（秒）
-  static constexpr float kWingDeltaTime_ = 1.0f / 60.0f;
+  static constexpr float kWingDeltaTime_ = kFixedDeltaTime;
 
   // ゲームオーバーの空中の演出
   std::unique_ptr<GameOverSequence> gameOverSequence_;

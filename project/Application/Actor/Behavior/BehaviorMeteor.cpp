@@ -1,4 +1,5 @@
 #include "BehaviorMeteor.h"
+#include "Core/GameTime.h"
 #include "Actor/Enemy.h"
 #include "Actor/Player.h"
 #include "Camera/RailCamera.h"
@@ -11,7 +12,7 @@ BehaviorMeteor::BehaviorMeteor(Config config) : config_(config), stateTimer_(0.0
 void BehaviorMeteor::Update(Enemy* enemy) {
   if (!enemy) return;
 
-  stateTimer_ += 1.0f / 60.0f;
+  stateTimer_ += kFixedDeltaTime;
 
   auto camera = enemy->GetCamera();
   auto player = enemy->GetPlayer();
@@ -49,7 +50,8 @@ void BehaviorMeteor::Update(Enemy* enemy) {
       stateTimer_ = 0.0f;
       
       // 突撃速度の計算
-      if (Length(dirToPlayer) > 0.001f) {
+      constexpr float kMinDirectionLength = 0.001f; // 向きとして扱える最小の長さ
+      if (Length(dirToPlayer) > kMinDirectionLength) {
         float chargeSpeed = enemy->GetSpeed() * config_.chargeSpeedScale;
         chargeVelocity_ = Normalize(dirToPlayer) * chargeSpeed;
       }

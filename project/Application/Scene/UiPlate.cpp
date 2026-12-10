@@ -1,4 +1,5 @@
 #include "UiPlate.h"
+#include "Core/WindowSystem.h"
 #include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
 #include "Sprite/Sprite.h"
@@ -6,7 +7,7 @@
 namespace {
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-const float kScreenWidth = 1280.0f; // 画面の幅（px）。板の右端
+const float kScreenWidth = WindowSystem::kClientWidthF; // 画面の幅（px）。板の右端
 
 /// <summary>
 /// UI の後ろの板の調整値（resources/config/UiPlateConfig.json）

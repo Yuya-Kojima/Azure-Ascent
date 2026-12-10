@@ -3,11 +3,16 @@
 #include "Actor/BossBit.h"
 #include "Actor/BossConfig.h"
 
+namespace {
+constexpr int kCoreHp = 99999;          // コアの体力（実質的に死なない値）
+constexpr int kCoreHitFlashFrames = 10; // 被弾時に白く点滅させる長さ（フレーム）
+} // namespace
+
 void BossCore::Initialize() {
   Enemy::Initialize();
   
   // コア自身は死なない（ボス本体が死ねば消滅する）
-  SetHP(99999);
+  SetHP(kCoreHp);
   
   // 初期状態では装甲に守られているためロックオン不可にする
   lockable_ = false;
@@ -59,5 +64,5 @@ void BossCore::TakeDamage(int damage, bool isSelfDestruct) {
   }
   
   // 攻撃が当たったフィードバックとして白く点滅させる（フレーム数で指定）
-  StartHitFlash(10);
+  StartHitFlash(kCoreHitFlashFrames);
 }

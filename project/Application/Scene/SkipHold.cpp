@@ -1,4 +1,5 @@
 #include "SkipHold.h"
+#include "Core/GameTime.h"
 #include "Core/WindowSystem.h"
 #include "Framework/MenuInput.h"
 #include "Sprite/Sprite.h"
@@ -10,7 +11,7 @@
 
 namespace {
 // 1フレームの時間（秒）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 // 文字の画像の端から文字までの余白（px）。make_intro_text.py のぼかし半径 4 の 3 倍
 const float kTextPadPx = 12.0f;
 // UV は画像全体をそのまま使う
@@ -124,8 +125,8 @@ void SkipHold::DrawImGui() {
   ImGui::DragFloat("Fade In Sec", &fadeInSec_, 0.01f, 0.01f, 1.0f);
   ImGui::DragFloat("Fade Out Sec", &fadeOutSec_, 0.01f, 0.01f, 1.0f);
   ImGui::DragFloat("Linger Sec", &lingerSec_, 0.01f, 0.0f, 5.0f);
-  ImGui::DragFloat("Margin Right", &marginRight_, 1.0f, 0.0f, 640.0f);
-  ImGui::DragFloat("Margin Bottom", &marginBottom_, 1.0f, 0.0f, 360.0f);
+  ImGui::DragFloat("Margin Right", &marginRight_, 1.0f, 0.0f, WindowSystem::kClientCenterX);
+  ImGui::DragFloat("Margin Bottom", &marginBottom_, 1.0f, 0.0f, WindowSystem::kClientCenterY);
   ImGui::DragFloat("Line Gap", &lineGap_, 0.5f, 0.0f, 40.0f);
   ImGui::DragFloat("Line Thickness", &lineThickness_, 0.1f, 0.5f, 10.0f);
   ImGui::DragFloat("Track Alpha", &trackAlpha_, 0.01f, 0.0f, 1.0f);

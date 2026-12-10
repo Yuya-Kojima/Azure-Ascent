@@ -18,9 +18,29 @@ const float kGravity = 9.8f;
 const float kMinTurnSpeed = 1.0f;
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
+// 度をラジアンに直す倍率
+constexpr float kRadPerDeg = kPi / kHalfCircleDegrees;
+// ラジアンを度に直す倍率
+constexpr float kDegPerRad = kHalfCircleDegrees / kPi;
+// 旋回半径を求めるときの傾きの最小値（ラジアン。0 で割らない）
+constexpr float kMinBankForRadius = 0.01f;
+// 通り過ぎたと見なす近さ（届いたと見なす半径の倍率）
+constexpr float kPassCheckRadiusScale = 3.0f;
+// 割り算で 0 で割らないための最小値
+constexpr float kDivEpsilon = 0.001f;
+// 水平の長さで割るときの最小値
+constexpr float kHorizontalEpsilon = 0.0001f;
+// 画面の枠の角の数
+constexpr int kFrameCornerCount = 4;
+// 画面の外にいる場所の分類（outWhere の番号）
+constexpr int kOutBehindCamera = 0; // カメラの後ろ
+constexpr int kOutLeft = 1;         // 左の外
+constexpr int kOutRight = 2;        // 右の外
+constexpr int kOutAbove = 3;        // 上の外
+constexpr int kOutBelow = 4;        // 下の外
 
 float WrapAngle(float angle) {
-  return std::remainder(angle, 2.0f * std::numbers::pi_v<float>);
+  return std::remainder(angle, kTwoPi);
 }
 
 float Uniform(std::mt19937 &random, float min, float max) {
@@ -33,9 +53,8 @@ void ClearFlight::Reset(const Vector3 &cameraPos, const Vector3 &right,
                         const Vector3 &sunDir, float fovY) {
   cameraPos_ = cameraPos;
   // 止まった画面の上下・左右の半分の角度（画面の横と縦の比から）
-  const float toDegrees = 180.0f / std::numbers::pi_v<float>;
-  const float aspect = float(WindowSystem::kClientWidth) /
-                       float(WindowSystem::kClientHeight);
+  const float toDegrees = kDegPerRad;
+  const float aspect = WindowSystem::kClientAspectRatio;
   const float tanHalfPitch = std::tan(fovY * 0.5f);
   frameHalfPitchDeg_ = std::atan(tanHalfPitch) * toDegrees;
   frameHalfYawDeg_ = std::atan(tanHalfPitch * aspect) * toDegrees;
@@ -88,7 +107,7 @@ Vector3 ClearFlight::Direction() const {
 
 float ClearFlight::TurnRadius() const {
   // 釣り合った旋回：半径 = 速さ² / (重さの加速 × tan(傾き))
-  const float tanBank = std::tan((std::max)(maxBank_, 0.01f));
+  const float tanBank = std::tan((std::max)(maxBank_, kMinBankForRadius));
   return speed_ * speed_ / (kGravity * tanBank);
 }
 
@@ -97,7 +116,7 @@ Vector3 ClearFlight::GetRotation() const {
   float roll = 0.0f;
   if (rollTimer_ >= 0.0f && rollSec_ > 0.0f) {
     const float t = std::clamp(rollTimer_ / rollSec_, 0.0f, 1.0f);
-    roll = rollSide_ * 2.0f * std::numbers::pi_v<float> * EaseInOutCubic(t);
+    roll = rollSide_ * kTwoPi * EaseInOutCubic(t);
   }
   // モデルの x 回転は下向きが正
   // 減速の間は、進む向きより体を brakePitch_ だけ起こす
@@ -130,11 +149,11 @@ void ClearFlight::Step(float dt) {
   const Vector3 toTarget = target_ - position_;
   const float distance = Length(toTarget);
   // 通り過ぎた：近くで、点が前から passAngleDeg_ より横・後ろにある（自由に飛ぶ間。決まった経路は真横より後ろ）
-  const float toRadians = std::numbers::pi_v<float> / 180.0f;
+  const float toRadians = kRadPerDeg;
   const float passDot = waypoint_ == Waypoint::Wander
                             ? std::cos(passAngleDeg_ * toRadians)
                             : 0.0f;
-  const bool passed = distance < reachRadius_ * 3.0f &&
+  const bool passed = distance < reachRadius_ * kPassCheckRadiusScale &&
                       Dot(toTarget, Direction()) < passDot * distance;
   const bool arrived =
       distance < reachRadius_ || passed || targetTimer_ > targetTimeout_;
@@ -179,6 +198,7 @@ void ClearFlight::DrawDebugLines(LineRenderer &lines) const {
   const Vector4 kBoardColor = {1.0f, 0.5f, 0.0f, 1.0f};
   const float kTargetSize = 1.5f;  // 行き先の印の腕の長さ（m）
   const float kFrameDepth = 35.0f; // 画面の枠を描く奥行き（m）
+  const Vector4 kToTargetColor = {1.0f, 0.4f, 0.4f, 1.0f}; // 今の位置から行き先への線の色
 
   // 通った跡と、今の位置から行き先へ
   for (size_t i = 1; i < trail_.size(); ++i) {
@@ -187,7 +207,7 @@ void ClearFlight::DrawDebugLines(LineRenderer &lines) const {
   if (!trail_.empty()) {
     lines.DrawLine(trail_.back(), position_, kTrailColor);
   }
-  lines.DrawLine(position_, target_, {1.0f, 0.4f, 0.4f, 1.0f});
+  lines.DrawLine(position_, target_, kToTargetColor);
   lines.DrawLine(target_ - Vector3{kTargetSize, 0.0f, 0.0f},
                  target_ + Vector3{kTargetSize, 0.0f, 0.0f}, kTargetColor);
   lines.DrawLine(target_ - Vector3{0.0f, kTargetSize, 0.0f},
@@ -199,7 +219,7 @@ void ClearFlight::DrawDebugLines(LineRenderer &lines) const {
   if (!hasResultLook_) {
     return;
   }
-  const float toRadians = std::numbers::pi_v<float> / 180.0f;
+  const float toRadians = kRadPerDeg;
   const Vector3 right = Normalize(Cross(kWorldUp, resultLook_));
   const Vector3 up = Cross(resultLook_, right);
   const float halfWidth = kFrameDepth * std::tan(frameHalfYawDeg_ * toRadians);
@@ -208,10 +228,10 @@ void ClearFlight::DrawDebugLines(LineRenderer &lines) const {
   auto corner = [&](float x, float y) {
     return center + right * (halfWidth * x) + up * (halfHeight * y);
   };
-  const Vector3 corners[4] = {corner(-1.0f, -1.0f), corner(1.0f, -1.0f),
+  const Vector3 corners[kFrameCornerCount] = {corner(-1.0f, -1.0f), corner(1.0f, -1.0f),
                               corner(1.0f, 1.0f), corner(-1.0f, 1.0f)};
-  for (int i = 0; i < 4; ++i) {
-    lines.DrawLine(corners[i], corners[(i + 1) % 4], kFrameColor);
+  for (int i = 0; i < kFrameCornerCount; ++i) {
+    lines.DrawLine(corners[i], corners[(i + 1) % kFrameCornerCount], kFrameColor);
     lines.DrawLine(cameraPos_, corners[i], kFrameColor);
   }
   lines.DrawLine(corner(boardLeftNdc_, -1.0f), corner(boardLeftNdc_, 1.0f),
@@ -221,7 +241,7 @@ void ClearFlight::DrawDebugLines(LineRenderer &lines) const {
 void ClearFlight::StepResultStats(float dt) {
   ResultStats &stats = resultStats_;
   stats.total += dt;
-  const float toRadians = std::numbers::pi_v<float> / 180.0f;
+  const float toRadians = kRadPerDeg;
   const Vector3 toPosition = position_ - cameraPos_;
   const float depth = Dot(toPosition, resultLook_);
   // 画面の横の位置（-1: 左端 〜 1: 右端）。板の左端より右なら板の裏
@@ -241,7 +261,7 @@ void ClearFlight::StepResultStats(float dt) {
   if (!isInFrame) {
     stats.legOut[resultLeg_] += dt;
     // どちらの外か：カメラの後ろ、または画面の端からはみ出した割合が大きい方
-    int where = 0;
+    int where = kOutBehindCamera;
     if (depth > 0.0f) {
       const Vector3 right = Normalize(Cross(kWorldUp, resultLook_));
       const Vector3 up = Cross(resultLook_, right);
@@ -250,9 +270,9 @@ void ClearFlight::StepResultStats(float dt) {
       const float screenY = Dot(toPosition, up) / depth /
                             std::tan(frameHalfPitchDeg_ * toRadians);
       if (std::abs(screenX) >= std::abs(screenY)) {
-        where = screenX < 0.0f ? 1 : 2;
+        where = screenX < 0.0f ? kOutLeft : kOutRight;
       } else {
-        where = screenY > 0.0f ? 3 : 4;
+        where = screenY > 0.0f ? kOutAbove : kOutBelow;
       }
     }
     stats.outWhere[where] += dt;
@@ -266,7 +286,7 @@ void ClearFlight::StepResultStats(float dt) {
   // 映る大きさ：ドラゴンの大きさ ÷ その奥行きで画面の高さに入る長さ
   const float screenHeight =
       2.0f * depth * std::tan(frameHalfPitchDeg_ * toRadians);
-  const float ratio = measureSpan_ / (std::max)(screenHeight, 0.001f);
+  const float ratio = measureSpan_ / (std::max)(screenHeight, kDivEpsilon);
   if (ratio >= largeRatio_) {
     stats.largeSec += dt;
   } else if (ratio >= smallRatio_) {
@@ -357,7 +377,7 @@ Vector3 ClearFlight::PickPointInBand(Band band, float side) {
                        Uniform(random_, nearForward_.x, nearForward_.y)});
   }
   // 中・遠く：カメラの元の向きから side の側へ 0〜spreadYawDeg_ 度ずらし、見上げる角度を選ぶ
-  const float toRadians = std::numbers::pi_v<float> / 180.0f;
+  const float toRadians = kRadPerDeg;
   const float baseYaw = std::atan2(baseLook_.x, baseLook_.z);
   const float yaw =
       baseYaw + side * Uniform(random_, 0.0f, spreadYawDeg_) * toRadians;
@@ -387,7 +407,7 @@ bool ClearFlight::IsInFrame(const Vector3 &position, const Vector3 &look) const 
   if (depth <= 0.0f) {
     return false;
   }
-  const float toRadians = std::numbers::pi_v<float> / 180.0f;
+  const float toRadians = kRadPerDeg;
   return std::abs(Dot(toPosition, right)) / depth <
              std::tan(frameHalfYawDeg_ * toRadians) &&
          std::abs(Dot(toPosition, up)) / depth <
@@ -437,7 +457,7 @@ Vector3 ClearFlight::MakeResultCandidate(ResultLeg &leg) {
                        Uniform(random_, nearForward_.x, nearForward_.y)});
   }
   // 止まった画面を左右・上へ広げた範囲のどこか（高さは resultMaxHeight_ まで）
-  const float toDegrees = 180.0f / std::numbers::pi_v<float>;
+  const float toDegrees = kDegPerRad;
   const float lookPitchDeg =
       std::asin(std::clamp(resultLook_.y, -1.0f, 1.0f)) * toDegrees;
   const float yawRange = frameHalfYawDeg_ + resultYawMarginDeg_;
@@ -463,7 +483,7 @@ float ClearFlight::ResultCandidateWeight(const Vector3 &candidate) const {
   for (size_t i = trail_.size() - recentCount; i < trail_.size(); i += kStride) {
     nearest = (std::min)(nearest, Length(trail_[i] - candidate));
   }
-  const float away = std::clamp(nearest / (std::max)(recentRadius_, 0.001f), 0.0f, 1.0f);
+  const float away = std::clamp(nearest / (std::max)(recentRadius_, kDivEpsilon), 0.0f, 1.0f);
   float weight = Lerp(recentMinWeight_, 1.0f, away * away);
 
   //===========================
@@ -482,7 +502,7 @@ float ClearFlight::ResultCandidateWeight(const Vector3 &candidate) const {
 
 Vector3 ClearFlight::FromResultView(float yawDeg, float elevationDeg,
                                     float distance) const {
-  const float toRadians = std::numbers::pi_v<float> / 180.0f;
+  const float toRadians = kRadPerDeg;
   const float yaw = std::atan2(resultLook_.x, resultLook_.z) + yawDeg * toRadians;
   const Vector3 horizontal = {std::sin(yaw), 0.0f, std::cos(yaw)};
   return cameraPos_ + horizontal * distance +
@@ -497,7 +517,7 @@ bool ClearFlight::ToResultScreen(const Vector3 &position, Vector2 &screen) const
   if (depth <= 0.0f) {
     return false;
   }
-  const float toRadians = std::numbers::pi_v<float> / 180.0f;
+  const float toRadians = kRadPerDeg;
   screen = {Dot(toPosition, right) / depth / std::tan(frameHalfYawDeg_ * toRadians),
             Dot(toPosition, up) / depth / std::tan(frameHalfPitchDeg_ * toRadians)};
   return true;
@@ -507,17 +527,20 @@ void ClearFlight::StepSteering(float dt) {
   const Vector3 toTarget = target_ - position_;
   const float horizontal =
       std::sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+  constexpr float kSpreadYawGain = 0.3f;
+  constexpr float kFloorMinPitch = 0.1f;
+
   float targetPitch = std::atan2(toTarget.y, horizontal);
   float yawGain = 1.0f;
   if (spreadTimer_ > 0.0f) {
     // 翼を広げて浮く間は、水平へ戻しながらゆるく曲がる
     targetPitch = 0.0f;
-    yawGain = 0.3f;
+    yawGain = kSpreadYawGain;
   }
   // 床に近いときは下を向かない
   const float floorY = cameraPos_.y + floorOffset_;
   if (position_.y < floorY + floorMargin_) {
-    targetPitch = (std::max)(targetPitch, 0.1f);
+    targetPitch = (std::max)(targetPitch, kFloorMinPitch);
   }
 
   //===========================
@@ -554,12 +577,12 @@ void ClearFlight::StepSpeed(float dt) {
   //===========================
   float wantBrake = 0.0f;
   if (waypoint_ == Waypoint::Wander && spreadTimer_ <= 0.0f) {
-    const float toDegrees = 180.0f / std::numbers::pi_v<float>;
+    const float toDegrees = kDegPerRad;
     const Vector3 toTarget = Normalize(target_ - position_);
     const float angleDeg =
         std::acos(std::clamp(Dot(direction, toTarget), -1.0f, 1.0f)) * toDegrees;
     wantBrake = std::clamp((angleDeg - brakeStartDeg_) /
-                               (std::max)(brakeFullDeg_ - brakeStartDeg_, 0.001f),
+                               (std::max)(brakeFullDeg_ - brakeStartDeg_, kDivEpsilon),
                            0.0f, 1.0f);
   }
   brake_ += (wantBrake - brake_) * std::clamp(dt / brakeLag_, 0.0f, 1.0f);
@@ -628,7 +651,7 @@ void ClearFlight::StepCamera(float dt) {
   //===========================
   if (IsResultShown()) {
     if (!hasResultLook_) {
-      const float toRadians = std::numbers::pi_v<float> / 180.0f;
+      const float toRadians = kRadPerDeg;
       const float yaw = std::atan2(baseLook_.x, baseLook_.z) +
                         resultYawOffsetDeg_ * toRadians;
       const float pitch = std::asin(std::clamp(baseLook_.y, -1.0f, 1.0f)) +
@@ -639,7 +662,7 @@ void ClearFlight::StepCamera(float dt) {
       hasResultLook_ = true;
     }
     const float settle = EaseInOutCubic(std::clamp(
-        (time_ - resultTime_) / (std::max)(settleSec_, 0.001f), 0.0f, 1.0f));
+        (time_ - resultTime_) / (std::max)(settleSec_, kDivEpsilon), 0.0f, 1.0f));
     lookDir_ = Normalize(Lerp(resultStartLook_, resultLook_, settle));
     return;
   }
@@ -656,14 +679,14 @@ void ClearFlight::StepCamera(float dt) {
   const float minY = std::sin(minLookPitch_);
   if (want.y < minY) {
     const float horizontal = std::sqrt(want.x * want.x + want.z * want.z);
-    const float scale = std::sqrt(1.0f - minY * minY) / (std::max)(horizontal, 0.0001f);
+    const float scale = std::sqrt(1.0f - minY * minY) / (std::max)(horizontal, kHorizontalEpsilon);
     want = {want.x * scale, minY, want.z * scale};
   }
 
   //===========================
   // 遅れて向き、向きを変える速さは maxCameraRate_ まで（速いと追いつけずに外れる）
   //===========================
-  const float blend = 1.0f - std::exp(-dt / (std::max)(cameraLag_, 0.001f));
+  const float blend = 1.0f - std::exp(-dt / (std::max)(cameraLag_, kDivEpsilon));
   Vector3 next = Normalize(lookDir_ + (want - lookDir_) * blend);
   const float angle = std::acos(std::clamp(Dot(lookDir_, next), -1.0f, 1.0f));
   const float maxAngle = maxCameraRate_ * dt;
@@ -902,7 +925,7 @@ void ClearFlight::DrawImGui() {
   }
   if (ImGui::TreeNode("Result Stats")) {
     const ResultStats &stats = resultStats_;
-    const float total = (std::max)(stats.total, 0.001f);
+    const float total = (std::max)(stats.total, kDivEpsilon);
     const float inFrame = stats.largeSec + stats.mediumSec + stats.smallSec;
     ImGui::Text("Time %.1f s", stats.total);
     ImGui::Text("Visible %3.0f%%  (Large %3.0f%%  Medium %3.0f%%  Small %3.0f%%)",
@@ -918,8 +941,9 @@ void ClearFlight::DrawImGui() {
                   stats.legBoard[i], stats.legOut[i]);
     }
     ImGui::Text("Out: Behind Cam %.1fs  Left %.1fs  Right %.1fs  Above %.1fs  Below %.1fs",
-                stats.outWhere[0], stats.outWhere[1], stats.outWhere[2],
-                stats.outWhere[3], stats.outWhere[4]);
+                stats.outWhere[kOutBehindCamera], stats.outWhere[kOutLeft],
+                stats.outWhere[kOutRight], stats.outWhere[kOutAbove],
+                stats.outWhere[kOutBelow]);
     if (ImGui::Button("Reset Stats")) {
       resultStats_ = {};
     }

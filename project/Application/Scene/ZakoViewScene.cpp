@@ -1,4 +1,6 @@
 #include "ZakoViewScene.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Framework/JsonFile.h"
 #include "Actor/Enemy.h"
 #include "Actor/EnemyLights.h"
@@ -32,9 +34,9 @@ const char *const kEyePrefab = "ZakoEye";
 const char *const kArrowPrefab = "ZakoArrow";
 
 // ゲームのカメラ（RailCamera）と同じ縦の画角
-const float kFovY = 45.0f * (std::numbers::pi_v<float> / 180.0f);
+const float kFovY = 45.0f * (std::numbers::pi_v<float> / kHalfCircleDegrees);
 // 画面の縦のピクセル数
-const float kScreenHeight = 720.0f;
+const float kScreenHeight = WindowSystem::kClientHeightF;
 // 敵の大きさ（いちばん長い辺）
 const float kEnemySize = 6.0f;
 // 画面での大きさのスライダーの範囲（ピクセル）
@@ -67,13 +69,17 @@ const std::array<BackdropPreset, 3> kBackdropPresets = {{
 }};
 
 // 向きの角度
-const float kPi = std::numbers::pi_v<float>;
 // B を回し続けるときの回る速さ（ラジアン/秒）と、少し上から見る傾き
 const float kSpinSpeed = 0.6f;
 const float kSpinPitch = -0.35f;
 // B を斜めから見るときの傾きと向き
 const float kAngledPitch = -0.5f;
 const float kAngledYaw = 0.75f * std::numbers::pi_v<float>;
+// 大きさをすぐ切り替えるボタンの大きさ（px）
+const float kSmallTargetPixels = 35.0f;
+const float kLargeTargetPixels = 65.0f;
+const int kKillDamage = 999; // 一撃で倒せるダメージ
+const Vector3 kDebugCameraPosition = {0.0f, 10.0f, -20.0f}; // デバッグカメラの最初の位置
 
 // 「A と B を並べる」ときの B の向き 1 つぶん
 struct ArrowFacingInfo {
@@ -94,7 +100,7 @@ const std::array<ArrowFacingInfo, 5> kArrowFacings = {{
 const int kHitFlashInterval = 60;
 
 // 1フレームの時間（秒）
-const float kFrameTime = 1.0f / 60.0f;
+const float kFrameTime = kFixedDeltaTime;
 
 // 被弾の色
 const Vector4 kRedHitFlash = {1.0f, 0.0f, 0.0f, 1.0f};
@@ -138,7 +144,7 @@ void ZakoViewScene::Initialize(EngineBase *engine) {
   camera_->Update();
 
   debugCamera_ = std::make_unique<DebugCamera>();
-  debugCamera_->Initialize({0.0f, 10.0f, -20.0f});
+  debugCamera_->Initialize(kDebugCameraPosition);
 
   // 空（GamePlayScene と同じ作り方）
   skybox_ = Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
@@ -330,11 +336,11 @@ void ZakoViewScene::DrawDebugUI() {
     Respawn();
   }
   if (ImGui::Button("35px")) {
-    targetPixels_ = 35.0f;
+    targetPixels_ = kSmallTargetPixels;
   }
   ImGui::SameLine();
   if (ImGui::Button("65px")) {
-    targetPixels_ = 65.0f;
+    targetPixels_ = kLargeTargetPixels;
   }
   ImGui::SameLine();
   ImGui::SetNextItemWidth(160.0f);
@@ -401,7 +407,7 @@ void ZakoViewScene::DrawDebugUI() {
   ImGui::Checkbox("1 秒ごとにくり返す", &repeatHitFlash_);
   if (ImGui::Button("全部を撃破")) {
     for (Placed &placed : placed_) {
-      placed.enemy->TakeDamage(999);
+      placed.enemy->TakeDamage(kKillDamage);
     }
   }
   ImGui::SameLine();

@@ -1,4 +1,6 @@
 #include "Core/Game.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Debug/Logger.h"
 #include <filesystem>
 #include <functional>
@@ -89,7 +91,7 @@ void Game::Initialize() {
   bool enableLighting = true;
 
   // デルタタイム 一旦60fpsで固定
-  const float kDeltaTime = 1.0f / 60.0f;
+  const float kDeltaTime = kFixedDeltaTime;
 
   bool isUpdate = false;
 
@@ -104,6 +106,10 @@ void Game::Initialize() {
 
 #ifdef USE_IMGUI
 namespace {
+const ImVec4 kFolderTextColor = ImVec4(1.0f, 0.9f, 0.4f, 1.0f); // フォルダ名の文字の色
+const ImVec4 kPlayButtonColor = ImVec4(0.2f, 0.7f, 0.2f, 1.0f); // PLAY ボタンの色
+const ImVec4 kStopButtonColor = ImVec4(0.8f, 0.2f, 0.2f, 1.0f); // STOP ボタンの色
+
 // ファイルの種類 1 つぶんの見た目
 struct AssetKind {
   std::vector<std::string> extensions; // この種類に入る拡張子
@@ -143,7 +149,7 @@ static void DrawDirectoryTree(
     const std::function<void(const std::filesystem::directory_entry &)> &drawFile) {
   for (const auto& entry : std::filesystem::directory_iterator(dirPath)) {
     if (entry.is_directory()) {
-      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.9f, 0.4f, 1.0f)); // Folder color
+      ImGui::PushStyleColor(ImGuiCol_Text, kFolderTextColor);
       bool isOpen = ImGui::TreeNodeEx(entry.path().filename().string().c_str(), ImGuiTreeNodeFlags_OpenOnArrow);
       ImGui::PopStyleColor();
       if (isOpen) {
@@ -164,7 +170,7 @@ static void DrawResourcesWindow(
     const std::function<void(const std::filesystem::directory_entry &)> &drawFile) {
   ImGui::Begin(title);
   if (std::filesystem::exists("resources")) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.9f, 0.4f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, kFolderTextColor);
     bool isOpen = ImGui::TreeNodeEx("resources", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow);
     ImGui::PopStyleColor();
     if (isOpen) {
@@ -304,7 +310,7 @@ void Game::Update() {
     // Play / Stop Buttons
     bool isPlayMode = GameManager::GetInstance()->IsGlobalPlayMode();
         if (!isPlayMode) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, kPlayButtonColor);
         if (ImGui::Button(" [ > PLAY ] ")) {
           GameManager::GetInstance()->SetPlayStartSceneName(SceneManager::GetInstance()->GetCurrentSceneName());
           GameManager::GetInstance()->SetPlayStartLevelName(GameManager::GetInstance()->GetCurrentLevel());
@@ -312,7 +318,7 @@ void Game::Update() {
         }
         ImGui::PopStyleColor();
       } else {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, kStopButtonColor);
         if (ImGui::Button(" [ ■ STOP ] ")) {
           GameManager::GetInstance()->SetGlobalPlayMode(false);
           
@@ -430,7 +436,7 @@ void Game::Update() {
   D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle = srvManager_->GetGPUDescriptorHandle(srvIndex);
   // ゲーム画面のアスペクト比に合わせて描画 (例: 1280x720)
   ImVec2 windowSize = ImGui::GetContentRegionAvail();
-  float aspect = 1280.0f / 720.0f;
+  float aspect = WindowSystem::kClientAspectRatio;
   float renderWidth = windowSize.x;
   float renderHeight = windowSize.x / aspect;
   if (renderHeight > windowSize.y) {

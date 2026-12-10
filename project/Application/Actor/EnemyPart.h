@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Actor/Enemy.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Vector3.h"
@@ -97,7 +98,7 @@ private:
   /// </summary>
   void UpdateFire();
 
-  static constexpr float kFrameTime_ = 1.0f / 60.0f;       // 1 フレームの秒数
+  static constexpr float kFrameTime_ = kFixedDeltaTime;       // 1 フレームの秒数
   static Config config_; // すべての部品で共有する調整値
 
   IEnemyPartOwner *owner_ = nullptr;

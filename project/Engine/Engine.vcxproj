@@ -232,6 +232,7 @@
     <ClInclude Include="include\Core\ConstantBufferManager.h" />
     <ClInclude Include="include\Core\SrvHandle.h" />
     <ClInclude Include="include\Core\SrvManager.h" />
+    <ClInclude Include="include\Core\FrameTime.h" />
     <ClInclude Include="include\Core\WindowSystem.h" />
     <ClInclude Include="include\Debug\GpuTimer.h" />
     <ClInclude Include="include\Debug\Logger.h" />

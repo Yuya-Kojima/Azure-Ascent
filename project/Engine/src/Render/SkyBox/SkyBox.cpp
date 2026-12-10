@@ -80,15 +80,15 @@ void Skybox::Draw() {
 
   // Material : root parameter 0
   commandList->SetGraphicsRootConstantBufferView(
-      0, materialResource_->GetGPUVirtualAddress());
+      SkyboxRenderer::kRootMaterial_, materialResource_->GetGPUVirtualAddress());
 
   // Transformation : root parameter 1
   commandList->SetGraphicsRootConstantBufferView(
-      1, transformationMatrixResource_->GetGPUVirtualAddress());
+      SkyboxRenderer::kRootTransform_, transformationMatrixResource_->GetGPUVirtualAddress());
 
   // TextureCube SRV : root parameter 2
   commandList->SetGraphicsRootDescriptorTable(
-      2, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
+      SkyboxRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(textureFilePath_));
 
   // VertexBuffer
   commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
@@ -128,7 +128,7 @@ void Skybox::CreateVertexResource() {
 
 void Skybox::CreateTransformationMatrixResource() {
 
-  UINT size = (sizeof(TransformationMatrix) + 255) & ~255;
+  UINT size = AlignConstantBufferSize(sizeof(TransformationMatrix));
   transformationMatrixResource_ = dx12Core_->CreateBufferResource(size);
 
   HRESULT hr = transformationMatrixResource_->Map(
@@ -142,7 +142,7 @@ void Skybox::CreateTransformationMatrixResource() {
 
 void Skybox::CreateMaterialResource() {
 
-  UINT size = (sizeof(Material) + 255) & ~255;
+  UINT size = AlignConstantBufferSize(sizeof(Material));
   materialResource_ = dx12Core_->CreateBufferResource(size);
 
   HRESULT hr = materialResource_->Map(
@@ -150,12 +150,17 @@ void Skybox::CreateMaterialResource() {
   assert(SUCCEEDED(hr));
   assert(materialData_);
 
+  const Vector4 kDefaultZenithColor = {0.12f, 0.38f, 0.85f, 1.0f};
+  const Vector4 kDefaultHorizonColor = {0.72f, 0.86f, 1.0f, 1.0f};
+  const Vector4 kDefaultSunDir = {0.0f, 0.5f, 0.85f, 0.5f};
+  const Vector4 kDefaultSunColor = {1.0f, 0.95f, 0.85f, 1.0f};
+
   materialData_->color = Vector4(1.0f, 1.0f, 1.0f, 1.0f);
   materialData_->skyParams = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData_->zenithColor = Vector4(0.12f, 0.38f, 0.85f, 1.0f);
-  materialData_->horizonColor = Vector4(0.72f, 0.86f, 1.0f, 1.0f);
-  materialData_->sunDir = Vector4(0.0f, 0.5f, 0.85f, 0.5f);
-  materialData_->sunColor = Vector4(1.0f, 0.95f, 0.85f, 1.0f);
+  materialData_->zenithColor = kDefaultZenithColor;
+  materialData_->horizonColor = kDefaultHorizonColor;
+  materialData_->sunDir = kDefaultSunDir;
+  materialData_->sunColor = kDefaultSunColor;
   materialData_->cloudColor = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   materialData_->horizonGlow = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   // 晴れた空は、円の半径 0（晴れなし）で始める

@@ -1,4 +1,6 @@
 #include "LockOn.h"
+#include "Core/GameTime.h"
+#include "Core/WindowSystem.h"
 #include "Audio/SoundManager.h"
 #include "Framework/ConfigValue.h"
 #include "Math/MathUtil.h"
@@ -10,6 +12,9 @@
 namespace {
 // ロックオンの調整値のファイル
 const char *const kLockOnConfigPath = "resources/config/LockOnConfig.json";
+constexpr float kInitialReticleSize = 64.0f;                // マーカーの作ったときの大きさ（px）
+const Vector4 kInitialReticleColor = {0.3f, 1.2f, 1.8f, 1.0f}; // マーカーの作ったときの色
+constexpr int kAxisCount = 3;                                // 陰の判定で調べる軸の数（x・y・z）
 } // namespace
 
 void LockOn::Initialize(SpriteRenderer *spriteRenderer) {
@@ -20,8 +25,8 @@ void LockOn::Initialize(SpriteRenderer *spriteRenderer) {
     reticles_[i] = std::make_unique<Sprite>();
     reticles_[i]->Initialize(spriteRenderer, "resources/lockon_marker.png");
     reticles_[i]->SetAnchorPoint({0.5f, 0.5f}); // 回転・拡大の中心をスプライト中央に設定
-    reticles_[i]->SetSize({64.0f, 64.0f});
-    reticles_[i]->SetColor({0.3f, 1.2f, 1.8f, 1.0f});
+    reticles_[i]->SetSize({kInitialReticleSize, kInitialReticleSize});
+    reticles_[i]->SetColor(kInitialReticleColor);
   }
 
   targetInfos_.clear();
@@ -98,7 +103,7 @@ void LockOn::Update(const std::vector<BaseActor *> &inputTargets,
     if (!actor || actor->IsDead()) {
       it = targetInfos_.erase(it);
     } else {
-      it->lockTime += 1.0f / 60.0f; // ロックオン・追尾経過時間を加算
+      it->lockTime += kFixedDeltaTime; // ロックオン・追尾経過時間を加算
       ++it;
     }
   }
@@ -134,7 +139,7 @@ void LockOn::Update(const std::vector<BaseActor *> &inputTargets,
 
       Vector3 worldPos = target->GetTransform().translate;
       Vector2 screenPos =
-          WorldToScreen(worldPos, viewProjectionMatrix, 1280.0f, 720.0f);
+          WorldToScreen(worldPos, viewProjectionMatrix, WindowSystem::kClientWidthF, WindowSystem::kClientHeightF);
 
       // 照準と敵の画面上の距離を計算
       float dx = screenPos.x - reticlePos.x;
@@ -175,13 +180,13 @@ bool LockOn::IsHidden(const Vector3 &from, const Vector3 &to) const {
     // 線分を箱の中の座標へ移すと、箱は -1〜1 の立方体になる
     const Vector3 a = TransformPoint(from, worldToBox);
     const Vector3 b = TransformPoint(to, worldToBox);
-    const float start[3] = {a.x, a.y, a.z};
-    const float delta[3] = {b.x - a.x, b.y - a.y, b.z - a.z};
+    const float start[kAxisCount] = {a.x, a.y, a.z};
+    const float delta[kAxisCount] = {b.x - a.x, b.y - a.y, b.z - a.z};
 
     // 軸ごとに、線分が -1〜1 の幅に入っている範囲（線分上の割合 0〜1）を重ねていく
     float enter = 0.0f;
     float leave = 1.0f;
-    for (int axis = 0; axis < 3 && enter <= leave; ++axis) {
+    for (int axis = 0; axis < kAxisCount && enter <= leave; ++axis) {
       if (std::abs(delta[axis]) < kParallelEpsilon) {
         // この軸に平行な線分は、幅の外にあれば箱に当たらない
         if (std::abs(start[axis]) > 1.0f) {
@@ -220,7 +225,7 @@ void LockOn::Draw() {
 
     Vector3 targetPos = target->GetTransform().translate;
     Vector2 screenPos =
-        WorldToScreen(targetPos, viewProjectionMatrix_, 1280.0f, 720.0f);
+        WorldToScreen(targetPos, viewProjectionMatrix_, WindowSystem::kClientWidthF, WindowSystem::kClientHeightF);
 
     reticles_[i]->SetPosition(screenPos);
 

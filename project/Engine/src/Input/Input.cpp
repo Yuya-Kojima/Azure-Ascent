@@ -1,6 +1,7 @@
 #include "Input/Input.h"
 #include <iterator>
 #include <cassert>
+#include <limits>
 
 #pragma comment(lib, "xinput.lib")
 
@@ -35,6 +36,7 @@ BYTE ToDIK(KeyCode k) {
 
 // マウスのボタンごとの仮想キー番号（InputMouseState のボタンの番号と同じ順：0 左・1 右）
 constexpr int kMouseVirtualKeys[] = {VK_LBUTTON, VK_RBUTTON};
+constexpr SHORT kKeyDownBit = static_cast<SHORT>(0x8000); // GetAsyncKeyState で今押されているときに立つ bit
 } // namespace
 
 namespace {
@@ -49,7 +51,7 @@ inline float NormalizeStick(SHORT v, SHORT deadzone) {
   // deadzone を除いた範囲で [0,1]
   const float sign = (vi < 0) ? -1.0f : 1.0f;
   const float norm = (static_cast<float>(av - deadzone)) /
-                     (32767.0f - static_cast<float>(deadzone));
+                     (static_cast<float>((std::numeric_limits<SHORT>::max)()) - static_cast<float>(deadzone));
   return sign * (norm > 1.0f ? 1.0f : norm);
 }
 
@@ -57,7 +59,7 @@ inline float NormalizeTrigger(BYTE v, BYTE threshold) {
   if (v <= threshold)
     return 0.0f;
   return (static_cast<float>(v - threshold)) /
-         (255.0f - static_cast<float>(threshold));
+         (static_cast<float>((std::numeric_limits<BYTE>::max)()) - static_cast<float>(threshold));
 }
 
 inline void FillButtonsFromXInput(
@@ -184,7 +186,7 @@ void Input::UpdateKeyboard_() {
 void Input::UpdateMouse_() {
   char buttons[std::size(kMouseVirtualKeys)];
   for (size_t i = 0; i < std::size(kMouseVirtualKeys); ++i) {
-    buttons[i] = (GetAsyncKeyState(kMouseVirtualKeys[i]) & 0x8000) ? 1 : 0;
+    buttons[i] = (GetAsyncKeyState(kMouseVirtualKeys[i]) & kKeyDownBit) ? 1 : 0;
   }
 
   POINT p{};
@@ -199,7 +201,7 @@ void Input::UpdatePad_() {
   constexpr SHORT kDeadR = XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE;
   constexpr BYTE kTrigT = XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
 
-  for (DWORD i = 0; i < 4; ++i) {
+  for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {
     XINPUT_STATE state{};
     const DWORD res = XInputGetState(i, &state);
     const bool connected = (res == ERROR_SUCCESS);

@@ -15,6 +15,20 @@ const std::string kBoxModelPath = "__builtin_box";                 // エンジ�
 constexpr Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // 機械の大蛇の調整値のファイル
 const char *const kSerpentConfigPath = "resources/config/SerpentConfig.json";
+// ゼロ割防止用の最小通過秒数
+constexpr float kMinPathSeconds = 1e-3f;
+// 弧長補間のゼロ割防止しきい値
+constexpr float kArcSpanEpsilon = 1e-5f;
+// 区間を作るための最小点数
+constexpr size_t kMinPathPoints = 2;
+// 死亡時火花ランダム用ハッシュソルト
+constexpr unsigned int kDyingSparkHashSalt = 99;
+// 進行方向ベクトルのゼロ判定しきい値
+constexpr float kHeadingEpsilon = 1e-4f;
+// 節間方向・外側ベクトルのゼロ判定しきい値
+constexpr float kSegmentDirEpsilon = 1e-3f;
+// 死亡時揺れ用ハッシュの 3 軸分のストライド
+constexpr int kShakeHashStride = 3;
 } // namespace
 
 MechSerpent::Config MechSerpent::config_;
@@ -199,7 +213,7 @@ void MechSerpent::Initialize(Object3dRenderer *renderer, const RailCamera *railC
   railCamera_ = railCamera;
   player_ = player;
   cue_ = cue;
-  pathSeconds_ = (std::max)(pathSeconds, 1e-3f);
+  pathSeconds_ = (std::max)(pathSeconds, kMinPathSeconds);
   spec_ = spec;
   std::sort(spec_.coreSegments.begin(), spec_.coreSegments.end());
   state_ = std::make_unique<ApproachState>(*this);
@@ -324,12 +338,12 @@ float MechSerpent::IndexAtLength(float length) const {
   const size_t hi = static_cast<size_t>(it - arcLength_.begin());
   const size_t lo = hi - 1;
   const float span = arcLength_[hi] - arcLength_[lo];
-  const float k = span > 1e-5f ? (length - arcLength_[lo]) / span : 0.0f;
+  const float k = span > kArcSpanEpsilon ? (length - arcLength_[lo]) / span : 0.0f;
   return arcIndex_[lo] + (arcIndex_[hi] - arcIndex_[lo]) * k;
 }
 
 float MechSerpent::HeadLength(float seconds) const {
-  if (arcLength_.size() < 2) {
+  if (arcLength_.size() < kMinPathPoints) {
     return 0.0f;
   }
   const int pointCount = static_cast<int>(path_.size()) - 1;
@@ -486,7 +500,7 @@ bool MechSerpent::UpdateDying() {
   if (sparkTimer_ <= 0.0f && alive > 0) {
     sparkTimer_ = config_.dyingSparkInterval;
     const unsigned int seed = static_cast<unsigned int>(stateTimer_ / kFrameTime_);
-    const int segment = static_cast<int>((HashSigned(seed, 99) * 0.5f + 0.5f) * static_cast<float>(alive)) % alive;
+    const int segment = static_cast<int>((HashSigned(seed, kDyingSparkHashSalt) * 0.5f + 0.5f) * static_cast<float>(alive)) % alive;
     effects->PlayEffect(EffectType::HitSpark, segmentPositions_[segment], config_.electricColor, config_.dyingSparkScale);
   }
 
@@ -535,7 +549,7 @@ void MechSerpent::UpdateWarn() {
 }
 
 void MechSerpent::PlaceSegments() {
-  if (path_.size() < 2) {
+  if (path_.size() < kMinPathPoints) {
     return;
   }
   const int pointCount = static_cast<int>(path_.size()) - 1;
@@ -560,13 +574,13 @@ void MechSerpent::PlaceSegments() {
   } else {
     const float headIndex = IndexAtLength(headLength);
     const Vector3 headDir = PathPoint(headIndex + kHeadingStep_) - PathPoint(headIndex - kHeadingStep_);
-    if (Length(headDir) > 1e-4f) {
+    if (Length(headDir) > kHeadingEpsilon) {
       segmentForwards_[0] = Normalize(headDir);
     }
   }
   for (int i = 1; i < kSegmentCount; ++i) {
     const Vector3 toFront = segmentPositions_[i - 1] - segmentPositions_[i];
-    segmentForwards_[i] = Length(toFront) > 1e-3f ? Normalize(toFront) : segmentForwards_[i - 1];
+    segmentForwards_[i] = Length(toFront) > kSegmentDirEpsilon ? Normalize(toFront) : segmentForwards_[i - 1];
   }
 }
 
@@ -580,7 +594,7 @@ void MechSerpent::BuildSegments() {
     // 節の外の向き: カメラの方を、前の向きに直角にしたもの
     Vector3 toEye = eye - segmentPositions_[i];
     toEye = toEye - forward * Dot(toEye, forward);
-    if (Length(toEye) < 1e-3f) {
+    if (Length(toEye) < kSegmentDirEpsilon) {
       toEye = kWorldUp - forward * Dot(kWorldUp, forward);
     }
     const Vector3 up = SafeNormalize(toEye);
@@ -592,8 +606,9 @@ void MechSerpent::BuildSegments() {
 
     // 倒された間は、毎フレームばらばらの向きにがたがた揺れる
     if (state_->ShakesSegments()) {
-      position = position + Vector3{HashSigned(shakeSeed, i * 3), HashSigned(shakeSeed, i * 3 + 1),
-                                    HashSigned(shakeSeed, i * 3 + 2)} *
+      const int hashBase = i * kShakeHashStride;
+      position = position + Vector3{HashSigned(shakeSeed, hashBase), HashSigned(shakeSeed, hashBase + 1),
+                                    HashSigned(shakeSeed, hashBase + 2)} *
                                 config_.dyingShake;
     }
 

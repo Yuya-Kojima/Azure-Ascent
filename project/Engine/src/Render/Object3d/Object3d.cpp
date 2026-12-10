@@ -1,4 +1,5 @@
 #include "Object3d/Object3d.h"
+#include "Core/FrameTime.h"
 #include "Camera/ICamera.h"
 #include "Core/ConstantBufferManager.h"
 #include "Debug/Logger.h"
@@ -55,7 +56,7 @@ void Object3d::Update() {
 
   Matrix4x4 localMatrix = MakeIdentity4x4();
   if (isPlayingAnimation_ && model_) {
-      animationTime_ += 1.0f / 60.0f; // 時刻を進める
+      animationTime_ += kFixedDeltaTime; // 時刻を進める
       animationTime_ = std::fmod(animationTime_, currentAnimation_.duration); // リピート再生
       NodeAnimation& rootNodeAnimation = currentAnimation_.nodeAnimations[model_->GetRootNode().name];
       Vector3 translate = CalculateValue(rootNodeAnimation.translate.keyframes, animationTime_);
@@ -122,48 +123,48 @@ void Object3d::RecordDraw(ID3D12GraphicsCommandList *commandList) {
 
   // マテリアルCBufferの場所を設定
   commandList->SetGraphicsRootConstantBufferView(
-      0, materialBuffer_.GetGpuAddress());
+      Object3dRenderer::kRootMaterial_, materialBuffer_.GetGpuAddress());
 
   // wvp用のCBufferの場所を設定
   commandList->SetGraphicsRootConstantBufferView(
-      1, transformationMatrixBuffer_.GetGpuAddress());
+      Object3dRenderer::kRootTransform_, transformationMatrixBuffer_.GetGpuAddress());
 
   // Lighting
   commandList->SetGraphicsRootConstantBufferView(
-      3,
+      Object3dRenderer::kRootDirectionalLight_,
       object3dRenderer_->GetDirectionalLightResource()->GetGPUVirtualAddress());
 
   // Camera
   commandList->SetGraphicsRootConstantBufferView(
-      4, cameraForGPUBuffer_.GetGpuAddress());
+      Object3dRenderer::kRootCamera_, cameraForGPUBuffer_.GetGpuAddress());
 
   // 点の光・スポットライトの数と名簿
   const LightManager *lightManager = object3dRenderer_->GetLightManager();
   assert(lightManager && "Object3d::Draw: lightManager is null");
   commandList->SetGraphicsRootConstantBufferView(
-      5, lightManager->GetCountsAddress());
+      Object3dRenderer::kRootLightCounts_, lightManager->GetCountsAddress());
   commandList->SetGraphicsRootShaderResourceView(
-      6, lightManager->GetPointLightsAddress());
+      Object3dRenderer::kRootPointLights_, lightManager->GetPointLightsAddress());
   commandList->SetGraphicsRootShaderResourceView(
-      10, lightManager->GetSpotLightsAddress());
+      Object3dRenderer::kRootSpotLights_, lightManager->GetSpotLightsAddress());
 
   // マスごとのライトの名簿（Tiled Culling がオフでも渡す。シェーダーは useTiles が 0 なら読まない）
   const TiledLightCuller *tiledLightCuller = object3dRenderer_->GetTiledLightCuller();
   assert(tiledLightCuller && "Object3d::Draw: tiledLightCuller is null");
   commandList->SetGraphicsRootShaderResourceView(
-      11, tiledLightCuller->GetTileLightsAddress());
+      Object3dRenderer::kRootTileLights_, tiledLightCuller->GetTileLightsAddress());
 
   // Environment Map (Skybox)
   commandList->SetGraphicsRootDescriptorTable(
-      7, TextureManager::GetInstance()->GetSrvHandleGPU("resources/Skybox/Skybox.dds"));
+      Object3dRenderer::kRootEnvironmentMap_, TextureManager::GetInstance()->GetSrvHandleGPU("resources/Skybox/Skybox.dds"));
 
   // Mask Texture for Dissolve
   commandList->SetGraphicsRootDescriptorTable(
-      8, TextureManager::GetInstance()->GetSrvHandleGPU(maskTexturePath_));
+      Object3dRenderer::kRootMaskMap_, TextureManager::GetInstance()->GetSrvHandleGPU(maskTexturePath_));
 
   // Fog
   commandList->SetGraphicsRootConstantBufferView(
-      9, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
+      Object3dRenderer::kRootFog_, object3dRenderer_->GetFogResource()->GetGPUVirtualAddress());
 
   // 3Dモデルが割り当てられていれば描画する
   if (model_) {
@@ -246,25 +247,31 @@ void Object3d::CreateMaterialData() {
   materialData->enableLighting = true;
   // UVTransform 単位行列を入れておく
   materialData->uvTransform = MakeIdentity4x4();
-  materialData->shininess = 30.0f;
+  constexpr float kDefaultShininess = 30.0f;
+  constexpr float kDefaultRimPower = 3.0f;
+  constexpr float kDefaultDissolveEdgeRange = 0.05f;
+  const Vector4 kDefaultDissolveEdgeColor = {1.0f, 0.4f, 0.3f, 1.0f};
+  const Vector4 kDefaultPatternRange = {0.45f, 0.6f, 0.0f, 0.0f};
+
+  materialData->shininess = kDefaultShininess;
   materialData->environmentCoefficient = 0.0f;
   materialData->rimColor = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->rimPower = 3.0f;
+  materialData->rimPower = kDefaultRimPower;
   materialData->backRimScale = 0.0f;
   materialData->specularScale = 1.0f;
   materialData->flatUnlit = 0.0f;
 
   materialData->enableDissolve = 0;
   materialData->dissolveThreshold = 0.0f;
-  materialData->dissolveEdgeRange = 0.05f;
+  materialData->dissolveEdgeRange = kDefaultDissolveEdgeRange;
   materialData->maskTransform = {0.0f, 0.0f};
   materialData->dissolveNoise = 0.0f;
   materialData->dissolveSphere = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->dissolveEdgeColor = Vector4(1.0f, 0.4f, 0.3f, 1.0f);
+  materialData->dissolveEdgeColor = kDefaultDissolveEdgeColor;
 
   // 模様の光と傷は使わない
   materialData->patternGlow = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
-  materialData->patternRange = Vector4(0.45f, 0.6f, 0.0f, 0.0f);
+  materialData->patternRange = kDefaultPatternRange;
   materialData->woundCenter = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
   materialData->woundNormal = Vector4(0.0f, 1.0f, 0.0f, 0.0f);
   materialData->woundTangent = Vector4(1.0f, 0.0f, 0.0f, 0.0f);

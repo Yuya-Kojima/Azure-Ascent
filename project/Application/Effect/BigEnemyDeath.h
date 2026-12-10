@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Vector3.h"
 #include <random>
@@ -240,7 +241,7 @@ private:
     Finished   // 終わり
   };
 
-  static constexpr float kFrameTime_ = 1.0f / 60.0f; // 1 フレームの秒数
+  static constexpr float kFrameTime_ = kFixedDeltaTime; // 1 フレームの秒数
 
   /// <summary>
   /// 割れ目を 1 フレーム進める。前線を広げ、前線が過ぎた塊の割れ目を開き、開いた割れ目から火花と煙を噴く

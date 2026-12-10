@@ -17,6 +17,14 @@
 #include "../../externals/nlohmann/json.hpp"
 
 namespace {
+// プレハブに色の指定がないときのデフォルト体色（ボス: 灰青、通常敵: 赤）
+const Vector4 kDefaultBossColor = {0.3f, 0.3f, 0.45f, 1.0f};
+const Vector4 kDefaultEnemyColor = {1.0f, 0.2f, 0.2f, 1.0f};
+// RGBA 色の成分数
+constexpr size_t kRgbaComponentCount = 4;
+// ふちの光のデフォルト鋭さ
+constexpr float kDefaultRimPower = 3.0f;
+
 // プレハブにモデルの指定がないときに使うモデル
 std::string GetDefaultModelPath(const std::string& prefabName) {
     return (prefabName == "Boss") ? "__builtin_crystal" : "resources/suzanne.obj";
@@ -24,7 +32,7 @@ std::string GetDefaultModelPath(const std::string& prefabName) {
 
 // プレハブに色の指定がないときの体の色
 Vector4 GetDefaultColor(const std::string& prefabName) {
-    return (prefabName == "Boss") ? Vector4{0.3f, 0.3f, 0.45f, 1.0f} : Vector4{1.0f, 0.2f, 0.2f, 1.0f};
+    return (prefabName == "Boss") ? kDefaultBossColor : kDefaultEnemyColor;
 }
 
 std::string GetPrefabFilePath(const std::string& prefabName) {
@@ -52,7 +60,7 @@ Vector3 ReadVector3(const nlohmann::json& value) {
 
 // [r, g, b] または [r, g, b, a] を読む（a がなければ 1）
 Vector4 ReadColor(const nlohmann::json& value) {
-    float a = (value.size() >= 4) ? value[3].get<float>() : 1.0f;
+    float a = (value.size() >= kRgbaComponentCount) ? value[3].get<float>() : 1.0f;
     return {value[0].get<float>(), value[1].get<float>(), value[2].get<float>(), a};
 }
 
@@ -248,7 +256,7 @@ void PrefabManager::InitializeEnemy(Enemy& enemy, const std::string& prefabName,
                 rimColor = ReadVector3(rim["color"]);
             }
             float intensity = rim.value("intensity", 0.0f);
-            float power = rim.value("power", 3.0f);
+            float power = rim.value("power", kDefaultRimPower);
             enemy.SetRimLight(rimColor, intensity, power);
         }
 

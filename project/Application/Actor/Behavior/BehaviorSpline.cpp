@@ -7,13 +7,22 @@
 #include <cmath>
 #include <algorithm>
 
+namespace {
+// Catmull-Rom スプラインに必要な最小制御点数
+constexpr size_t kMinSplineWaypoints = 4;
+// 進行方向を計算するための先読み補間量
+constexpr float kLookAheadStep = 0.05f;
+// 向き・距離のゼロ判定しきい値
+constexpr float kDirectionEpsilon = 0.001f;
+} // namespace
+
 BehaviorSpline::BehaviorSpline(const std::vector<Vector3>& waypoints, float duration, bool isWorldSpace, int fireInterval,
                                Config config)
     : config_(config), waypoints_(waypoints), duration_(duration), isWorldSpace_(isWorldSpace), fireInterval_(fireInterval), fireTimer_(0) {
 }
 
 void BehaviorSpline::Update(Enemy* enemy) {
-    if (!enemy || waypoints_.size() < 4) return;
+    if (!enemy || waypoints_.size() < kMinSplineWaypoints) return;
 
     float aliveTime = enemy->GetAliveTime();
 
@@ -50,7 +59,7 @@ void BehaviorSpline::Update(Enemy* enemy) {
     Vector3 localPos = CatmullRom(p0, p1, p2, p3, t);
 
     // 向きの計算 (少し先の未来の座標を見てそこを向く)
-    float tNext = t + 0.05f;
+    float tNext = t + kLookAheadStep;
     Vector3 nextLocalPos;
     if (tNext >= 1.0f && segmentIndex + 1 < maxSegments) {
         const Vector3& np0 = getWaypoint(segmentIndex);
@@ -83,7 +92,7 @@ void BehaviorSpline::Update(Enemy* enemy) {
         nextWorldPos.z - enemy->GetTransform().translate.z
     };
     
-    if (std::abs(dir.x) > 0.001f || std::abs(dir.z) > 0.001f) {
+    if (std::abs(dir.x) > kDirectionEpsilon || std::abs(dir.z) > kDirectionEpsilon) {
         enemy->GetTransform().rotate.y = std::atan2(dir.x, dir.z);
     }
     
@@ -98,7 +107,7 @@ void BehaviorSpline::Update(Enemy* enemy) {
                 Vector3 mPos = enemy->GetTransform().translate;
                 Vector3 bulletDir = {pPos.x - mPos.x, pPos.y - mPos.y, pPos.z - mPos.z};
                 float dist = std::sqrt(bulletDir.x*bulletDir.x + bulletDir.y*bulletDir.y + bulletDir.z*bulletDir.z);
-                if (dist > 0.001f) {
+                if (dist > kDirectionEpsilon) {
                     bulletDir.x /= dist; bulletDir.y /= dist; bulletDir.z /= dist;
                     float bulletSpeed = config_.bulletSpeed;
                     Vector3 bulletVel = {bulletDir.x * bulletSpeed, bulletDir.y * bulletSpeed, bulletDir.z * bulletSpeed};

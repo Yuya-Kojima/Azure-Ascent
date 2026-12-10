@@ -13,6 +13,7 @@
 namespace {
 // 部品の調整値のファイル
 const char *const kEnemyPartConfigPath = "resources/config/EnemyPartConfig.json";
+constexpr float kMinAimLength = 0.001f; // 狙う向きとして扱える最小の長さ
 } // namespace
 
 EnemyPart::Config EnemyPart::config_;
@@ -108,7 +109,7 @@ void EnemyPart::UpdateFire() {
   const Vector3 aim =
       BehaviorTurret::PredictPlayerPos(rail, myPos, playerPos, config_.bulletSpeed) - myPos;
   const float aimLength = Length(aim);
-  if (aimLength <= 0.001f) {
+  if (aimLength <= kMinAimLength) {
     return;
   }
   EnemyBullet::Spawn(myPos, aim * (config_.bulletSpeed / aimLength), player, EnemyBulletType::NormalDestructible);

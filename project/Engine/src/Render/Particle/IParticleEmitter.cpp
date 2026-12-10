@@ -218,20 +218,20 @@ void IParticleEmitter::Draw() {
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 
     // 0: Material CBV
-    commandList->SetGraphicsRootConstantBufferView(0, materialResource_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(ParticleManager::kRootMaterial_, materialResource_->GetGPUVirtualAddress());
 
     // 1: GPU Particle SRV (自身が持つSRVを使用)
     D3D12_GPU_DESCRIPTOR_HANDLE particleSrvHandleGPU =
         srvManager->GetGPUDescriptorHandle(gpuParticleSrv_.Index());
-    commandList->SetGraphicsRootDescriptorTable(1, particleSrvHandleGPU);
+    commandList->SetGraphicsRootDescriptorTable(ParticleManager::kRootInstancing_, particleSrvHandleGPU);
 
     // 2: Texture SRV
     D3D12_GPU_DESCRIPTOR_HANDLE textureSrvHandleGPU =
         srvManager->GetGPUDescriptorHandle(textureSrvIndex_);
-    commandList->SetGraphicsRootDescriptorTable(2, textureSrvHandleGPU);
+    commandList->SetGraphicsRootDescriptorTable(ParticleManager::kRootTexture_, textureSrvHandleGPU);
 
     // 3: PerView CBV
-    commandList->SetGraphicsRootConstantBufferView(3, ParticleManager::GetInstance()->GetPerViewResource()->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(ParticleManager::kRootPerView_, ParticleManager::GetInstance()->GetPerViewResource()->GetGPUVirtualAddress());
 
     // 常に最大数(maxParticles_)を描画する（GPUのFreeList方式のため）
     commandList->DrawInstanced(vertexCount_, maxParticles_, 0, 0);

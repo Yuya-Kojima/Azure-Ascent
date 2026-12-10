@@ -30,7 +30,8 @@ Quaternion Slerp(const Quaternion &q0, const Quaternion &q1, float t) {
     dot = -dot;
     tq1 = {-q1.x, -q1.y, -q1.z, -q1.w};
   }
-  if (dot >= 1.0f - 0.0005f) {
+  constexpr float kSlerpDotThreshold = 1.0f - 0.0005f;
+  if (dot >= kSlerpDotThreshold) {
     return {q0.x + (tq1.x - q0.x) * t, q0.y + (tq1.y - q0.y) * t,
             q0.z + (tq1.z - q0.z) * t, q0.w + (tq1.w - q0.w) * t};
   }
@@ -667,7 +668,8 @@ Vector2 WorldToScreen(const Vector3 &worldPos, const Matrix4x4 &viewProjMatrix,
   // 透視投影除算
   if (w <= 0.0f) {
     // カメラの後ろにいる場合は画面外の座標を返す
-    return Vector2{-10000.0f, -10000.0f};
+    constexpr float kOffscreenCoord = -10000.0f;
+    return Vector2{kOffscreenCoord, kOffscreenCoord};
   }
 
   ndc.x /= w;
@@ -727,16 +729,18 @@ Vector3 RGBToHSV(const Vector3 &rgb) {
   }
 
   if (delta > 0.0f) {
+    constexpr float kHueSectorDegrees = 60.0f;
+    constexpr float kHueMaxDegrees = 360.0f;
     if (maxColor == r) {
-      h = 60.0f * (g - b) / delta;
+      h = kHueSectorDegrees * (g - b) / delta;
     } else if (maxColor == g) {
-      h = 60.0f * (2.0f + (b - r) / delta);
+      h = kHueSectorDegrees * (2.0f + (b - r) / delta);
     } else if (maxColor == b) {
-      h = 60.0f * (4.0f + (r - g) / delta);
+      h = kHueSectorDegrees * (4.0f + (r - g) / delta);
     }
 
     if (h < 0.0f) {
-      h += 360.0f;
+      h += kHueMaxDegrees;
     }
   }
 
@@ -744,17 +748,19 @@ Vector3 RGBToHSV(const Vector3 &rgb) {
 }
 
 Vector3 HSVToRGB(const Vector3 &hsv) {
+  constexpr float kHueSectorDegrees = 60.0f;
+  constexpr float kHueMaxDegrees = 360.0f;
   float h = hsv.x;
   float s = hsv.y;
   float v = hsv.z;
 
   // Hが360度以上の場合は0-359度に丸める
-  h = std::fmod(h, 360.0f);
+  h = std::fmod(h, kHueMaxDegrees);
   if (h < 0.0f)
-    h += 360.0f;
+    h += kHueMaxDegrees;
 
   float c = v * s;
-  float hp = h / 60.0f;
+  float hp = h / kHueSectorDegrees;
   float x = c * (1.0f - std::abs(std::fmod(hp, 2.0f) - 1.0f));
   float m = v - c;
 

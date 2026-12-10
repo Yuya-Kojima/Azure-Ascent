@@ -54,7 +54,8 @@ void PostProcess::Initialize(Dx12Core *dx12Core) {
 
   D3D12_RESOURCE_DESC resourceDesc{};
   resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  resourceDesc.Width = 512; // 256バイトアラインメントの2倍(512バイト)
+  constexpr UINT64 kPostProcessCbvSize = 512; // 256バイトアラインメントの2倍
+  resourceDesc.Width = kPostProcessCbvSize;
   resourceDesc.Height = 1;
   resourceDesc.DepthOrArraySize = 1;
   resourceDesc.MipLevels = 1;
@@ -119,46 +120,46 @@ void PostProcess::CreateRootSignature() {
   descriptorRangeHistory[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  D3D12_ROOT_PARAMETER rootParameter[6] = {};
+  D3D12_ROOT_PARAMETER rootParameter[kRootParameterCount_] = {};
 
   // b0: 定数バッファ (Grayscale切り替え用)
-  rootParameter[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameter[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[0].Descriptor.ShaderRegister = 0; // b0
+  rootParameter[kRootParams_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameter[kRootParams_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootParams_].Descriptor.ShaderRegister = 0; // b0
 
   // t0: テクスチャ用デスクリプタテーブル
-  rootParameter[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[1].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameter[1].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootRender_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootRender_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootRender_].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameter[kRootRender_].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   // t1: Depthテクスチャ用デスクリプタテーブル
-  rootParameter[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[2].DescriptorTable.pDescriptorRanges = descriptorRangeDepth;
-  rootParameter[2].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootDepth_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootDepth_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootDepth_].DescriptorTable.pDescriptorRanges = descriptorRangeDepth;
+  rootParameter[kRootDepth_].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeDepth);
 
   // t2: Maskテクスチャ用デスクリプタテーブル
-  rootParameter[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[3].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[3].DescriptorTable.pDescriptorRanges = descriptorRangeMask;
-  rootParameter[3].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootMask_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootMask_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootMask_].DescriptorTable.pDescriptorRanges = descriptorRangeMask;
+  rootParameter[kRootMask_].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeMask);
 
   // t3: Bloomテクスチャ用デスクリプタテーブル
-  rootParameter[4].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[4].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[4].DescriptorTable.pDescriptorRanges = descriptorRangeBloom;
-  rootParameter[4].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootBloom_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootBloom_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootBloom_].DescriptorTable.pDescriptorRanges = descriptorRangeBloom;
+  rootParameter[kRootBloom_].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeBloom);
 
   // t4: Historyテクスチャ用デスクリプタテーブル
-  rootParameter[5].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameter[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameter[5].DescriptorTable.pDescriptorRanges = descriptorRangeHistory;
-  rootParameter[5].DescriptorTable.NumDescriptorRanges =
+  rootParameter[kRootHistory_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameter[kRootHistory_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameter[kRootHistory_].DescriptorTable.pDescriptorRanges = descriptorRangeHistory;
+  rootParameter[kRootHistory_].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRangeHistory);
 
   // Sampler
@@ -242,7 +243,7 @@ void PostProcess::CreatePSO() {
   graphicsPipeLineStateDesc.DepthStencilState = depthStencilDesc;
   graphicsPipeLineStateDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 
-  graphicsPipeLineStateDesc.NumRenderTargets = 2;
+  graphicsPipeLineStateDesc.NumRenderTargets = kRenderTargetCount_;
   graphicsPipeLineStateDesc.RTVFormats[0] =
       DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // Backbuffer(LDR)
   graphicsPipeLineStateDesc.RTVFormats[1] =
@@ -317,7 +318,7 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
       float center[2];
       float aberration;
       float padding;
-    } shockwaves[5];
+    } shockwaves[kMaxShockwaves_];
   };
   PostProcessData *data = nullptr;
   constBuffer_->Map(0, nullptr, reinterpret_cast<void **>(&data));
@@ -375,7 +376,7 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
   data->padding9[0] = 0.0f;
   data->padding9[1] = 0.0f;
   data->padding9[2] = 0.0f;
-  for (size_t i = 0; i < 5; ++i) {
+  for (size_t i = 0; i < kMaxShockwaves_; ++i) {
     if (i < shockwaves_.size()) {
       data->shockwaves[i].weight = shockwaves_[i].weight;
       data->shockwaves[i].distortion = shockwaves_[i].distortion;
@@ -403,19 +404,19 @@ void PostProcess::Draw(uint32_t renderSrvIndex, uint32_t depthSrvIndex,
   commandList->SetPipelineState(graphicsPipelineState_.Get());
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-  // CBVセット (rootParameter[0])
+  // CBVセット
   commandList->SetGraphicsRootConstantBufferView(
-      0, constBuffer_->GetGPUVirtualAddress());
+      kRootParams_, constBuffer_->GetGPUVirtualAddress());
 
   // DescriptorTableをセット
-  srvManager->SetGraphicsRootDescriptorTable(1, renderSrvIndex);
-  srvManager->SetGraphicsRootDescriptorTable(2, depthSrvIndex);
-  srvManager->SetGraphicsRootDescriptorTable(3, maskSrvIndex_);
-  srvManager->SetGraphicsRootDescriptorTable(4, bloomSrvIndex_);
-  srvManager->SetGraphicsRootDescriptorTable(5, historySrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootRender_, renderSrvIndex);
+  srvManager->SetGraphicsRootDescriptorTable(kRootDepth_, depthSrvIndex);
+  srvManager->SetGraphicsRootDescriptorTable(kRootMask_, maskSrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootBloom_, bloomSrvIndex_);
+  srvManager->SetGraphicsRootDescriptorTable(kRootHistory_, historySrvIndex_);
 
   // 描画コマンド
-  commandList->DrawInstanced(3, 1, 0, 0);
+  commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
 }
 
 void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
@@ -469,12 +470,13 @@ void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
         "Random Noise",  "HSV Filter"};
     ImGui::Combo("Legacy Exclusive Type", &postEffectType_, effectTypes, IM_ARRAYSIZE(effectTypes));
 
-    if (postEffectType_ == 1) { // BoxFilter
+    const PostEffectType effectType = GetPostEffectType();
+    if (effectType == PostEffectType::BoxFilter) {
       ImGui::DragInt("BoxFilter K (Radius)", &boxFilterK_, 0.1f, 1, 10);
-    } else if (postEffectType_ == 7) { // Depth of Field
+    } else if (effectType == PostEffectType::DepthOfField) {
       ImGui::DragFloat("Focus Distance", &dofFocusDistance_, 0.5f, 0.0f, 1000.0f);
       ImGui::DragFloat("Focus Range", &dofFocusRange_, 0.5f, 0.0f, 100.0f);
-    } else if (postEffectType_ == 9) { // HSV Filter
+    } else if (effectType == PostEffectType::HsvFilter) {
       ImGui::DragFloat("Hue", &hsvFilterHue_, 0.01f, -1.0f, 1.0f);
       ImGui::DragFloat("Saturation", &hsvFilterSaturation_, 0.01f, -1.0f, 1.0f);
       ImGui::DragFloat("Value", &hsvFilterValue_, 0.01f, -1.0f, 1.0f);
@@ -510,7 +512,7 @@ void PostProcess::DrawDebugUI(const char *windowName, bool createNewWindow) {
       useGrayscale_ = (monotoneType != 0);
       if (monotoneType > 0 && monotoneType < monotoneCustom) {
         const float *color = kMonotonePresets[monotoneType - 1].color;
-        std::copy(color, color + 3, monotoneColor_);
+        std::copy(color, color + std::size(monotoneColor_), monotoneColor_);
       }
     }
     if (monotoneType == monotoneCustom) {

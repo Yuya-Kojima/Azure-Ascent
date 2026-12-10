@@ -2,6 +2,7 @@
 #include "Debug/Logger.h"
 #include "Math/MathUtil.h"
 #include "Renderer/ModelRenderer.h"
+#include "Renderer/Object3dRenderer.h"
 #include "Texture/TextureManager.h"
 #include "Render/Model/SkinCluster.h"
 #include <algorithm>
@@ -87,9 +88,9 @@ void Model::Draw(ID3D12GraphicsCommandList* commandList, const SkinCluster* skin
 		commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
 	}
 
-	// SRVのDescriptorTableの先頭を設定。2はrootParameter[2]である。
+	// SRVのDescriptorTableの先頭を設定
 	commandList->SetGraphicsRootDescriptorTable(
-		2, TextureManager::GetInstance()->GetSrvHandleGPU(
+		Object3dRenderer::kRootTexture_, TextureManager::GetInstance()->GetSrvHandleGPU(
 			modelData_.material.textureFilePath));
 
 	if (!modelData_.indices.empty()) {

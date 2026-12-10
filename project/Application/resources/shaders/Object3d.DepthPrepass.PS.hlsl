@@ -10,6 +10,8 @@ SamplerState gSampler : register(s0);
 
 ConstantBuffer<Material> gMaterial : register(b0);
 
+static const float kMinNormalLengthSq = 1e-8f; // 法線長チェックの0判定しきい値
+
 void main(GeometryShaderOutput input) {
 	float4 transformedUV = mul(float4(input.texcoord, 0.0f, 1.0f), gMaterial.uvTransform);
 	float4 textureColor = gTexture.Sample(gSampler, transformedUV.xy);
@@ -25,7 +27,7 @@ void main(GeometryShaderOutput input) {
 	}
 
 	// 法線が壊れている画素は、色の描画で NaN になって捨てられる
-	if (any(isnan(input.normal)) || dot(input.normal, input.normal) < 1e-8f) {
+	if (any(isnan(input.normal)) || dot(input.normal, input.normal) < kMinNormalLengthSq) {
 		discard;
 	}
 }

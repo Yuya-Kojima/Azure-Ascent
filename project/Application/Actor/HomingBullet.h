@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Framework/ActorRef.h"
 #include "Actor/PlayerConfig.h"
 #include "Framework/BaseActor.h"
@@ -68,7 +69,7 @@ private:
   Vector3 endPoint_ = {0.0f, 0.0f, 0.0f};   // P2（ワールド。敵がいる間は毎フレーム敵の位置で読み直す）
   float flightSeconds_ = 0.45f;             // 撃ってから届くまでの秒
   float elapsedSeconds_ = 0.0f;             // 撃ってからの秒
-  static constexpr float kFrameTime_ = 1.0f / 60.0f; // 1 フレームの秒数
+  static constexpr float kFrameTime_ = kFixedDeltaTime; // 1 フレームの秒数
 
   Object3dRenderer* renderer_ = nullptr;
 

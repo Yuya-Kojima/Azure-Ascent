@@ -11,6 +11,9 @@ const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
 // 空白の幅（数字 1 文字の送り幅に対する割合）
 const float kSpaceAdvanceRate = 0.5f;
+constexpr float kDefaultGlyphBaseSize = 64.0f; // .json に大きさがないときの、画像に描いた文字の大きさ（px）
+constexpr int kGlyphTableSize = 128; // 文字の表の大きさ（ASCII の文字数）
+constexpr int kDigitGroupSize = 3; // 桁区切りのカンマを入れる桁数（桁）
 
 // 数字の色ごとの画像の名前（resources/UI/Score/ の .png と .json）。DigitText::Style の並びと同じ
 constexpr std::array<const char *, 3> kStyleNames = {
@@ -36,7 +39,7 @@ void DigitText::Initialize(SpriteRenderer *spriteRenderer, Style style,
     nlohmann::json root;
     try {
       file >> root;
-      baseSize_ = root.value("size", 64.0f);
+      baseSize_ = root.value("size", kDefaultGlyphBaseSize);
       pad_ = root.value("pad", 0.0f);
       height_ = root.value("height", 0.0f);
       for (auto &[key, value] : root["glyphs"].items()) {
@@ -44,7 +47,7 @@ void DigitText::Initialize(SpriteRenderer *spriteRenderer, Style style,
           continue;
         }
         const unsigned char ch = static_cast<unsigned char>(key[0]);
-        if (ch >= 128) {
+        if (ch >= kGlyphTableSize) {
           continue;
         }
         glyphs_[ch] = {value.value("x", 0.0f), value.value("width", 0.0f),
@@ -67,7 +70,7 @@ void DigitText::Initialize(SpriteRenderer *spriteRenderer, Style style,
 
 const DigitText::Glyph *DigitText::FindGlyph(char ch) const {
   const unsigned char index = static_cast<unsigned char>(ch);
-  if (index >= 128 || !hasGlyph_[index]) {
+  if (index >= kGlyphTableSize || !hasGlyph_[index]) {
     return nullptr;
   }
   return &glyphs_[index];
@@ -132,7 +135,7 @@ std::string DigitText::FormatNumber(int value) {
   for (int i = 0; i < length; ++i) {
     result += digits[i];
     const int remain = length - 1 - i;
-    if (remain > 0 && remain % 3 == 0) {
+    if (remain > 0 && remain % kDigitGroupSize == 0) {
       result += ',';
     }
   }

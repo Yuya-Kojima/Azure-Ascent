@@ -1,4 +1,5 @@
 #include "CaptionCard.h"
+#include "Core/GameTime.h"
 #include "Math/MathUtil.h"
 #include "Core/WindowSystem.h"
 #include "Sprite/Sprite.h"
@@ -11,7 +12,7 @@
 
 namespace {
 // 1フレームの時間（秒）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 // 画面の横の中央（px）
 const float kScreenCenterX = WindowSystem::kClientWidth * 0.5f;
 // UV は画像全体をそのまま使う
@@ -189,11 +190,11 @@ void CaptionCard::DrawImGui() {
   ImGui::DragFloat("Text Rise Y", &s.textRiseY, 0.5f, 0.0f, 100.0f);
   ImGui::DragFloat("Card Out Time", &s.cardOutTime, 0.01f, 0.0f, 10.0f);
   ImGui::DragFloat("Card Out Sec", &s.cardOutSec, 0.01f, 0.01f, 2.0f);
-  ImGui::DragFloat("Line Y", &s.lineY, 1.0f, 0.0f, 720.0f);
-  ImGui::DragFloat("Line Width", &s.lineWidth, 1.0f, 0.0f, 1280.0f);
+  ImGui::DragFloat("Line Y", &s.lineY, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Line Width", &s.lineWidth, 1.0f, 0.0f, WindowSystem::kClientWidthF);
   ImGui::DragFloat("Line Thickness", &s.lineThickness, 0.1f, 0.5f, 10.0f);
-  ImGui::DragFloat("Upper Y", &s.upperY, 1.0f, 0.0f, 720.0f);
-  ImGui::DragFloat("Lower Y", &s.lowerY, 1.0f, 0.0f, 720.0f);
+  ImGui::DragFloat("Upper Y", &s.upperY, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+  ImGui::DragFloat("Lower Y", &s.lowerY, 1.0f, 0.0f, WindowSystem::kClientHeightF);
   ImGui::ColorEdit4("Line Color", &s.lineColor.x);
   if (s.revealByLight) {
     ImGui::DragFloat("Spark Size", &s.sparkSize, 0.5f, 0.0f, 200.0f);

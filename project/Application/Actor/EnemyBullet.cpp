@@ -20,6 +20,8 @@
 namespace {
 // 敵の弾の調整値のファイル
 const char *const kEnemyBulletConfigPath = "resources/config/EnemyBulletConfig.json";
+constexpr float kMinDirectionLengthSq = 0.0001f; // 向きを変えるのに必要な向きの長さの 2 乗の最小値
+constexpr size_t kMinTrailPointsToDraw = 2;      // 軌跡を描くのに必要な点の数
 } // namespace
 
 EnemyBullet::Config EnemyBullet::config_;
@@ -133,7 +135,7 @@ void EnemyBullet::Spawn(const Vector3 &startPos, const Vector3 &velocity,
 }
 
 void EnemyBullet::FaceDirection(const Vector3 &direction) {
-  if (Dot(direction, direction) <= 0.0001f) {
+  if (Dot(direction, direction) <= kMinDirectionLengthSq) {
     return;
   }
   const Vector3 rot = DirectionToRotation(direction);
@@ -287,8 +289,8 @@ void EnemyBullet::Update() {
   // 誘導弾の場合、子オブジェクトを親の進行軸（ローカルZ軸）周りに自転（Roll）させる
   if (type_ == EnemyBulletType::LockOnDestructible && crystalObject_) {
     rollAngle_ += config_.missileSpinSpeed;
-    if (rollAngle_ > std::numbers::pi_v<float> * 2.0f) {
-      rollAngle_ -= std::numbers::pi_v<float> * 2.0f;
+    if (rollAngle_ > kTwoPi) {
+      rollAngle_ -= kTwoPi;
     }
     crystalObject_->SetRotation({0.0f, 0.0f, rollAngle_});
     crystalObject_->Update();
@@ -342,7 +344,7 @@ void EnemyBullet::Draw3D() {
   }
 
   // 誘導弾のリボントレイル描画登録
-  if (type_ == EnemyBulletType::LockOnDestructible && trailHistory_.size() >= 2) {
+  if (type_ == EnemyBulletType::LockOnDestructible && trailHistory_.size() >= kMinTrailPointsToDraw) {
     std::vector<TrailRenderer::TrailNode> nodes;
     nodes.reserve(trailHistory_.size());
 

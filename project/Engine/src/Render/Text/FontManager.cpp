@@ -15,6 +15,15 @@ FontManager *FontManager::GetInstance() {
   return &instance;
 }
 
+namespace {
+constexpr float kDefaultFontPixelHeight = 64.0f;
+constexpr int kFontAtlasSize = 2048;
+constexpr int kAsciiFirstChar = 32; // ' '
+constexpr int kAsciiCharCount = 96; // ' ' 〜 '~'
+constexpr int kRgbaChannels = 4;
+constexpr uint8_t kWhiteRgb = 255;
+} // namespace
+
 void FontManager::Initialize() {
   fontDatas_.clear();
 
@@ -37,7 +46,7 @@ void FontManager::Initialize() {
         // パスのセパレータを統一 (Windows対応)
         std::replace(filePath.begin(), filePath.end(), '\\', '/');
 
-        LoadFont(fontName, filePath, 64.0f);
+        LoadFont(fontName, filePath, kDefaultFontPixelHeight);
       }
     }
   }
@@ -73,21 +82,21 @@ void FontManager::LoadFont(const std::string &fontName,
   }
 
   // テクスチャサイズの決定（解像度と文字数によるが、一旦固定で十分大きく取る）
-  int texWidth = 2048;
-  int texHeight = 2048;
+  int texWidth = kFontAtlasSize;
+  int texHeight = kFontAtlasSize;
   std::vector<unsigned char> temp_bitmap(texWidth * texHeight);
 
   // ベイク処理（ASCII文字 32～126 の96文字分）
   FontData fontData;
   fontData.name = fontName;
-  fontData.cdata.resize(96);
+  fontData.cdata.resize(kAsciiCharCount);
   fontData.textureWidth = texWidth;
   fontData.textureHeight = texHeight;
   fontData.pixelHeight = pixelHeight;
 
   int result = stbtt_BakeFontBitmap(ttf_buffer.data(), 0, pixelHeight,
-                                    temp_bitmap.data(), texWidth, texHeight, 32,
-                                    96, fontData.cdata.data());
+                                    temp_bitmap.data(), texWidth, texHeight, kAsciiFirstChar,
+                                    kAsciiCharCount, fontData.cdata.data());
   if (result <= 0) {
     std::ofstream out("font_debug.txt");
     out << "Failed to bake font: " << fontName << " (result: " << result << ")"
@@ -102,12 +111,12 @@ void FontManager::LoadFont(const std::string &fontName,
 
   // stb_truetypeは1ピクセル1バイト（アルファ値のみ）のビットマップを返すため、
   // DXGI_FORMAT_R8G8B8A8_UNORM用の4バイト（RGBA）配列に変換する
-  std::vector<uint8_t> rgba_bitmap(texWidth * texHeight * 4);
+  std::vector<uint8_t> rgba_bitmap(texWidth * texHeight * kRgbaChannels);
   for (int i = 0; i < texWidth * texHeight; ++i) {
-    rgba_bitmap[i * 4 + 0] = 255;            // R
-    rgba_bitmap[i * 4 + 1] = 255;            // G
-    rgba_bitmap[i * 4 + 2] = 255;            // B
-    rgba_bitmap[i * 4 + 3] = temp_bitmap[i]; // A
+    rgba_bitmap[i * kRgbaChannels + 0] = kWhiteRgb;      // R
+    rgba_bitmap[i * kRgbaChannels + 1] = kWhiteRgb;      // G
+    rgba_bitmap[i * kRgbaChannels + 2] = kWhiteRgb;      // B
+    rgba_bitmap[i * kRgbaChannels + 3] = temp_bitmap[i]; // A
   }
 
   // TextureManagerに「メモリからロードしたテクスチャ」として登録

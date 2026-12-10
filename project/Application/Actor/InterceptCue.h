@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/GameTime.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Vector2.h"
 #include "Math/Vector3.h"
@@ -199,9 +200,7 @@ private:
 
   static Config config_; // 調整値
 
-  static constexpr float kFrameTime_ = 1.0f / 60.0f;      // 1 フレームの秒数
-  static constexpr float kScreenWidth_ = 1280.0f;         // 画面の幅（px）
-  static constexpr float kScreenHeight_ = 720.0f;         // 画面の高さ（px）
+  static constexpr float kFrameTime_ = kFixedDeltaTime;      // 1 フレームの秒数
 
   SpriteRenderer *spriteRenderer_ = nullptr;
   Matrix4x4 viewProjection_;

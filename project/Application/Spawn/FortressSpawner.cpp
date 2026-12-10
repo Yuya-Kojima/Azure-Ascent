@@ -4,11 +4,16 @@
 #include <cmath>
 #include <optional>
 
+namespace {
+constexpr size_t kMinSplinePoints = 2;     // 道筋に必要な最少の点の数
+constexpr float kDirectionEpsilon = 1e-6f; // 向きが 0 とみなす大きさのしきい値
+} // namespace
+
 SpawnResult FortressSpawner::Spawn(const SpawnEvent &ev,
                                    const SpawnContext &context) {
   SpawnResult result;
   auto spline = context.splines->find(ev.splineName);
-  if (spline == context.splines->end() || spline->second.size() < 2) {
+  if (spline == context.splines->end() || spline->second.size() < kMinSplinePoints) {
     Logger::Log("[FortressSpawner] 浮かぶ砦の道筋が見つからない: " +
                 ev.splineName + "\n");
     return result;
@@ -16,7 +21,7 @@ SpawnResult FortressSpawner::Spawn(const SpawnEvent &ev,
 
   // 出し方の moveDirection が 0 でなければ、その向き（ワールド）に固定する
   std::optional<float> heading;
-  if (std::abs(ev.moveDirection.x) + std::abs(ev.moveDirection.z) > 1e-6f) {
+  if (std::abs(ev.moveDirection.x) + std::abs(ev.moveDirection.z) > kDirectionEpsilon) {
     heading = std::atan2(ev.moveDirection.x, ev.moveDirection.z);
   }
 

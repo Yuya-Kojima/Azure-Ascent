@@ -21,6 +21,7 @@
 namespace {
 const char *const kConfigDirectory = "resources/config";
 const char *const kConfigPath = "resources/config/StageLightingConfig.json";
+constexpr int kVec3ArraySize = 3; // 3 成分の値を JSON に書く配列の要素数
 
 // 3 成分の値の種類（ImGui の出し方を分ける）
 enum class Vec3Kind { Color, Direction };
@@ -122,27 +123,43 @@ const char *const kClearEdgeKey = "clearEdge";
 
 Vector4 ToVector4(const Vector3 &v, float w) { return {v.x, v.y, v.z, w}; }
 
+// 晴れた空の既定値
+const Vector3 kDefaultClearSkyZenith = {0.10f, 0.28f, 0.75f};     // 晴れた空の天頂の色
+const Vector3 kDefaultClearSkyHorizon = {0.55f, 0.72f, 0.95f};    // 晴れた空の地平線の色
+const Vector3 kDefaultClearSunDir = {0.1f, 0.6f, 1.0f};           // 晴れた空の太陽の向き
+const Vector3 kDefaultClearSunColor = {1.0f, 0.92f, 0.8f};        // 晴れた空の太陽の色
+constexpr float kDefaultClearCloudAmount = 0.35f;                 // 晴れた空の雲の量
+const Vector3 kDefaultClearCloudColor = {0.85f, 0.88f, 0.95f};    // 晴れた空の雲の色
+constexpr float kDefaultClearCloudOpacity = 0.8f;                 // 晴れた空の雲の不透明度
+constexpr float kDefaultClearCloudRim = 0.3f;                     // 晴れた空の雲の縁の明るさ
+const Vector3 kDefaultClearLightColor = {1.0f, 0.97f, 0.9f};      // 晴れた空の平行光源の色
+constexpr float kDefaultClearLightIntensity = 1.2f;               // 晴れた空の平行光源の強さ
+const Vector3 kDefaultClearSkyAmbient = {0.55f, 0.65f, 0.85f};    // 晴れた空の環境光（空側）
+const Vector3 kDefaultClearGroundAmbient = {0.35f, 0.38f, 0.42f}; // 晴れた空の環境光（地面側）
+constexpr float kDefaultClearFogNear = 200.0f;                    // 晴れた空の霧の開始距離
+constexpr float kDefaultClearFogFar = 1200.0f;                    // 晴れた空の霧の終了距離
+
 /// <summary>
 /// 晴れた空の初めの値（青空・高い白い太陽・薄い白い雲・明るい光）
 /// </summary>
 StageLighting::Config MakeDefaultClearConfig() {
   StageLighting::Config c;
-  c.skyZenith = {0.10f, 0.28f, 0.75f};
-  c.skyHorizon = {0.55f, 0.72f, 0.95f};
-  c.sunDir = {0.1f, 0.6f, 1.0f};
-  c.sunColor = {1.0f, 0.92f, 0.8f};
+  c.skyZenith = kDefaultClearSkyZenith;
+  c.skyHorizon = kDefaultClearSkyHorizon;
+  c.sunDir = kDefaultClearSunDir;
+  c.sunColor = kDefaultClearSunColor;
   c.sunIntensity = 1.0f;
   c.horizonGlow = 0.5f;
-  c.cloudAmount = 0.35f;
-  c.cloudColor = {0.85f, 0.88f, 0.95f};
-  c.cloudOpacity = 0.8f;
-  c.cloudRim = 0.3f;
-  c.lightColor = {1.0f, 0.97f, 0.9f};
-  c.lightIntensity = 1.2f;
-  c.skyAmbient = {0.55f, 0.65f, 0.85f};
-  c.groundAmbient = {0.35f, 0.38f, 0.42f};
-  c.fogNear = 200.0f;
-  c.fogFar = 1200.0f;
+  c.cloudAmount = kDefaultClearCloudAmount;
+  c.cloudColor = kDefaultClearCloudColor;
+  c.cloudOpacity = kDefaultClearCloudOpacity;
+  c.cloudRim = kDefaultClearCloudRim;
+  c.lightColor = kDefaultClearLightColor;
+  c.lightIntensity = kDefaultClearLightIntensity;
+  c.skyAmbient = kDefaultClearSkyAmbient;
+  c.groundAmbient = kDefaultClearGroundAmbient;
+  c.fogNear = kDefaultClearFogNear;
+  c.fogFar = kDefaultClearFogFar;
   c.exposure = 1.0f;
   return c;
 }
@@ -178,7 +195,7 @@ void ReadConfig(const nlohmann::json &root, StageLighting::Config &config) {
     for (size_t i = 0; i < section.vec3Count; ++i) {
       const Vec3Item &item = section.vec3Items[i];
       const auto it = root.find(item.key);
-      if (it != root.end() && it->is_array() && it->size() == 3) {
+      if (it != root.end() && it->is_array() && it->size() == kVec3ArraySize) {
         config.*item.member = {(*it)[0].get<float>(), (*it)[1].get<float>(),
                                (*it)[2].get<float>()};
       }

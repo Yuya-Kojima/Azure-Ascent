@@ -404,11 +404,13 @@ Model::ModelData MeshGenerator::GenerateTorus(float majorRadius, float minorRadi
 
 Model::ModelData MeshGenerator::GenerateCrystal(float radius, float height, uint32_t segments) {
   Model::ModelData data;
-  if (segments < 3) segments = 3;
+  constexpr uint32_t kMinCrystalSegments = 3;
+  constexpr uint32_t kCrystalSideVertices = 6; // 上下ピラミッド各3頂点
+  if (segments < kMinCrystalSegments) segments = kMinCrystalSegments;
 
   // 上面ピラミッド(segments面) + 下面ピラミッド(segments面) = 計 2*segments 面 (1面あたり3頂点)
-  data.vertices.reserve(segments * 6);
-  data.indices.reserve(segments * 6);
+  data.vertices.reserve(segments * kCrystalSideVertices);
+  data.indices.reserve(segments * kCrystalSideVertices);
 
   const float h2 = height * 0.5f;
   const float pi2 = 2.0f * std::numbers::pi_v<float>;
@@ -434,8 +436,9 @@ Model::ModelData MeshGenerator::GenerateCrystal(float radius, float height, uint
         v01.z * v02.x - v01.x * v02.z,
         v01.x * v02.y - v01.y * v02.x
     };
+    constexpr float kMinNormalLen = 0.0001f;
     float len = std::sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
-    if (len > 0.0001f) {
+    if (len > kMinNormalLen) {
       normal.x /= len;
       normal.y /= len;
       normal.z /= len;

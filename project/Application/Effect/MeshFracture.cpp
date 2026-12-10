@@ -16,6 +16,21 @@ const float kMergeDistanceSq = 1e-8f;
 // 体積は長さの3乗なので、距離用の kOnPlaneEpsilon とは別に持つ
 const float kMinVolume = 1e-9f;
 
+// 面になるのに必要な点の数の下限
+constexpr size_t kMinPolygonVertexCount = 3;
+// 三角形 1 つの頂点の数（インデックスの進め幅）
+constexpr size_t kTriangleVertexCount = 3;
+// 軸の数（X・Y・Z）
+constexpr int kAxisCount = 3;
+// 箱の 1 軸あたりの面の数（min 側・max 側）
+constexpr int kBoxSideCount = 2;
+// 法線が上向きとほぼ平行とみなす |y| の下限
+constexpr float kNearlyParallelY = 0.99f;
+// 四面体の符号付き体積を求めるときにスカラー三重積を割る数
+constexpr float kTetrahedronVolumeDivisor = 6.0f;
+// 四面体の重心を求めるときの頂点 1 つあたりの重み（4 頂点の平均）
+constexpr float kTetrahedronCenterWeight = 0.25f;
+
 Vector3 ToVector3(const Vector4 &v) { return {v.x, v.y, v.z}; }
 
 // 断面の点を角度順に並べ、扇形に三角形分割してキャップを貼る
@@ -36,7 +51,7 @@ void BuildCap(const std::vector<Vector3> &points, const Plane &plane,
       unique.push_back(p);
     }
   }
-  if (unique.size() < 3) {
+  if (unique.size() < kMinPolygonVertexCount) {
     return; // 面にならない（平面がメッシュをかすめただけ）
   }
 
@@ -50,7 +65,7 @@ void BuildCap(const std::vector<Vector3> &points, const Plane &plane,
   // 3. 平面上の2軸 (u, v) を作り、重心から見た角度で並べる
   //    法線とほぼ平行にならない補助ベクトルを選んでから外積で作る
   const Vector3 &n = plane.normal;
-  Vector3 helper = (std::abs(n.y) < 0.99f) ? Vector3{0.0f, 1.0f, 0.0f}
+  Vector3 helper = (std::abs(n.y) < kNearlyParallelY) ? Vector3{0.0f, 1.0f, 0.0f}
                                            : Vector3{1.0f, 0.0f, 0.0f};
   Vector3 u = SafeNormalize(Cross(helper, n));
   Vector3 v = Cross(n, u);
@@ -112,7 +127,7 @@ Vector3 RandomPointOnBoxSurface(const Vector3 &min, const Vector3 &max,
                                 std::mt19937 &engine) {
   const Vector3 size = max - min;
   // 軸ごとの「その軸に垂直な面」の面積（例: X 軸に垂直な面は Y x Z）
-  const float areas[3] = {size.y * size.z, size.x * size.z,
+  const float areas[kAxisCount] = {size.y * size.z, size.x * size.z,
                           size.x * size.y};
   if (areas[0] + areas[1] + areas[2] <= 0.0f) {
     // 潰れた箱は表面を選べないので中心にする
@@ -127,8 +142,8 @@ Vector3 RandomPointOnBoxSurface(const Vector3 &min, const Vector3 &max,
   std::discrete_distribution<int> pickAxis({areas[0], areas[1], areas[2]});
   const int axis = pickAxis(engine);
   const bool onMaxSide = dist01(engine) < 0.5f;
-  float *components[3] = {&point.x, &point.y, &point.z};
-  const float faceValue[2][3] = {{min.x, min.y, min.z}, {max.x, max.y, max.z}};
+  float *components[kAxisCount] = {&point.x, &point.y, &point.z};
+  const float faceValue[kBoxSideCount][kAxisCount] = {{min.x, min.y, min.z}, {max.x, max.y, max.z}};
   *components[axis] = faceValue[onMaxSide ? 1 : 0][axis];
   return point;
 }
@@ -253,7 +268,7 @@ Model::ModelData ClipMesh(const Model::ModelData &src, const Plane &plane) {
   out.rootNode = src.rootNode;
 
   std::vector<Vector3> cutPoints;
-  for (size_t i = 0; i + 2 < src.indices.size(); i += 3) {
+  for (size_t i = 0; i + 2 < src.indices.size(); i += kTriangleVertexCount) {
     std::vector<Model::VertexData> triangle = {
         src.vertices[src.indices[i + 0]],
         src.vertices[src.indices[i + 1]],
@@ -261,7 +276,7 @@ Model::ModelData ClipMesh(const Model::ModelData &src, const Plane &plane) {
     };
     std::vector<Model::VertexData> polygon =
         ClipPolygon(triangle, plane, &cutPoints);
-    if (polygon.size() < 3) {
+    if (polygon.size() < kMinPolygonVertexCount) {
       continue; // 全部が裏側だった
     }
 
@@ -312,11 +327,11 @@ float ComputeVolume(const Model::ModelData &mesh) {
   // 原点と各三角形で作る四面体の符号付き体積を足し合わせる
   // （外側の四面体と内側の四面体が打ち消し合い、閉じたメッシュの体積だけが残る）
   float volume = 0.0f;
-  for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+  for (size_t i = 0; i + 2 < mesh.indices.size(); i += kTriangleVertexCount) {
     Vector3 a = ToVector3(mesh.vertices[mesh.indices[i + 0]].position);
     Vector3 b = ToVector3(mesh.vertices[mesh.indices[i + 1]].position);
     Vector3 c = ToVector3(mesh.vertices[mesh.indices[i + 2]].position);
-    volume += Dot(a, Cross(b, c)) / 6.0f;
+    volume += Dot(a, Cross(b, c)) / kTetrahedronVolumeDivisor;
   }
   return volume;
 }
@@ -325,16 +340,16 @@ Vector3 ComputeCentroid(const Model::ModelData &mesh) {
   float totalVolume = 0.0f;
   Vector3 weightedSum = {0.0f, 0.0f, 0.0f};
 
-  for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+  for (size_t i = 0; i + 2 < mesh.indices.size(); i += kTriangleVertexCount) {
     Vector3 a = ToVector3(mesh.vertices[mesh.indices[i + 0]].position);
     Vector3 b = ToVector3(mesh.vertices[mesh.indices[i + 1]].position);
     Vector3 c = ToVector3(mesh.vertices[mesh.indices[i + 2]].position);
 
     // 四面体（原点, a, b, c）の符号付き体積
-    float volume = Dot(a, Cross(b, c)) / 6.0f;
+    float volume = Dot(a, Cross(b, c)) / kTetrahedronVolumeDivisor;
 
     // 四面体の重心（4つの頂点の平均。原点 (0,0,0) も4つのうちの1つ）
-    Vector3 tetraCenter = (a + b + c) * 0.25f;
+    Vector3 tetraCenter = (a + b + c) * kTetrahedronCenterWeight;
 
     // 数直線の例の「長さの合計」と「中心 × 長さ の合計」にあたる
     totalVolume += volume;

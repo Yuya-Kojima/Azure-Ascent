@@ -1,4 +1,5 @@
 #include "Scene/SceneManager.h"
+#include "Core/FrameTime.h"
 #include "Core/EngineBase.h"
 #include "Debug/Logger.h"
 #include "Scene/AbstractSceneFactory.h"
@@ -173,8 +174,7 @@ void SceneManager::Finalize() {
 
 void SceneManager::Update() {
 
-  const float dt = 1.0f / 60.0f;
-  fade_.Update(dt);
+  fade_.Update(kFixedDeltaTime);
 
   // 切り替えた後の数フレームは、前のフレームからの実時間をログに出す
   auto now = std::chrono::steady_clock::now();
@@ -189,7 +189,7 @@ void SceneManager::Update() {
   lastUpdateTime_ = now;
 
   // 今の遷移の段階を進め、次の段階が返ってきたら入れ替える
-  if (std::unique_ptr<TransitionState> next = state_->Update(dt)) {
+  if (std::unique_ptr<TransitionState> next = state_->Update(kFixedDeltaTime)) {
     ChangeState(std::move(next));
   }
 
@@ -232,7 +232,8 @@ float SceneManager::SwitchScene() {
               " ms\n");
   framesToLog_ = kFramesToLogAfterSwitch_;
 
-  return Ms(initializeEnd - switchStart).count() / 1000.0f;
+  constexpr float kMillisecondsPerSecond = 1000.0f;
+  return Ms(initializeEnd - switchStart).count() / kMillisecondsPerSecond;
 }
 
 void SceneManager::StartTransitionFade(bool isOut) {
@@ -313,7 +314,8 @@ PostProcess* SceneManager::GetCurrentScenePostProcess() const {
 void SceneManager::SetNextTransitionFade(float durationSec, Fade::FadeType type,
                                          const Vector4 &color,
                                          Fade::EasingType easing) {
-  transitionDurationSec_ = (std::max)(durationSec, 0.0001f);
+  constexpr float kMinTransitionSec = 0.0001f; // 割り算に使う長さの下限（秒）
+  transitionDurationSec_ = (std::max)(durationSec, kMinTransitionSec);
   transitionFadeType_ = type;
   transitionColor_ = color;
   transitionEasing_ = easing;

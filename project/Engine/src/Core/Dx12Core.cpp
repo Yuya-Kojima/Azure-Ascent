@@ -1,4 +1,5 @@
 #include "Core/Dx12Core.h"
+#include "Core/FrameTime.h"
 #include "Debug/Logger.h"
 #include "Util/StringUtil.h"
 #include "d3dx12.h"
@@ -474,7 +475,7 @@ void Dx12Core::InitializeSwapChain() {
   swapChainDesc.SampleDesc.Count = 1;                // マルチサンプルしない
   swapChainDesc.BufferUsage =
       DXGI_USAGE_RENDER_TARGET_OUTPUT; // 描画のターゲットとして利用する
-  swapChainDesc.BufferCount = 2;       // ダブルバッファ
+  swapChainDesc.BufferCount = kSwapChainBufferCount_; // ダブルバッファ
   swapChainDesc.SwapEffect =
       DXGI_SWAP_EFFECT_FLIP_DISCARD; // モニタにうつしたら、中身を破壊
 
@@ -508,7 +509,7 @@ void Dx12Core::InitializeDescriptorHeap() {
 
   // RTV用のヒープでディスクリプタの数は64（Swapchainx2 + RenderTexture複数対応）。RTVはShader内で触るものではないので、ShaderVisibleはfalse
   rtvDescriptorHeap =
-      CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 64, false);
+      CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kMaxRtvCount_, false);
 
   // SRV用のヒープでディスクリプタの数は128。STVはShader内で触るものなので、ShaderVisibleはtrue
   // srvDescriptorHeap =
@@ -517,14 +518,14 @@ void Dx12Core::InitializeDescriptorHeap() {
 
   // DSV用のヒープのでディスクリプタの数は1。DSVはShader内で触るものではないので、shaderVisibleはfalse
   dsvDescriptorHeap =
-      CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
+      CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, kMaxDsvCount_, false);
 }
 
 void Dx12Core::InitializeRenderTargetView() {
 
   HRESULT hr;
 
-  for (uint32_t i = 0; i < 2; ++i) {
+  for (uint32_t i = 0; i < kSwapChainBufferCount_; ++i) {
     // SwapChainからResourceを引っ張ってくる
     hr = swapChain->GetBuffer(
         i, IID_PPV_ARGS(swapChainResources[i].GetAddressOf()));
@@ -540,7 +541,7 @@ void Dx12Core::InitializeRenderTargetView() {
       D3D12_RTV_DIMENSION_TEXTURE2D; // 2dテクスチャとして書き込む
 
   // SwapChain用のRTV割り当てと生成
-  for (uint32_t i = 0; i < 2; ++i) {
+  for (uint32_t i = 0; i < kSwapChainBufferCount_; ++i) {
     rtvHandles[i] = GetRtvCpuDescriptorHandle(AllocateRTV());
     device->CreateRenderTargetView(swapChainResources[i].Get(), &rtvDesc,
                                    rtvHandles[i]);
@@ -921,11 +922,13 @@ void Dx12Core::InitializeFixFPS() {
 
 void Dx12Core::UpdateFixFPS() {
 
+  constexpr float kMicrosecondsPerSec = 1000000.0f;
+  constexpr float kCheckFpsMargin = 65.0f;
   // 1/60秒
-  const std::chrono::microseconds kMinTime(uint64_t(1000000.0f / 60.0f));
+  const std::chrono::microseconds kMinTime(uint64_t(kMicrosecondsPerSec / kFixedFps));
 
   // 1/60秒よりわずかに短い時間
-  const std::chrono::microseconds kMinCheckTime(uint64_t(1000000.0f / 65.0f));
+  const std::chrono::microseconds kMinCheckTime(uint64_t(kMicrosecondsPerSec / kCheckFpsMargin));
 
   // 現在時間を取得する
   std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();

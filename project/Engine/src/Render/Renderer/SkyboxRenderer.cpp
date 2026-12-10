@@ -17,17 +17,17 @@ void SkyboxRenderer::CreateRootSignature() {
   // 1 : TransformationMatrix (VS b0)
   // 2 : TextureCube SRV (t0)
   //========================
-  D3D12_ROOT_PARAMETER rootParameters[3] = {};
+  D3D12_ROOT_PARAMETER rootParameters[kRootParameterCount_] = {};
 
   // Material
-  rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameters[0].Descriptor.ShaderRegister = 0;
+  rootParameters[kRootMaterial_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kRootMaterial_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameters[kRootMaterial_].Descriptor.ShaderRegister = 0;
 
   // Transformation
-  rootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-  rootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-  rootParameters[1].Descriptor.ShaderRegister = 0;
+  rootParameters[kRootTransform_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  rootParameters[kRootTransform_].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  rootParameters[kRootTransform_].Descriptor.ShaderRegister = 0;
 
   // TextureCube SRV
   D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
@@ -37,10 +37,10 @@ void SkyboxRenderer::CreateRootSignature() {
   descriptorRange[0].OffsetInDescriptorsFromTableStart =
       D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-  rootParameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  rootParameters[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  rootParameters[2].DescriptorTable.pDescriptorRanges = descriptorRange;
-  rootParameters[2].DescriptorTable.NumDescriptorRanges =
+  rootParameters[kRootTexture_].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  rootParameters[kRootTexture_].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  rootParameters[kRootTexture_].DescriptorTable.pDescriptorRanges = descriptorRange;
+  rootParameters[kRootTexture_].DescriptorTable.NumDescriptorRanges =
       _countof(descriptorRange);
 
   //========================

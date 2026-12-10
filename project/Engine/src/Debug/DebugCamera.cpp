@@ -27,7 +27,8 @@ void DebugCamera::Update(const Input& input) {
 		
 		// Shiftキーを押している間は高速移動（AAAエンジンの標準機能）
 		if (input.IsPressKey(DIK_LSHIFT) || input.IsPressKey(DIK_RSHIFT)) {
-			speed *= 3.0f;
+			constexpr float kFastMoveScale = 3.0f; // Shift を押している間の移動の速さの倍率
+			speed *= kFastMoveScale;
 		}
 
 		Vector3 moveLocal = { 0, 0, 0 };

@@ -9,6 +9,10 @@ namespace {
 const float kOnSurfaceRate = 1e-4f;
 // 同じ平面とみなす、法線の内積の下限
 const float kSamePlaneDot = 0.9999f;
+// 三角形 1 つの頂点の数（辺の数も同じ）
+constexpr int kTriangleVertexCount = 3;
+// 三角形の重心を求めるときの頂点 1 つあたりの重み（3 頂点の平均）
+constexpr float kTriangleCenterWeight = 1.0f / 3.0f;
 
 // 元のモデルの面が乗る平面（n・x + d = 0）
 struct SurfacePlane {
@@ -22,7 +26,7 @@ Vector3 ToVector3(const Vector4 &v) { return {v.x, v.y, v.z}; }
 std::vector<SurfacePlane> CollectSurfacePlanes(const Model::ModelData &source,
                                                float epsilon) {
   std::vector<SurfacePlane> planes;
-  for (size_t i = 0; i + 2 < source.indices.size(); i += 3) {
+  for (size_t i = 0; i + 2 < source.indices.size(); i += kTriangleVertexCount) {
     const Vector3 a = ToVector3(source.vertices[source.indices[i + 0]].position);
     const Vector3 b = ToVector3(source.vertices[source.indices[i + 1]].position);
     const Vector3 c = ToVector3(source.vertices[source.indices[i + 2]].position);
@@ -58,7 +62,7 @@ const SurfacePlane *FindSurfacePlane(const std::vector<SurfacePlane> &planes,
 }
 
 // 三角形 1 つを、頂点の位置を重心からの位置に直して足す
-void AppendTriangle(Model::ModelData &out, const Model::VertexData (&triangle)[3],
+void AppendTriangle(Model::ModelData &out, const Model::VertexData (&triangle)[kTriangleVertexCount],
                     const Vector3 &centroid) {
   for (const Model::VertexData &vertex : triangle) {
     Model::VertexData moved = vertex;
@@ -108,15 +112,15 @@ void FracturePieceSet::Create(const Model::ModelData &source,
     Model::ModelData cap;
     outer.material = cap.material = mesh.material;
     outer.rootNode = cap.rootNode = mesh.rootNode;
-    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-      const Model::VertexData triangle[3] = {mesh.vertices[mesh.indices[i + 0]],
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += kTriangleVertexCount) {
+      const Model::VertexData triangle[kTriangleVertexCount] = {mesh.vertices[mesh.indices[i + 0]],
                                              mesh.vertices[mesh.indices[i + 1]],
                                              mesh.vertices[mesh.indices[i + 2]]};
-      const Vector3 corners[3] = {ToVector3(triangle[0].position),
+      const Vector3 corners[kTriangleVertexCount] = {ToVector3(triangle[0].position),
                                   ToVector3(triangle[1].position),
                                   ToVector3(triangle[2].position)};
       // 三角形の重心が元のモデルの面の上にあれば外側の面、なければ割れ口の面
-      const Vector3 center = (corners[0] + corners[1] + corners[2]) * (1.0f / 3.0f);
+      const Vector3 center = (corners[0] + corners[1] + corners[2]) * kTriangleCenterWeight;
       if (FindSurfacePlane(surfacePlanes, center, onSurfaceEpsilon)) {
         AppendTriangle(outer, triangle, piece.centroid);
         continue;
@@ -124,9 +128,9 @@ void FracturePieceSet::Create(const Model::ModelData &source,
       AppendTriangle(cap, triangle, piece.centroid);
 
       // 割れ口の三角形の辺のうち、両端が元のモデルの同じ面に乗る辺が割れ目の線
-      for (int edge = 0; edge < 3; ++edge) {
+      for (int edge = 0; edge < kTriangleVertexCount; ++edge) {
         const Vector3 &start = corners[edge];
-        const Vector3 &end = corners[(edge + 1) % 3];
+        const Vector3 &end = corners[(edge + 1) % kTriangleVertexCount];
         if (Length(end - start) < onSurfaceEpsilon) {
           continue;
         }

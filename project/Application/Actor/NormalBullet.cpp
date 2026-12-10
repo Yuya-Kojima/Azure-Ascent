@@ -16,6 +16,10 @@
 #include "Collision/CollisionManager.h"
 #include "Effect/EffectManager.h"
 
+namespace {
+constexpr float kMinDirectionLengthSq = 0.0001f; // 向きを決められる速さの長さの 2 乗の下限
+} // namespace
+
 NormalBullet::NormalBullet() {}
 NormalBullet::~NormalBullet() {
   if (collider_) {
@@ -46,10 +50,10 @@ void NormalBullet::Initialize(Object3dRenderer* renderer, const Vector3& startPo
 
   // 進行方向（初速）へ弾頭を向ける（縦向きY軸モデルを倒してベクトルへ向ける）
   float lenSq = velocity_.x * velocity_.x + velocity_.y * velocity_.y + velocity_.z * velocity_.z;
-  if (lenSq > 0.0001f) {
+  if (lenSq > kMinDirectionLengthSq) {
     Vector3 rot = DirectionToRotation(velocity_);
     // 初期状態が上向き(+Y)のカプセルの頭を進行方向(+Z方向基準)へ90度倒す
-    rot.x += std::numbers::pi_v<float> * 0.5f;
+    rot.x += kHalfPi;
     object3d_->SetRotation(rot);
     transform_.rotate = rot;
   }
@@ -138,11 +142,14 @@ void NormalBullet::Draw3D() {
 #ifdef USE_IMGUI
     // ==== デバッグ描画 ====
     if (CollisionManager::GetInstance()->IsDebugDrawEnabled()) {
+      constexpr int kDebugCircleSegments = 16;                 // デバッグの円の分割数
+      constexpr float kDebugCircleRadius = 0.5f;               // デバッグの円の半径（m）
+      const Vector4 kDebugCircleColor = {0.0f, 0.0f, 1.0f, 1.0f}; // デバッグの円の色（青）
       LineRenderer* lineRenderer = LineRenderer::GetInstance();
-      int segments = 16;
-      float angleStep = 2.0f * 3.14159265f / segments;
-      Vector4 color = {0.0f, 0.0f, 1.0f, 1.0f}; 
-      float radius = 0.5f;
+      int segments = kDebugCircleSegments;
+      float angleStep = kTwoPi / segments;
+      Vector4 color = kDebugCircleColor; 
+      float radius = kDebugCircleRadius;
       Vector3 pos = object3d_->GetTranslation();
 
       for (int i = 0; i < segments; ++i) {

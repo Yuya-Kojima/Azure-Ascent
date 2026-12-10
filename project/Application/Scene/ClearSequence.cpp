@@ -1,4 +1,5 @@
 #include "ClearSequence.h"
+#include "Core/GameTime.h"
 #include "Framework/JsonFile.h"
 #include "Math/MathUtil.h"
 #include "Camera/GameCamera.h"
@@ -35,7 +36,7 @@ const char *const kPillarModelPath =
     "resources/models/clear_light/light_pillar.obj";
 
 // 1フレームの時間（秒）
-const float kFrameSec = 1.0f / 60.0f;
+const float kFrameSec = kFixedDeltaTime;
 // 真上
 const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 // 演出のカメラの遠くの描画の限界（柱の天辺まで映す）
@@ -61,6 +62,24 @@ const float kGoldenAngle = 2.39996323f;
 // UV は画像全体をそのまま使う
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+// ボスの大きさの下限（0 で割らないように）
+constexpr float kMinBossSize = 0.01f;
+// ボスへの水平な向きが決まらないとみなす長さ
+constexpr float kMinHorizontalLength = 0.01f;
+// 晴れの広がりの角度の幅の下限（度。0 で割らないように）
+constexpr float kMinSpreadRange = 0.001f;
+// 黒い帯の横と縦の比の下限（0 で割らないように）
+constexpr float kMinLetterboxAspect = 0.01f;
+// 黒い帯の出入りの時間の下限（秒）
+constexpr float kMinFadeSec = 0.01f;
+// 文字のカードの時間の下限（秒）
+constexpr float kMinCardSec = 0.01f;
+// 向きの崩れの角度のばらつきに使うハッシュの種
+constexpr uint32_t kTiltJitterSalt = 1u;
+// 光の粒の距離のばらつきに使うハッシュの種
+constexpr uint32_t kMoteDistanceSalt = 2u;
+// 光の粒の戻り始めのずれに使うハッシュの種
+constexpr uint32_t kMoteDelaySalt = 3u;
 
 /// <summary>
 /// 3 つの周波数の sin でずらした揺れ（大きさ 1）
@@ -313,7 +332,7 @@ void ClearSequence::Start(const RailCamera &railCamera, const Vector3 &bossPos,
   timer_ = 0.0f;
   cues_.clear();
   bossPos_ = bossPos;
-  bossSize_ = (std::max)(bossSize, 0.01f);
+  bossSize_ = (std::max)(bossSize, kMinBossSize);
   bossBaseOrientation_ = MakeRotationFromMatrix(MakeRotateMatrix(bossRotation));
   blastPoints_ = blastPoints;
 
@@ -327,7 +346,7 @@ void ClearSequence::Start(const RailCamera &railCamera, const Vector3 &bossPos,
   // 前：レールカメラからボスへの水平な向き（重なっているときはレールの前）
   Vector3 toBoss = bossPos - railShot_.position;
   toBoss.y = 0.0f;
-  if (Length(toBoss) < 0.01f) {
+  if (Length(toBoss) < kMinHorizontalLength) {
     const Vector3 railForward = railCamera.GetRailForward();
     toBoss = {railForward.x, 0.0f, railForward.z};
   }
@@ -450,7 +469,7 @@ float ClearSequence::SpreadAt(float time) const {
     return 0.0f;
   }
   return std::clamp((SpreadRadiusDegAt(time) - spreadStartDeg_) /
-                        (std::max)(frameOutDeg_ - spreadStartDeg_, 0.001f),
+                        (std::max)(frameOutDeg_ - spreadStartDeg_, kMinSpreadRange),
                     0.0f, 1.0f);
 }
 
@@ -529,7 +548,7 @@ Vector3 ClearSequence::TiltAxis(size_t index) const {
 
 float ClearSequence::TiltAngle(size_t index) const {
   const float jitter =
-      tiltJitter_ * (2.0f * Hash01(static_cast<uint32_t>(index), 1u) - 1.0f);
+      tiltJitter_ * (2.0f * Hash01(static_cast<uint32_t>(index), kTiltJitterSalt) - 1.0f);
   return DegToRad(tiltKickDeg_) * (1.0f + jitter);
 }
 
@@ -664,11 +683,11 @@ Vector3 ClearSequence::MoteDirection(size_t index) const {
 
 float ClearSequence::MoteDistance(size_t index) const {
   return moteDistance_ *
-         (1.0f - moteDistanceJitter_ * Hash01(static_cast<uint32_t>(index), 2u));
+         (1.0f - moteDistanceJitter_ * Hash01(static_cast<uint32_t>(index), kMoteDistanceSalt));
 }
 
 float ClearSequence::MoteDelayRatio(size_t index) const {
-  return Hash01(static_cast<uint32_t>(index), 3u);
+  return Hash01(static_cast<uint32_t>(index), kMoteDelaySalt);
 }
 
 float ClearSequence::MoteReturnAt(size_t index, float time) const {
@@ -845,13 +864,13 @@ void ClearSequence::UpdateLetterbox() {
   // 帯の太さ（px）：画面の縦のうち、横と縦の比を letterboxAspect_ にするのに余る分の半分
   const float width = float(WindowSystem::kClientWidth);
   const float height = float(WindowSystem::kClientHeight);
-  const float visibleHeight = width / (std::max)(letterboxAspect_, 0.01f);
+  const float visibleHeight = width / (std::max)(letterboxAspect_, kMinLetterboxAspect);
   const float thickness = (std::max)((height - visibleHeight) * 0.5f, 0.0f);
 
   // カメラがボスへ寄り始めると出始めて止まり、リザルトの時刻の letterboxOutSec_ 前から開く
   const float in = EaseOutCubic(
-      Progress(timer_, ApproachStart(), (std::max)(letterboxInSec_, 0.01f)));
-  const float outSec = (std::max)(letterboxOutSec_, 0.01f);
+      Progress(timer_, ApproachStart(), (std::max)(letterboxInSec_, kMinFadeSec)));
+  const float outSec = (std::max)(letterboxOutSec_, kMinFadeSec);
   const float out =
       EaseInOutCubic(Progress(timer_, ResultTime() - outSec, outSec));
   const float shown = isActive_ ? thickness * in * (1.0f - out) : 0.0f;
@@ -879,9 +898,9 @@ void ClearSequence::UpdateCard() {
   timing.cardInTime = sunPassTime >= 0.0f
                           ? dragonEnterSec_ + sunPassTime
                           : afterglowSec_;
-  timing.lineGrowSec = (std::max)(cardGrowSec_, 0.01f);
+  timing.lineGrowSec = (std::max)(cardGrowSec_, kMinCardSec);
   timing.textInDelay = cardLowerDelay_;
-  timing.cardOutSec = (std::max)(cardOutSec_, 0.01f);
+  timing.cardOutSec = (std::max)(cardOutSec_, kMinCardSec);
   timing.cardOutTime = afterglowSec_ - timing.cardOutSec;
   card_->SetTiming(timing);
 
@@ -1215,8 +1234,8 @@ void ClearSequence::DrawImGui() {
     ImGui::DragFloat("Grow Sec", &cardGrowSec_, 0.01f, 0.01f, 3.0f);
     ImGui::DragFloat("Lower Delay", &cardLowerDelay_, 0.01f, 0.0f, 2.0f);
     ImGui::DragFloat("Out Sec", &cardOutSec_, 0.01f, 0.01f, 2.0f);
-    ImGui::DragFloat("Line Y", &cardLineY_, 1.0f, 0.0f, 720.0f);
-    ImGui::DragFloat("Line Width", &cardLineWidth_, 1.0f, 0.0f, 1280.0f);
+    ImGui::DragFloat("Line Y", &cardLineY_, 1.0f, 0.0f, WindowSystem::kClientHeightF);
+    ImGui::DragFloat("Line Width", &cardLineWidth_, 1.0f, 0.0f, WindowSystem::kClientWidthF);
     ImGui::DragFloat("Upper Gap", &cardUpperGap_, 1.0f, 0.0f, 300.0f);
     ImGui::DragFloat("Lower Gap", &cardLowerGap_, 1.0f, 0.0f, 300.0f);
     ImGui::TreePop();

@@ -56,10 +56,13 @@ float Fbm3D(float3 p) {
 	return v;
 }
 
+static const float2 kSkyCloudWind = float2(0.015, 0.010); // 雲が流れる速さ（x・z、1 秒あたり）
+static const float kSkyCloudScale = 3.2;                  // 雲の模様の細かさ（向きに掛ける倍率）
+
 // 空の雲のノイズ（dir の向きの雲の濃さのもとになる値）。time は空の時刻（秒）
 float SkyCloudNoise(float3 dir, float time) {
-	float3 windOffset = float3(time * 0.015, 0.0, time * 0.010);
-	return Fbm3D(dir * 3.2 + windOffset);
+	float3 windOffset = float3(time * kSkyCloudWind.x, 0.0, time * kSkyCloudWind.y);
+	return Fbm3D(dir * kSkyCloudScale + windOffset);
 }
 
 // 晴れの円の境目から外側へ測った角度（ラジアン。内側で負）。
@@ -70,14 +73,16 @@ float ClearCircleOutside(float3 dir, float4 circle, float noiseWidth, float n) {
 	return angle - circle.w;
 }
 
+static const float kMinClearingEdgeWidth = 1e-4; // 境目のぼかし幅・暗帯幅の最小値（0除算防止）
+
 // 晴れた空の割合：境目の内側 softness の幅で 1 → 0
 float ClearCircleRatio(float outside, float softness) {
-	return 1.0 - smoothstep(-max(softness, 1e-4), 0.0, outside);
+	return 1.0 - smoothstep(-max(softness, kMinClearingEdgeWidth), 0.0, outside);
 }
 
 // 押しやられた闇の濃さ：境目の上で 1、外側 darkWidth の幅で 0
 float ClearCirclePush(float outside, float darkWidth) {
-	return 1.0 - smoothstep(0.0, max(darkWidth, 1e-4), max(outside, 0.0));
+	return 1.0 - smoothstep(0.0, max(darkWidth, kMinClearingEdgeWidth), max(outside, 0.0));
 }
 
 #endif
