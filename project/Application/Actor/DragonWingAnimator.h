@@ -36,6 +36,9 @@ public:
     float foldToGlide = 1.0f; // 畳み具合に応じて飛行姿勢の形を滑空へ戻す割合（0: 畳んでも hover のまま 〜 1: 畳みきると滑空）
   };
 
+  // 羽ばたきの状態 a と b を割合 t で混ぜる（response・foldToGlide は混ぜず既定値のまま）
+  static State LerpState(const State &a, const State &b, float t);
+
   /// <summary>
   /// 羽ばたきに重ねる姿勢の重み（0〜1）。使う側が毎フレーム渡し、そのまま使う（State のようには遅らせない）
   /// 重みの合計の分だけ羽ばたきを弱め、各姿勢の角度を重みで混ぜて足す

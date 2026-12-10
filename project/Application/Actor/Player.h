@@ -257,6 +257,13 @@ private:
   void FireHomingShot();
   void FireNormalShot(); // 追加
 
+  // レティクルの画面の位置を -1〜1（右・上が正）にしたもの。レティクルがなければ中央
+  Vector2 GetReticleNdc() const;
+  // レティクルの位置 ndc から、構図の中で自機が向かう位置（右・上）を決める（中央付近は動かない）
+  Vector2 CalcTargetFramingOffset(const Vector2 &ndc) const;
+  // カメラから見てレティクル ndc の延長線上、カメラの前へ distance 進んだ所の点
+  Vector3 CalcReticleAimPoint(const Vector2 &ndc, float distance) const;
+
   // 3D視線トンネル照準
   std::unique_ptr<ReticleTunnel> reticleTunnel_;
 

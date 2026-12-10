@@ -1,4 +1,5 @@
 #include "Effect/BigEnemyDeath.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Effect/EffectManager.h"
 #include "Effect/FractureDebris.h"
@@ -353,14 +354,8 @@ std::vector<BigEnemyDeath::Event> BigEnemyDeath::TakeEvents() {
 }
 
 void BigEnemyDeath::LoadConfig(Config &config) {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (...) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   auto readFloat = [](const nlohmann::json &item, const char *key, float &value) {
@@ -569,13 +564,7 @@ void BigEnemyDeath::SaveConfig(const Config &config) {
     root["layers"][kLayerNames[i]] = item;
   }
 
-  if (!std::filesystem::exists("resources/config")) {
-    std::filesystem::create_directories("resources/config");
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 bool BigEnemyDeath::DrawConfigUI(Config &config) {

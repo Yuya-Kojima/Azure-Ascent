@@ -1,4 +1,6 @@
 #include "GameOverSequence.h"
+#include "Framework/JsonFile.h"
+#include "Math/MathUtil.h"
 #include "CaptionCard.h"
 #include "Camera/GameCamera.h"
 #include "Camera/RailCamera.h"
@@ -54,35 +56,6 @@ CaptionCard::Settings MakeGameOverCardSettings() {
   // 横線は下の言葉と同じ、くすんだ金色
   settings.lineColor = {0.71f, 0.65f, 0.51f, 1.0f};
   return settings;
-}
-
-/// <summary>
-/// 時刻 time が start から sec かけて進む割合（0〜1）
-/// </summary>
-float Progress(float time, float start, float sec) {
-  if (sec <= 0.0f) {
-    return time >= start ? 1.0f : 0.0f;
-  }
-  return std::clamp((time - start) / sec, 0.0f, 1.0f);
-}
-
-/// <summary>
-/// 羽ばたきの状態を割合 t で混ぜる
-/// </summary>
-DragonWingAnimator::State LerpWing(const DragonWingAnimator::State &a,
-                                   const DragonWingAnimator::State &b,
-                                   float t) {
-  DragonWingAnimator::State result;
-  result.strength = Lerp(a.strength, b.strength, t);
-  result.frequency = Lerp(a.frequency, b.frequency, t);
-  result.fold = Lerp(a.fold, b.fold, t);
-  result.asymmetry = Lerp(a.asymmetry, b.asymmetry, t);
-  result.pose = Lerp(a.pose, b.pose, t);
-  result.hover = Lerp(a.hover, b.hover, t);
-  result.sideLag = Lerp(a.sideLag, b.sideLag, t);
-  result.buckle = Lerp(a.buckle, b.buckle, t);
-  result.flail = Lerp(a.flail, b.flail, t);
-  return result;
 }
 
 /// <summary>
@@ -258,14 +231,8 @@ void GameOverSequence::VisitConfigValues(
 }
 
 void GameOverSequence::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -284,13 +251,7 @@ void GameOverSequence::SaveConfig() {
   VisitConfigValues(
       [&](const std::string &key, float &value) { root[key] = value; });
   root[kBeatCountKey] = beatCount_;
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void GameOverSequence::Start(const RailCamera &railCamera,
@@ -313,13 +274,10 @@ void GameOverSequence::Start(const RailCamera &railCamera,
   railRight_ = Normalize(Cross(kWorldUp, railForward_));
 
   // レールカメラの位置・画角と、見ている点
-  // ビュー行列の逆行列（カメラのワールド行列）の3行目がカメラの正面方向、4行目が位置
   const float kRailLookDistance = 10.0f;
-  Matrix4x4 railWorld = Inverse(railCamera.GetViewMatrix());
-  Vector3 railLookDir = {railWorld.m[2][0], railWorld.m[2][1],
-                         railWorld.m[2][2]};
-  railCameraPos_ = {railWorld.m[3][0], railWorld.m[3][1], railWorld.m[3][2]};
-  railLookPos_ = railCameraPos_ + Normalize(railLookDir) * kRailLookDistance;
+  const ICamera::WorldAxes railAxes = railCamera.GetWorldAxes();
+  railCameraPos_ = railAxes.position;
+  railLookPos_ = railCameraPos_ + Normalize(railAxes.forward) * kRailLookDistance;
   railCameraFov_ = railCamera.GetFov();
 
   // sinkTime_ に、雲海の面から sinkDepth_ だけ沈んでいるように、落ちる速さの上限を決める
@@ -680,7 +638,7 @@ void GameOverSequence::UpdateWing() {
     struggle.buckle = beat.buckle;
     struggle.flail = beat.flail;
   }
-  wingState_ = LerpWing(struggle, limpWing_, limp);
+  wingState_ = DragonWingAnimator::LerpState(struggle, limpWing_, limp);
   wingState_.response = struggleResponse_;
   // 翼は畳まれても体を起こした姿勢は保ち、体が倒れるのに合わせて滑空の姿勢へ寝かせる
   wingState_.hover = Lerp(struggle.hover, limpWing_.hover, BodyFallAt(timer_));

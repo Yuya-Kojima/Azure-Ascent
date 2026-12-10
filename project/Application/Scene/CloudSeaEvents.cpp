@@ -1,4 +1,5 @@
 #include "CloudSeaEvents.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Render/CloudSea/CloudSea.h"
 #include <algorithm>
@@ -150,14 +151,8 @@ void CloudSeaEvents::Apply(CloudSea *cloudSea,
 }
 
 void CloudSeaEvents::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   Config &c = config_;
@@ -209,13 +204,7 @@ void CloudSeaEvents::SaveConfig() const {
   root["clearBrightness"] = c.clearBrightness;
   root["clearValleyDarkness"] = c.clearValleyDarkness;
 
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void CloudSeaEvents::DrawImGui() {

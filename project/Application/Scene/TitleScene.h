@@ -230,6 +230,11 @@ private: // 更新サブ処理（パイプライン用プライベート関数�
   static Vector3 CalcLookAtRot(const Vector3 &eye, const Vector3 &target);
 
   /// <summary>
+  /// 雲海を手前へ speed だけ流し、端まで来たら奥へ戻して、近い雲と遠い雲を置き直す
+  /// </summary>
+  void ScrollClouds(float speed);
+
+  /// <summary>
   /// 入力・UIの更新（呼吸アニメーション・フェード）
   /// </summary>
   void UpdateUI();

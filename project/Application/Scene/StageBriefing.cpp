@@ -3,6 +3,7 @@
 #include "Input/Input.h"
 #include "Math/MathUtil.h"
 #include "Sprite/Sprite.h"
+#include "UiText.h"
 #include <algorithm>
 #include <cmath>
 
@@ -67,36 +68,12 @@ const float kLeaveSec = 0.2f;       // 選んだあと消えきるまで
 const float kFocusMoveSec = 0.12f;
 
 /// <summary>
-/// 時刻 time が start から sec かけて進む割合（0〜1）
-/// </summary>
-float Progress(float time, float start, float sec) {
-  if (sec <= 0.0f) {
-    return time >= start ? 1.0f : 0.0f;
-  }
-  return std::clamp((time - start) / sec, 0.0f, 1.0f);
-}
-
-/// <summary>
-/// 文字の画像を、縁の余白を除いた文字の左端 inkLeft・縦の中心 centerY に置く
-/// </summary>
-void PlaceText(Sprite &sprite, float inkLeft, float centerY, float pad,
-               float alpha) {
-  sprite.SetPosition({inkLeft - pad, centerY});
-  sprite.SetColor({1.0f, 1.0f, 1.0f, alpha});
-  sprite.Update(kUvTransform);
-}
-
-float InkWidth(const Sprite &sprite, float pad) {
-  return sprite.GetSize().x - pad * 2.0f;
-}
-
-/// <summary>
 /// ランクの文字を、文字の左端 inkLeft・縦の中心 centerY に、大きさ size（px）で置く
 /// </summary>
 void PlaceRank(Sprite &sprite, float inkLeft, float centerY, float size,
                float alpha) {
   const float scale = size / kRankImageSize;
-  const float inkWidth = InkWidth(sprite, kRankPad) * scale;
+  const float inkWidth = UiText::InkWidth(sprite, kRankPad) * scale;
   sprite.SetPosition({inkLeft + inkWidth * 0.5f, centerY});
   sprite.SetScale({scale, scale});
   sprite.SetColor({1.0f, 1.0f, 1.0f, alpha});
@@ -109,40 +86,33 @@ StageBriefing::StageBriefing() = default;
 StageBriefing::~StageBriefing() = default;
 
 void StageBriefing::Initialize(SpriteRenderer *spriteRenderer) {
-  auto create = [spriteRenderer](const std::string &path,
-                                 const Vector2 &anchor) {
-    auto sprite = std::make_unique<Sprite>();
-    sprite->Initialize(spriteRenderer, path);
-    sprite->SetAnchorPoint(anchor);
-    return sprite;
-  };
   const Vector2 kLeftCenter = {0.0f, 0.5f};
   const Vector2 kCenter = {0.5f, 0.5f};
 
   plate_.Initialize(spriteRenderer);
-  title_ = create("resources/UI/GameOver/route_title.png", kLeftCenter);
-  titleLine_ = create("resources/white1x1.png", kLeftCenter);
+  title_ = Sprite::Create(spriteRenderer, "resources/UI/GameOver/route_title.png", kLeftCenter);
+  titleLine_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
   for (size_t i = 0; i < descLines_.size(); ++i) {
     descLines_[i] =
-        create(kDir + "brief_desc" + std::to_string(i) + ".png", kLeftCenter);
+        Sprite::Create(spriteRenderer, kDir + "brief_desc" + std::to_string(i) + ".png", kLeftCenter);
   }
-  bestLabel_ = create(kDir + "label_best.png", kLeftCenter);
-  noRecord_ = create(kDir + "brief_no_record.png", kLeftCenter);
-  bestRank_ = create(GetRankTexturePath(Rank::C), kCenter);
+  bestLabel_ = Sprite::Create(spriteRenderer, kDir + "label_best.png", kLeftCenter);
+  noRecord_ = Sprite::Create(spriteRenderer, kDir + "brief_no_record.png", kLeftCenter);
+  bestRank_ = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
   bestScore_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
-  bestKillRateLabel_ = create(kDir + "brief_kill_rate.png", kLeftCenter);
+  bestKillRateLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_kill_rate.png", kLeftCenter);
   bestKillRate_.Initialize(spriteRenderer, DigitText::Style::Pale, 6);
-  nextLabel_ = create(kDir + "brief_next.png", kLeftCenter);
-  needScoreLabel_ = create(kDir + "brief_need_score.png", kLeftCenter);
-  needRateLabel_ = create(kDir + "brief_need_rate.png", kLeftCenter);
+  nextLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_next.png", kLeftCenter);
+  needScoreLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_need_score.png", kLeftCenter);
+  needRateLabel_ = Sprite::Create(spriteRenderer, kDir + "brief_need_rate.png", kLeftCenter);
   for (NeedRow &row : needRows_) {
     row.digits.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
-    row.rank = create(GetRankTexturePath(Rank::C), kCenter);
-    row.until = create(kDir + "brief_until.png", kLeftCenter);
+    row.rank = Sprite::Create(spriteRenderer, GetRankTexturePath(Rank::C), kCenter);
+    row.until = Sprite::Create(spriteRenderer, kDir + "brief_until.png", kLeftCenter);
   }
-  sortie_ = create(kDir + "brief_sortie.png", kLeftCenter);
-  back_ = create(kDir + "brief_back.png", kLeftCenter);
-  underline_ = create("resources/white1x1.png", kLeftCenter);
+  sortie_ = Sprite::Create(spriteRenderer, kDir + "brief_sortie.png", kLeftCenter);
+  back_ = Sprite::Create(spriteRenderer, kDir + "brief_back.png", kLeftCenter);
+  underline_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
 }
 
 void StageBriefing::Start(const std::string &stageName,
@@ -252,7 +222,7 @@ void StageBriefing::UpdateSprites() {
 
   //---- 1. 空域名 ----
   plate_.Set(kPlateLeft + slide, kPlateTop, kPlateBottom, plateAlpha);
-  PlaceText(*title_, left, kTitleY, kTitlePad, plateAlpha);
+  UiText::Place(*title_, left, kTitleY, kTitlePad, plateAlpha);
   titleLine_->SetPosition({left, kTitleLineY});
   titleLine_->SetSize({kContentRight - kContentLeft, kLineHeight});
   titleLine_->SetColor({UiColor::kGold[0], UiColor::kGold[1],
@@ -261,31 +231,31 @@ void StageBriefing::UpdateSprites() {
 
   //---- 2. 説明文 ----
   for (size_t i = 0; i < descLines_.size(); ++i) {
-    PlaceText(*descLines_[i], left,
+    UiText::Place(*descLines_[i], left,
               kDescTop + kDescStep * static_cast<float>(i), kTextPad,
               contentAlpha);
   }
 
   //---- 3. ベスト ----
-  PlaceText(*bestLabel_, left, kBestLabelY, kTextPad, contentAlpha);
-  PlaceText(*noRecord_, left, kBestScoreY, kTextPad, contentAlpha);
+  UiText::Place(*bestLabel_, left, kBestLabelY, kTextPad, contentAlpha);
+  UiText::Place(*noRecord_, left, kBestScoreY, kTextPad, contentAlpha);
   PlaceRank(*bestRank_, left, kBestRankCenterY, kBestRankSize, contentAlpha);
   const float valueLeft = kBestValueLeft + slide;
   const Vector4 contentColor = {1.0f, 1.0f, 1.0f, contentAlpha};
   bestScore_.Set(DigitText::FormatNumber(record_.bestScore),
                  {valueLeft, kBestScoreY}, kBestScoreSize, 0.0f, contentColor);
-  PlaceText(*bestKillRateLabel_, valueLeft, kBestRateY, kTextPad,
+  UiText::Place(*bestKillRateLabel_, valueLeft, kBestRateY, kTextPad,
             contentAlpha);
   const int bestPercent =
       static_cast<int>(std::floor(record_.bestKillRate * 100.0f));
   bestKillRate_.Set(
       std::to_string(bestPercent) + "%",
-      {valueLeft + InkWidth(*bestKillRateLabel_, kTextPad) + kBestRateGap,
+      {valueLeft + UiText::InkWidth(*bestKillRateLabel_, kTextPad) + kBestRateGap,
        kBestRateY},
       kBestRateSize, 0.0f, contentColor);
 
   //---- 4. 次のランク ----
-  PlaceText(*nextLabel_, left, kNextLabelY, kTextPad, contentAlpha);
+  UiText::Place(*nextLabel_, left, kNextLabelY, kTextPad, contentAlpha);
   for (size_t i = 0; i < needRows_.size(); ++i) {
     NeedRow &row = needRows_[i];
     if (!row.isShown) {
@@ -293,24 +263,24 @@ void StageBriefing::UpdateSprites() {
     }
     const float y = kNeedTop + kNeedStep * static_cast<float>(i);
     PlaceRank(*row.rank, left, y, kNeedRankSize, contentAlpha);
-    float x = left + InkWidth(*row.rank, kRankPad) * kNeedRankSize /
+    float x = left + UiText::InkWidth(*row.rank, kRankPad) * kNeedRankSize /
                          kRankImageSize +
               kNeedGap;
-    PlaceText(*row.until, x, y, kTextPad, contentAlpha);
-    x += InkWidth(*row.until, kTextPad) + kNeedGap * 2.0f;
+    UiText::Place(*row.until, x, y, kTextPad, contentAlpha);
+    x += UiText::InkWidth(*row.until, kTextPad) + kNeedGap * 2.0f;
     Sprite &label = row.isScore ? *needScoreLabel_ : *needRateLabel_;
-    PlaceText(label, x, y, kTextPad, contentAlpha);
-    x += InkWidth(label, kTextPad) + kNeedGap;
+    UiText::Place(label, x, y, kTextPad, contentAlpha);
+    x += UiText::InkWidth(label, kTextPad) + kNeedGap;
     row.digits.Set(row.text, {x, y}, kNeedSize, 0.0f, contentColor);
   }
 
   //---- 5. 選択肢 ----
-  const float sortieWidth = InkWidth(*sortie_, kChoicePad);
-  const float backWidth = InkWidth(*back_, kChoicePad);
+  const float sortieWidth = UiText::InkWidth(*sortie_, kChoicePad);
+  const float backWidth = UiText::InkWidth(*back_, kChoicePad);
   const float backLeft = left + sortieWidth + kChoiceGap;
-  PlaceText(*sortie_, left, kChoiceY, kChoicePad,
+  UiText::Place(*sortie_, left, kChoiceY, kChoicePad,
             Lerp(kUnfocusedAlpha, 1.0f, 1.0f - focusPos_) * choiceAlpha);
-  PlaceText(*back_, backLeft, kChoiceY, kChoicePad,
+  UiText::Place(*back_, backLeft, kChoiceY, kChoicePad,
             Lerp(kUnfocusedAlpha, 1.0f, focusPos_) * choiceAlpha);
   const float eased = EaseInOutCubic(focusPos_);
   underline_->SetPosition(

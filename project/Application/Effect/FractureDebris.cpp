@@ -30,12 +30,6 @@ Vector3 ToEulerXYZ(const Matrix4x4 &m) {
 Vector4 ScaleColor(const Vector4 &color, float rate) {
   return {color.x * rate, color.y * rate, color.z * rate, color.w};
 }
-
-// 2 つの色を t（0〜1）で混ぜる
-Vector4 LerpColor(const Vector4 &a, const Vector4 &b, float t) {
-  return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t,
-          a.w + (b.w - a.w) * t};
-}
 } // namespace
 
 FractureDebris::FractureDebris(Object3dRenderer *renderer,
@@ -273,7 +267,7 @@ void FractureDebris::UpdateBurning(Piece &piece) {
   if (piece.capObject && capGlowColor_) {
     const float cool =
         std::clamp(releasedTime_ / (std::max)(burning.coolSeconds, 1e-3f), 0.0f, 1.0f);
-    piece.capObject->SetColor(LerpColor(*capGlowColor_, burning.cooledColor, cool));
+    piece.capObject->SetColor(Lerp(*capGlowColor_, burning.cooledColor, cool));
   }
 
   // 炎と黒煙は燃え始めが一番多く、寿命の終わりへ 0 に減る

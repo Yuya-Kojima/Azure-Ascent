@@ -1,6 +1,7 @@
 #include "Core/Game.h"
 #include "Debug/Logger.h"
 #include <filesystem>
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <iterator>
@@ -127,96 +128,118 @@ const AssetKind *FindAssetKind(const std::string &ext) {
 }
 } // namespace
 
-static void DrawProjectDirectoryTree(const std::filesystem::path& dirPath) {
+/// <summary>
+/// dirPath の中身を木で描く。フォルダは開け閉めでき、ファイルの行は drawFile が描く
+/// </summary>
+static void DrawDirectoryTree(
+    const std::filesystem::path &dirPath,
+    const std::function<void(const std::filesystem::directory_entry &)> &drawFile) {
   for (const auto& entry : std::filesystem::directory_iterator(dirPath)) {
     if (entry.is_directory()) {
       ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.9f, 0.4f, 1.0f)); // Folder color
       bool isOpen = ImGui::TreeNodeEx(entry.path().filename().string().c_str(), ImGuiTreeNodeFlags_OpenOnArrow);
       ImGui::PopStyleColor();
       if (isOpen) {
-        DrawProjectDirectoryTree(entry.path());
+        DrawDirectoryTree(entry.path(), drawFile);
         ImGui::TreePop();
       }
     } else if (entry.is_regular_file()) {
-      std::string filename = entry.path().filename().string();
-      std::string ext = entry.path().extension().string();
-      std::string relativePath = entry.path().string();
-      std::replace(relativePath.begin(), relativePath.end(), '\\', '/');
-
-      // 表にない拡張子は白・印なし
-      ImVec4 color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
-      std::string icon = "  ";
-      if (const AssetKind *kind = FindAssetKind(ext)) {
-        color = kind->color;
-        icon = kind->icon;
-      }
-
-      std::string displayStr = icon + filename;
-      ImGui::PushStyleColor(ImGuiCol_Text, color);
-      if (ImGui::Selectable(displayStr.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick)) {
-        if (ImGui::IsMouseDoubleClicked(0) && ext == ".json") {
-          UIManager::GetInstance()->OpenEditor(relativePath);
-        }
-      }
-      ImGui::PopStyleColor();
-
-      if (ext == ".obj" || ext == ".gltf") {
-        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
-          ImGui::SetDragDropPayload("DND_MODEL_PATH", relativePath.c_str(), relativePath.size() + 1);
-          ImGui::Text("Deploy %s", filename.c_str());
-          ImGui::EndDragDropSource();
-        }
-      }
+      drawFile(entry);
     }
   }
 }
 
-static void DrawPaletteDirectoryTree(const std::filesystem::path& dirPath) {
-  for (const auto& entry : std::filesystem::directory_iterator(dirPath)) {
-    if (entry.is_directory()) {
-      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.9f, 0.4f, 1.0f)); // Folder color
-      bool isOpen = ImGui::TreeNodeEx(entry.path().filename().string().c_str(), ImGuiTreeNodeFlags_OpenOnArrow);
-      ImGui::PopStyleColor();
-      if (isOpen) {
-        DrawPaletteDirectoryTree(entry.path());
-        ImGui::TreePop();
-      }
-    } else if (entry.is_regular_file()) {
-      std::string filename = entry.path().filename().string();
-      std::string ext = entry.path().extension().string();
-      std::string relativePath = entry.path().string();
-      std::replace(relativePath.begin(), relativePath.end(), '\\', '/');
-
-      // Paletteにはモデル(.obj, .gltf)とPrefab(.json)のみ表示
-      if (ext != ".obj" && ext != ".gltf" && ext != ".json") {
-          continue;
-      }
-
-      ImVec4 color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
-      std::string icon = "  ";
-      
-      if (ext == ".obj" || ext == ".gltf") {
-        color = ImVec4(0.4f, 1.0f, 0.4f, 1.0f); // Green
-        icon = "[M] ";
-      } else if (ext == ".json") {
-        color = ImVec4(0.7f, 0.7f, 0.7f, 1.0f); // Gray
-        icon = "[P] "; // Prefab
-      }
-
-      std::string displayStr = icon + filename;
-      ImGui::PushStyleColor(ImGuiCol_Text, color);
-      ImGui::Selectable(displayStr.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
-      ImGui::PopStyleColor();
-
-      if (ext == ".obj" || ext == ".gltf" || ext == ".json") {
-        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
-          ImGui::SetDragDropPayload("DND_MODEL_PATH", relativePath.c_str(), relativePath.size() + 1);
-          ImGui::Text("Deploy %s", filename.c_str());
-          ImGui::EndDragDropSource();
-        }
-      }
+/// <summary>
+/// 名前 title の窓に resources フォルダの木を描く（最初は開いた状態）
+/// </summary>
+static void DrawResourcesWindow(
+    const char *title,
+    const std::function<void(const std::filesystem::directory_entry &)> &drawFile) {
+  ImGui::Begin(title);
+  if (std::filesystem::exists("resources")) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.9f, 0.4f, 1.0f));
+    bool isOpen = ImGui::TreeNodeEx("resources", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow);
+    ImGui::PopStyleColor();
+    if (isOpen) {
+      DrawDirectoryTree("resources", drawFile);
+      ImGui::TreePop();
     }
   }
+  ImGui::End();
+}
+
+/// <summary>
+/// 直前に描いた行を、ファイルのパスを持ったまま画面へ引いて置ける元にする
+/// </summary>
+static void BeginModelDragSource(const std::string &relativePath, const std::string &filename) {
+  if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+    ImGui::SetDragDropPayload("DND_MODEL_PATH", relativePath.c_str(), relativePath.size() + 1);
+    ImGui::Text("Deploy %s", filename.c_str());
+    ImGui::EndDragDropSource();
+  }
+}
+
+/// <summary>
+/// Project 窓のファイルの行。種類の色と印で表示し、JSON はダブルクリックで開く。モデルは引いて置ける
+/// </summary>
+static void DrawProjectFile(const std::filesystem::directory_entry &entry) {
+  std::string filename = entry.path().filename().string();
+  std::string ext = entry.path().extension().string();
+  std::string relativePath = entry.path().string();
+  std::replace(relativePath.begin(), relativePath.end(), '\\', '/');
+
+  // 表にない拡張子は白・印なし
+  ImVec4 color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+  std::string icon = "  ";
+  if (const AssetKind *kind = FindAssetKind(ext)) {
+    color = kind->color;
+    icon = kind->icon;
+  }
+
+  std::string displayStr = icon + filename;
+  ImGui::PushStyleColor(ImGuiCol_Text, color);
+  if (ImGui::Selectable(displayStr.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick)) {
+    if (ImGui::IsMouseDoubleClicked(0) && ext == ".json") {
+      UIManager::GetInstance()->OpenEditor(relativePath);
+    }
+  }
+  ImGui::PopStyleColor();
+
+  if (ext == ".obj" || ext == ".gltf") {
+    BeginModelDragSource(relativePath, filename);
+  }
+}
+
+/// <summary>
+/// Palette 窓のファイルの行。モデル(.obj, .gltf)とPrefab(.json)だけを表示し、引いて置ける
+/// </summary>
+static void DrawPaletteFile(const std::filesystem::directory_entry &entry) {
+  std::string filename = entry.path().filename().string();
+  std::string ext = entry.path().extension().string();
+  std::string relativePath = entry.path().string();
+  std::replace(relativePath.begin(), relativePath.end(), '\\', '/');
+
+  // Paletteにはモデル(.obj, .gltf)とPrefab(.json)のみ表示
+  if (ext != ".obj" && ext != ".gltf" && ext != ".json") {
+    return;
+  }
+
+  ImVec4 color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+  std::string icon = "  ";
+  if (ext == ".obj" || ext == ".gltf") {
+    color = ImVec4(0.4f, 1.0f, 0.4f, 1.0f); // Green
+    icon = "[M] ";
+  } else if (ext == ".json") {
+    color = ImVec4(0.7f, 0.7f, 0.7f, 1.0f); // Gray
+    icon = "[P] "; // Prefab
+  }
+
+  std::string displayStr = icon + filename;
+  ImGui::PushStyleColor(ImGuiCol_Text, color);
+  ImGui::Selectable(displayStr.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
+  ImGui::PopStyleColor();
+
+  BeginModelDragSource(relativePath, filename);
 }
 #endif
 
@@ -388,32 +411,12 @@ void Game::Update() {
   // =====================================
   // Project
   // =====================================
-  ImGui::Begin("Project");
-  if (std::filesystem::exists("resources")) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.9f, 0.4f, 1.0f));
-    bool isOpen = ImGui::TreeNodeEx("resources", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow);
-    ImGui::PopStyleColor();
-    if (isOpen) {
-      DrawProjectDirectoryTree("resources");
-      ImGui::TreePop();
-    }
-  }
-  ImGui::End();
+  DrawResourcesWindow("Project", DrawProjectFile);
 
   // =====================================
   // Palette (Level Editor Models)
   // =====================================
-  ImGui::Begin("Palette");
-  if (std::filesystem::exists("resources")) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.9f, 0.4f, 1.0f));
-    bool isOpen = ImGui::TreeNodeEx("resources", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow);
-    ImGui::PopStyleColor();
-    if (isOpen) {
-      DrawPaletteDirectoryTree("resources");
-      ImGui::TreePop();
-    }
-  }
-  ImGui::End();
+  DrawResourcesWindow("Palette", DrawPaletteFile);
 
   // =====================================
   // World Settings

@@ -1,4 +1,5 @@
 #include "EffectManager.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Camera/ICamera.h"
 #include "Camera/RailCamera.h"
@@ -520,15 +521,8 @@ void EffectManager::DrawEditorUI(RailCamera *railCamera) {
   if (ImGui::Button((const char *)u8"▶ Test Play Selected Effect",
                     ImVec2(ImGui::GetContentRegionAvail().x, 30))) {
     if (railCamera) {
-      Matrix4x4 viewMatrix = railCamera->GetViewMatrix();
-      Matrix4x4 cameraWorld = Inverse(viewMatrix);
-      Vector3 cameraPos = {cameraWorld.m[3][0], cameraWorld.m[3][1],
-                           cameraWorld.m[3][2]};
-      Vector3 cameraForward = {cameraWorld.m[2][0], cameraWorld.m[2][1],
-                               cameraWorld.m[2][2]};
-      Vector3 testPos = {cameraPos.x + cameraForward.x * 25.0f,
-                         cameraPos.y + cameraForward.y * 25.0f,
-                         cameraPos.z + cameraForward.z * 25.0f};
+      const ICamera::WorldAxes cameraAxes = railCamera->GetWorldAxes();
+      Vector3 testPos = cameraAxes.position + cameraAxes.forward * 25.0f;
 
       EffectType selectedType = static_cast<EffectType>(selectedEffectIndex_);
       Vector4 testColor = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -629,13 +623,7 @@ void EffectManager::SaveShockwaveConfig() {
   root["distortion"] = shockwaveConfig_.distortion;
   root["thickness"] = shockwaveConfig_.thickness;
 
-  if (!std::filesystem::exists("resources/config")) {
-    std::filesystem::create_directories("resources/config");
-  }
-
-  std::ofstream file("resources/config/ShockwaveConfig.json");
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
+  if (SaveJsonFile("resources/config/ShockwaveConfig.json", root)) {
     isShockwaveConfigDirty_ = false;
   }
 }
@@ -693,13 +681,7 @@ void EffectManager::SaveEffectsConfig() {
     root[keys[i]] = item;
   }
 
-  if (!std::filesystem::exists("resources/config")) {
-    std::filesystem::create_directories("resources/config");
-  }
-
-  std::ofstream file("resources/config/EffectsConfig.json");
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
+  if (SaveJsonFile("resources/config/EffectsConfig.json", root)) {
     isEffectsConfigDirty_ = false;
   }
 }

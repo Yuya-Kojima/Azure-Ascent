@@ -70,13 +70,9 @@ void StageIntro::Start(const RailCamera &railCamera,
   liveRailRight_ = railRight_;
 
   // レールカメラの位置・画角と、見ている点
-  // ビュー行列の逆行列（カメラのワールド行列）の3行目がカメラの正面方向
   const float kRailLookDistance = 10.0f;
-  Matrix4x4 railWorld = Inverse(railCamera.GetViewMatrix());
-  Vector3 railLookDir = {railWorld.m[2][0], railWorld.m[2][1],
-                         railWorld.m[2][2]};
   railCameraPos_ = railCamera.GetTranslate();
-  railLookPos_ = railCameraPos_ + railLookDir * kRailLookDistance;
+  railLookPos_ = railCameraPos_ + railCamera.GetForward() * kRailLookDistance;
   railCameraFov_ = railCamera.GetFov();
   liveRailCameraPos_ = railCameraPos_;
   liveRailLookPos_ = railLookPos_;
@@ -155,11 +151,8 @@ void StageIntro::Update(const RailCamera &railCamera) {
       std::atan2(liveRailForward_.x, liveRailForward_.z) -
           std::atan2(railForward_.x, railForward_.z),
       2.0f * std::numbers::pi_v<float>);
-  Matrix4x4 railWorld = Inverse(railCamera.GetViewMatrix());
-  Vector3 railLookDir = {railWorld.m[2][0], railWorld.m[2][1],
-                         railWorld.m[2][2]};
   liveRailCameraPos_ = railCamera.GetTranslate();
-  liveRailLookPos_ = liveRailCameraPos_ + railLookDir * kRailLookDistance;
+  liveRailLookPos_ = liveRailCameraPos_ + railCamera.GetForward() * kRailLookDistance;
   liveRailCameraFov_ = railCamera.GetFov();
 
   UpdateDragon();

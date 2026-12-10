@@ -406,6 +406,11 @@ public: // メンバ関数
 
 private:
   /// <summary>
+  /// レールの時刻 spawnTime のカメラの高さの位置と、レールの右・上・前の向き（出現のずれを測る基準）
+  /// </summary>
+  ICamera::WorldAxes CalcRailSpawnAxes(float spawnTime) const;
+
+  /// <summary>
   /// 進行の状態を next に入れ替え、入ったときの準備をさせる
   /// </summary>
   void ChangeState(std::unique_ptr<GamePlayState> next);

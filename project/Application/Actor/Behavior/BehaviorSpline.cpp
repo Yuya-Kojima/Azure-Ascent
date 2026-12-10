@@ -69,36 +69,11 @@ void BehaviorSpline::Update(Enemy* enemy) {
         nextWorldPos = nextLocalPos;
     } else {
         // カメラ相対座標系へ変換
-        const Vector3& cameraPos = enemy->GetBasePosition();
-        const Vector3& cameraRight = enemy->GetBaseRight();
-        const Vector3& cameraUp = enemy->GetBaseUp();
-        const Vector3& cameraForward = enemy->GetBaseForward();
-        const Vector3& spawnOffset = enemy->GetSpawnOffset();
-
         // スポーンオフセットも加味する（軌道全体をオフセットぶんずらす）
-        Vector3 finalLocal = {
-            localPos.x + spawnOffset.x,
-            localPos.y + spawnOffset.y,
-            localPos.z + spawnOffset.z
-        };
-
-        enemy->GetTransform().translate = 
-            cameraPos +
-            Vector3{cameraRight.x * finalLocal.x, cameraRight.y * finalLocal.x, cameraRight.z * finalLocal.x} +
-            Vector3{cameraUp.x * finalLocal.y, cameraUp.y * finalLocal.y, cameraUp.z * finalLocal.y} +
-            Vector3{cameraForward.x * finalLocal.z, cameraForward.y * finalLocal.z, cameraForward.z * finalLocal.z};
+        const Vector3 finalLocal = localPos + enemy->GetSpawnOffset();
+        enemy->GetTransform().translate = enemy->BaseToWorld(finalLocal);
         
-        Vector3 nextFinalLocal = {
-            nextLocalPos.x + spawnOffset.x,
-            nextLocalPos.y + spawnOffset.y,
-            nextLocalPos.z + spawnOffset.z
-        };
-
-        nextWorldPos = 
-            cameraPos +
-            Vector3{cameraRight.x * nextFinalLocal.x, cameraRight.y * nextFinalLocal.x, cameraRight.z * nextFinalLocal.x} +
-            Vector3{cameraUp.x * nextFinalLocal.y, cameraUp.y * nextFinalLocal.y, cameraUp.z * nextFinalLocal.y} +
-            Vector3{cameraForward.x * nextFinalLocal.z, cameraForward.y * nextFinalLocal.z, cameraForward.z * nextFinalLocal.z};
+        nextWorldPos = enemy->BaseToWorld(nextLocalPos + enemy->GetSpawnOffset());
     }
 
     Vector3 dir = {

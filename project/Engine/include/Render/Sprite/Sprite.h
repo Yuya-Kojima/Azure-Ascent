@@ -7,6 +7,7 @@
 #include "Math/Vector4.h"
 #include <cassert>
 #include <d3d12.h>
+#include <memory>
 #include <string>
 #include <wrl.h>
 
@@ -50,6 +51,13 @@ class Sprite {
   };
 
 public:
+  /// <summary>
+  /// 画像 textureFilePath のスプライトを作って初期化し、基準点を anchor にして返す
+  /// </summary>
+  static std::unique_ptr<Sprite> Create(SpriteRenderer *spriteRenderer,
+                                        const std::string &textureFilePath,
+                                        const Vector2 &anchor);
+
   /// <summary>
   /// 初期化
   /// </summary>

@@ -4,6 +4,15 @@
 #include "Renderer/SpriteRenderer.h"
 #include "Texture/TextureManager.h"
 
+std::unique_ptr<Sprite> Sprite::Create(SpriteRenderer *spriteRenderer,
+                                       const std::string &textureFilePath,
+                                       const Vector2 &anchor) {
+  auto sprite = std::make_unique<Sprite>();
+  sprite->Initialize(spriteRenderer, textureFilePath);
+  sprite->SetAnchorPoint(anchor);
+  return sprite;
+}
+
 void Sprite::Initialize(SpriteRenderer *spriteRenderer,
                         const std::string &textureFilePath) {
 

@@ -1,4 +1,5 @@
 #include "DragonWingAnimator.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Math/MathUtil.h"
 #include "Render/Model/Animation.h"
@@ -268,6 +269,20 @@ Vector3 PerpendicularDirection(const Vector3 &v, const Vector3 &axis,
   return Normalize(perpendicular);
 }
 } // namespace
+
+DragonWingAnimator::State DragonWingAnimator::LerpState(const State &a, const State &b, float t) {
+  State result;
+  result.strength = Lerp(a.strength, b.strength, t);
+  result.frequency = Lerp(a.frequency, b.frequency, t);
+  result.fold = Lerp(a.fold, b.fold, t);
+  result.asymmetry = Lerp(a.asymmetry, b.asymmetry, t);
+  result.pose = Lerp(a.pose, b.pose, t);
+  result.hover = Lerp(a.hover, b.hover, t);
+  result.sideLag = Lerp(a.sideLag, b.sideLag, t);
+  result.buckle = Lerp(a.buckle, b.buckle, t);
+  result.flail = Lerp(a.flail, b.flail, t);
+  return result;
+}
 
 void DragonWingAnimator::Initialize(SkinnedObject *skinned,
                                     const Animation *glidePose,
@@ -1059,14 +1074,8 @@ float DragonWingAnimator::UpdateHead(const Matrix4x4 &worldMatrix) const {
 }
 
 void DragonWingAnimator::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   for (const ConfigItem &item : kConfigItems) {
@@ -1097,13 +1106,7 @@ void DragonWingAnimator::SaveConfig() const {
       root[slot.key][item.key] = (config_.*slot.member).*item.member;
     }
   }
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void DragonWingAnimator::DrawImGui() {

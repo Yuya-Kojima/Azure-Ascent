@@ -80,16 +80,6 @@ const float kBarBaseAlpha = 0.72f; // 暗い下地の不透明度
 const float kBarFrameAlpha = 0.8f; // 金の枠の不透明度
 const float kBarInset = 2.0f;      // 枠から中身までの隙間（px）
 
-/// <summary>
-/// 時刻 time が start から sec かけて進む割合（0〜1）
-/// </summary>
-float Progress(float time, float start, float sec) {
-  if (sec <= 0.0f) {
-    return time >= start ? 1.0f : 0.0f;
-  }
-  return std::clamp((time - start) / sec, 0.0f, 1.0f);
-}
-
 Vector4 ToColor(const float color[3], float alpha) {
   return {color[0], color[1], color[2], alpha};
 }
@@ -100,32 +90,25 @@ GameHud::GameHud() = default;
 GameHud::~GameHud() = default;
 
 void GameHud::Initialize(SpriteRenderer *spriteRenderer) {
-  auto create = [spriteRenderer](const std::string &path,
-                                 const Vector2 &anchor) {
-    auto sprite = std::make_unique<Sprite>();
-    sprite->Initialize(spriteRenderer, path);
-    sprite->SetAnchorPoint(anchor);
-    return sprite;
-  };
   const Vector2 kLeftCenter = {0.0f, 0.5f};
   const Vector2 kCenter = {0.5f, 0.5f};
 
   InitializeBar(hpBar_, spriteRenderer);
-  scoreLabel_ = create(kDir + "hud_score.png", kLeftCenter);
+  scoreLabel_ = Sprite::Create(spriteRenderer, kDir + "hud_score.png", kLeftCenter);
   scoreDigits_.Initialize(spriteRenderer, DigitText::Style::Gold, 12);
   for (int i = 0; i < kLockMarkCount; ++i) {
-    lockOnMarks_[i] = create(kDir + "lock_on.png", kCenter);
-    lockOffMarks_[i] = create(kDir + "lock_off.png", kCenter);
+    lockOnMarks_[i] = Sprite::Create(spriteRenderer, kDir + "lock_on.png", kCenter);
+    lockOffMarks_[i] = Sprite::Create(spriteRenderer, kDir + "lock_off.png", kCenter);
   }
   for (Popup &popup : popups_) {
     popup.digits = std::make_unique<DigitText>();
     popup.digits->Initialize(spriteRenderer, DigitText::Style::Glow, 8);
   }
-  maxLockWord_ = create(kDir + "max_lock_word.png", kCenter);
-  maxLockLine_ = create("resources/white1x1.png", kCenter);
+  maxLockWord_ = Sprite::Create(spriteRenderer, kDir + "max_lock_word.png", kCenter);
+  maxLockLine_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kCenter);
   maxLockDigits_.Initialize(spriteRenderer, DigitText::Style::Glow, 8);
   InitializeBar(bossBar_, spriteRenderer);
-  bossLabel_ = create(kDir + "hud_boss.png", kLeftCenter);
+  bossLabel_ = Sprite::Create(spriteRenderer, kDir + "hud_boss.png", kLeftCenter);
   Reset();
 }
 
@@ -341,10 +324,7 @@ void GameHud::UpdateBossBar(const Boss *boss) {
 
 void GameHud::InitializeBar(Bar &bar, SpriteRenderer *spriteRenderer) {
   auto create = [spriteRenderer]() {
-    auto sprite = std::make_unique<Sprite>();
-    sprite->Initialize(spriteRenderer, "resources/white1x1.png");
-    sprite->SetAnchorPoint({0.0f, 0.0f});
-    return sprite;
+    return Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
   };
   bar.base = create();
   for (auto &edge : bar.frame) {

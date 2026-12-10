@@ -1,4 +1,5 @@
 #include "BossConfig.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include <filesystem>
 #include <fstream>
@@ -14,14 +15,8 @@ const char *const kConfigPath = "resources/config/BossConfig.json";
 } // namespace
 
 void BossConfig::Load() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   auto read = [&root](const char *key, auto &value) {
@@ -45,13 +40,7 @@ void BossConfig::Save() const {
   root["dashCooldownSeconds"] = dashCooldownSeconds;
   root["dashCooldownTurns"] = dashCooldownTurns;
   root["bitHp"] = bitHp;
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void BossConfig::DrawImGui() {

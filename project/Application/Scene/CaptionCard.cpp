@@ -1,4 +1,5 @@
 #include "CaptionCard.h"
+#include "Math/MathUtil.h"
 #include "Core/WindowSystem.h"
 #include "Sprite/Sprite.h"
 #include <algorithm>
@@ -16,13 +17,6 @@ const float kScreenCenterX = WindowSystem::kClientWidth * 0.5f;
 // UV は画像全体をそのまま使う
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-
-/// <summary>
-/// 時刻 time が start から sec かけて進む割合（0〜1）
-/// </summary>
-float Progress(float time, float start, float sec) {
-  return std::clamp((time - start) / sec, 0.0f, 1.0f);
-}
 
 /// <summary>
 /// スプライトの位置と不透明度を決めて更新する（色は白に不透明度を掛ける）

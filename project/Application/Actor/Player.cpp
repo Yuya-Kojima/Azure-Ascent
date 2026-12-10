@@ -1,4 +1,5 @@
 #include "Actor/Player.h"
+#include "Framework/JsonFile.h"
 #include "Audio/SoundManager.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Actor/DragonModel.h"
@@ -142,25 +143,8 @@ void Player::Update() {
   }
 
   // 自機の追従と姿勢制御
-  // レティクルのNDCを計算
-  float ndcX = 0.0f;
-  float ndcY = 0.0f;
-  if (reticleTunnel_) {
-    ndcX = (reticleTunnel_->Get2DPosition().x / 1280.0f) * 2.0f - 1.0f;
-    ndcY = 1.0f - (reticleTunnel_->Get2DPosition().y / 720.0f) * 2.0f;
-  }
-
-  // カメラ空間のベクトルを取得
-  Matrix4x4 viewMatrix = camera_->GetViewMatrix();
-  Matrix4x4 cameraWorld = Inverse(viewMatrix);
-  Vector3 cameraPos = {cameraWorld.m[3][0], cameraWorld.m[3][1],
-                       cameraWorld.m[3][2]};
-  Vector3 cameraRight = {cameraWorld.m[0][0], cameraWorld.m[0][1],
-                         cameraWorld.m[0][2]};
-  Vector3 cameraUp = {cameraWorld.m[1][0], cameraWorld.m[1][1],
-                      cameraWorld.m[1][2]};
-  Vector3 cameraForward = {cameraWorld.m[2][0], cameraWorld.m[2][1],
-                           cameraWorld.m[2][2]};
+  // レティクルの位置
+  const Vector2 ndc = GetReticleNdc();
 
   // 自機を置く土台はカメラの構図（自機についていく首振り・バンク・揺れの前）。照準の向きと機体の姿勢は画面のカメラで決める
   const RailCamera::Framing &frame = camera_->GetFraming();
@@ -169,31 +153,8 @@ void Player::Update() {
   // カメラからの距離
   float distance = 10.0f;
 
-  // デッドゾーンとマッピング（照準が中心付近の時は自機は移動しない）
-  float deadzone = actionConfig_.playerDeadzone;
-  float moveRatioX = 0.0f;
-  if (std::abs(ndcX) > deadzone) {
-    moveRatioX = (std::abs(ndcX) - deadzone) / (1.0f - deadzone) *
-                 (ndcX > 0.0f ? 1.0f : -1.0f);
-  }
-  float moveRatioY = 0.0f;
-  if (std::abs(ndcY) > deadzone) {
-    moveRatioY = (std::abs(ndcY) - deadzone) / (1.0f - deadzone) *
-                 (ndcY > 0.0f ? 1.0f : -1.0f);
-  }
-
-  // 上下方向の移動量を非対称に計算（上が広く、下が狭い）
-  float moveY = 0.0f;
-  if (moveRatioY >= 0.0f) {
-    moveY = moveRatioY * actionConfig_.playerMaxMoveY;
-  } else {
-    moveY = moveRatioY * (actionConfig_.playerMaxMoveY *
-                          0.5f); // 下方向には画面から消えないように制限
-  }
-
-  // 可動域（playerMaxMoveX・Y、playerBaseOffsetY）は画面の上で見えるずれ。カメラの首振りで縮む分を足した構図の上の位置に立つ
-  const Vector2 targetLocal = camera_->ToFramingOffset(
-      {moveRatioX * actionConfig_.playerMaxMoveX, moveY + actionConfig_.playerBaseOffsetY});
+  // レティクルの位置から、構図の中で向かう位置を決める
+  const Vector2 targetLocal = CalcTargetFramingOffset(ndc);
 
   // 構図の中の位置（右・上）は自機が持ち、構図が動いたり振り向いたりしても同じ位置のまま運ばれる
   // 演出が位置を決めた後は、そのときの位置を構図から測って続ける
@@ -252,25 +213,7 @@ void Player::Update() {
 
   //  弾の実際の目標地点を計算し、自機をそちらに向かせる
   float bulletTargetDist = 1000.0f;
-  float bulletMaxMoveY =
-      bulletTargetDist * std::tan(45.0f * 3.14159265f / 180.0f / 2.0f);
-  float bulletMaxMoveX = bulletMaxMoveY * (1280.0f / 720.0f);
-  Vector3 bulletTargetPos = cameraPos +
-                            Vector3{cameraForward.x * bulletTargetDist,
-                                    cameraForward.y * bulletTargetDist,
-                                    cameraForward.z * bulletTargetDist} +
-                            Vector3{cameraRight.x * (ndcX * bulletMaxMoveX),
-                                    cameraRight.y * (ndcX * bulletMaxMoveX),
-                                    cameraRight.z * (ndcX * bulletMaxMoveX)} +
-                            Vector3{cameraUp.x * (ndcY * bulletMaxMoveY),
-                                    cameraUp.y * (ndcY * bulletMaxMoveY),
-                                    cameraUp.z * (ndcY * bulletMaxMoveY)};
-
-  // 姿勢制御（バンク・ピッチは、自機がレールの構図の中で動いた量から決める）
-  float camRotY = std::atan2(cameraForward.x, cameraForward.z);
-  float xzLen = std::sqrt(cameraForward.x * cameraForward.x +
-                          cameraForward.z * cameraForward.z);
-  float camRotX = std::atan2(-cameraForward.y, xzLen);
+  Vector3 bulletTargetPos = CalcReticleAimPoint(ndc, bulletTargetDist);
 
   //  自機から弾の目標地点へのベクトル
   Vector3 toTarget = {bulletTargetPos.x - transform_.translate.x,
@@ -516,11 +459,10 @@ void Player::SpawnHomingBullet(BaseActor *target, int index, int totalCount,
   }
 
   // カメラ空間の各基底ベクトル（正面、右、上）を取得
-  Matrix4x4 viewMatrix = camera_->GetViewMatrix();
-  Matrix4x4 cameraWorld = Inverse(viewMatrix);
-  Vector3 cameraRight = {cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2]};
-  Vector3 cameraUp = {cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2]};
-  Vector3 cameraForward = {cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2]};
+  const ICamera::WorldAxes cameraAxes = camera_->GetWorldAxes();
+  const Vector3 &cameraRight = cameraAxes.right;
+  const Vector3 &cameraUp = cameraAxes.up;
+  const Vector3 &cameraForward = cameraAxes.forward;
 
   // 自機砲門の位置
   Vector3 playerPos = GetBodyObject()->GetTranslation();
@@ -602,41 +544,15 @@ void Player::FireNormalShot() {
   Vector3 startPos = dragonModel_ ? dragonModel_->GetHeadPosition()
                                   : TransformPoint(localMuzzle, playerWorld);
 
-  // レティクルのNDC座標を計算 (-1.0 ~ 1.0)
-  float ndcX = 0.0f;
-  float ndcY = 0.0f;
-  if (reticleTunnel_) {
-    ndcX = (reticleTunnel_->Get2DPosition().x / 1280.0f) * 2.0f - 1.0f;
-    ndcY = 1.0f - (reticleTunnel_->Get2DPosition().y / 720.0f) * 2.0f;
-  }
-
-  // カメラ空間のベクトルを取得
-  Matrix4x4 viewMatrix = camera_->GetViewMatrix();
-  Matrix4x4 cameraWorld = Inverse(viewMatrix);
-  Vector3 cameraPos = {cameraWorld.m[3][0], cameraWorld.m[3][1],
-                       cameraWorld.m[3][2]};
-  Vector3 cameraRight = {cameraWorld.m[0][0], cameraWorld.m[0][1],
-                         cameraWorld.m[0][2]};
-  Vector3 cameraUp = {cameraWorld.m[1][0], cameraWorld.m[1][1],
-                      cameraWorld.m[1][2]};
-  Vector3 cameraForward = {cameraWorld.m[2][0], cameraWorld.m[2][1],
-                           cameraWorld.m[2][2]};
+  // カメラの位置と正面の向き
+  const ICamera::WorldAxes cameraAxes = camera_->GetWorldAxes();
+  const Vector3 &cameraPos = cameraAxes.position;
+  const Vector3 &cameraForward = cameraAxes.forward;
 
   // 照準の奥深くを目標座標とすることで、交差して弾が外れるのを防ぐ
-  float distance = 1000.0f;
-  float maxMoveY = distance * std::tan(45.0f * 3.14159265f / 180.0f / 2.0f);
-  float maxMoveX = maxMoveY * (1280.0f / 720.0f);
-
   // 弾の目標地点は「自機から」ではなく「カメラから」見たレティクルの延長線上で計算する
-  Vector3 targetPos =
-      cameraPos +
-      Vector3{cameraForward.x * distance, cameraForward.y * distance,
-              cameraForward.z * distance} +
-      Vector3{cameraRight.x * (ndcX * maxMoveX),
-              cameraRight.y * (ndcX * maxMoveX),
-              cameraRight.z * (ndcX * maxMoveX)} +
-      Vector3{cameraUp.x * (ndcY * maxMoveY), cameraUp.y * (ndcY * maxMoveY),
-              cameraUp.z * (ndcY * maxMoveY)};
+  float distance = 1000.0f;
+  Vector3 targetPos = CalcReticleAimPoint(GetReticleNdc(), distance);
 
   // 弾が向かう地点を決める
   // レティクルに重なっている相手（ロックオン対象と、撃ち落とせる敵の弾）がいればその相手、
@@ -977,12 +893,6 @@ void Player::BlendOrientationFrom(const Vector3 &rotate, float ratio) {
 
 void Player::UpdateTransform() {
   if (GetBodyObject()) {
-    // カメラの正面方向を取得
-    Matrix4x4 viewMatrix = camera_->GetViewMatrix();
-    Matrix4x4 cameraWorld = Inverse(viewMatrix);
-    Vector3 cameraForward = {cameraWorld.m[2][0], cameraWorld.m[2][1],
-                             cameraWorld.m[2][2]};
-
     GetBodyObject()->SetTranslation(transform_.translate);
     GetBodyObject()->SetRotation(transform_.rotate);
     if (useFlightOrientation_) {
@@ -995,37 +905,52 @@ void Player::UpdateTransform() {
   }
 }
 
-void Player::ForceSnapToCamera() {
-
-  float ndcX = 0.0f;
-  float ndcY = 0.0f;
-  if (reticleTunnel_) {
-    ndcX = (reticleTunnel_->Get2DPosition().x / 1280.0f) * 2.0f - 1.0f;
-    ndcY = 1.0f - (reticleTunnel_->Get2DPosition().y / 720.0f) * 2.0f;
+Vector2 Player::GetReticleNdc() const {
+  if (!reticleTunnel_) {
+    return {0.0f, 0.0f};
   }
+  const Vector2 screen = reticleTunnel_->Get2DPosition();
+  return {(screen.x / 1280.0f) * 2.0f - 1.0f, 1.0f - (screen.y / 720.0f) * 2.0f};
+}
+
+Vector2 Player::CalcTargetFramingOffset(const Vector2 &ndc) const {
+  // デッドゾーンとマッピング（照準が中心付近の時は自機は移動しない）
+  const float deadzone = actionConfig_.playerDeadzone;
+  auto toMoveRatio = [deadzone](float v) {
+    if (std::abs(v) <= deadzone) {
+      return 0.0f;
+    }
+    return (std::abs(v) - deadzone) / (1.0f - deadzone) * (v > 0.0f ? 1.0f : -1.0f);
+  };
+  const float moveRatioX = toMoveRatio(ndc.x);
+  const float moveRatioY = toMoveRatio(ndc.y);
+
+  // 上下方向の移動量を非対称に計算（上が広く、下が狭い）
+  const float moveY = moveRatioY >= 0.0f
+                          ? moveRatioY * actionConfig_.playerMaxMoveY
+                          : moveRatioY * (actionConfig_.playerMaxMoveY * 0.5f); // 下方向には画面から消えないように制限
+
+  // 可動域（playerMaxMoveX・Y、playerBaseOffsetY）は画面の上で見えるずれ。カメラの首振りで縮む分を足した構図の上の位置に立つ
+  return camera_->ToFramingOffset(
+      {moveRatioX * actionConfig_.playerMaxMoveX, moveY + actionConfig_.playerBaseOffsetY});
+}
+
+Vector3 Player::CalcReticleAimPoint(const Vector2 &ndc, float distance) const {
+  // 画角 45 度・画面 1280x720 のとき、distance 先で画面の端に当たるずれ
+  const float maxMoveY = distance * std::tan(45.0f * 3.14159265f / 180.0f / 2.0f);
+  const float maxMoveX = maxMoveY * (1280.0f / 720.0f);
+  const ICamera::WorldAxes axes = camera_->GetWorldAxes();
+  return axes.position + axes.forward * distance + axes.right * (ndc.x * maxMoveX) +
+         axes.up * (ndc.y * maxMoveY);
+}
+
+void Player::ForceSnapToCamera() {
 
   // 自機を置く土台はカメラの構図（Update と同じ）
   const RailCamera::Framing &frame = camera_->GetFraming();
 
   float distance = 10.0f;
-  float moveRatioX = 0.0f;
-  if (std::abs(ndcX) > actionConfig_.playerDeadzone) {
-    moveRatioX = (std::abs(ndcX) - actionConfig_.playerDeadzone) /
-                 (1.0f - actionConfig_.playerDeadzone) *
-                 (ndcX > 0.0f ? 1.0f : -1.0f);
-  }
-  float moveRatioY = 0.0f;
-  if (std::abs(ndcY) > actionConfig_.playerDeadzone) {
-    moveRatioY = (std::abs(ndcY) - actionConfig_.playerDeadzone) /
-                 (1.0f - actionConfig_.playerDeadzone) *
-                 (ndcY > 0.0f ? 1.0f : -1.0f);
-  }
-  float moveY = moveRatioY >= 0.0f
-                    ? moveRatioY * actionConfig_.playerMaxMoveY
-                    : moveRatioY * (actionConfig_.playerMaxMoveY * 0.5f);
-
-  const Vector2 targetLocal = camera_->ToFramingOffset(
-      {moveRatioX * actionConfig_.playerMaxMoveX, moveY + actionConfig_.playerBaseOffsetY});
+  const Vector2 targetLocal = CalcTargetFramingOffset(GetReticleNdc());
   const Vector3 targetPos = frame.position + frame.forward * distance +
                             frame.right * targetLocal.x + frame.up * targetLocal.y;
 
@@ -1074,13 +999,7 @@ void Player::SaveActionConfig() {
   root["railLagPerClimb"] = actionConfig_.railLagPerClimb;
   root["railFollow"] = actionConfig_.railFollow;
 
-  if (!std::filesystem::exists("resources/config")) {
-    std::filesystem::create_directories("resources/config");
-  }
-
-  std::ofstream file("resources/config/PlayerActionConfig.json");
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
+  if (SaveJsonFile("resources/config/PlayerActionConfig.json", root)) {
     isActionConfigDirty_ = false;
   }
 }

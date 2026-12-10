@@ -115,6 +115,10 @@ public:
   const Vector3 &GetBaseForward() const { return baseForward_; }
   const Vector3 &GetBaseRight() const { return baseRight_; }
   const Vector3 &GetBaseUp() const { return baseUp_; }
+  // 基準の位置から、基準の右・上・前の向きへ offset だけ動かした位置
+  Vector3 BaseToWorld(const Vector3 &offset) const {
+    return basePos_ + baseRight_ * offset.x + baseUp_ * offset.y + baseForward_ * offset.z;
+  }
   void SetSpawnOffset(const Vector3 &offset) { spawnOffset_ = offset; }
   const Vector3 &GetSpawnOffset() const { return spawnOffset_; }
   float GetAliveTime() const { return aliveTime_; }

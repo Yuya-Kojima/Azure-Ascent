@@ -1,4 +1,5 @@
 #include "ZakoViewScene.h"
+#include "Framework/JsonFile.h"
 #include "Actor/Enemy.h"
 #include "Actor/EnemyLights.h"
 #include "Camera/GameCamera.h"
@@ -79,16 +80,7 @@ std::string GetPrefabFilePath(const std::string &prefabName) {
 }
 
 bool LoadJson(const std::string &path, nlohmann::json &root) {
-  std::ifstream file(path);
-  if (!file.is_open()) {
-    return false;
-  }
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
-    return false;
-  }
-  return root.is_object();
+  return LoadJsonFile(path, root) && root.is_object();
 }
 
 Vector3 ReadVector3(const nlohmann::json &value) {
@@ -124,11 +116,7 @@ void ZakoViewScene::Initialize(EngineBase *engine) {
   debugCamera_->Initialize({0.0f, 10.0f, -20.0f});
 
   // 空（GamePlayScene と同じ作り方）
-  skybox_ = std::make_unique<Skybox>();
-  skybox_->Initialize(engine_->GetSkyboxRenderer());
-  skybox_->SetTexture("resources/Skybox/Skybox.dds");
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
-  skybox_->SetProceduralSky(true);
+  skybox_ = Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
 
   lighting_ = std::make_unique<StageLighting>();
   lighting_->Initialize();
@@ -479,12 +467,9 @@ void ZakoViewScene::SaveLook() {
     } else {
       root.erase("hitFlashColor");
     }
-    std::ofstream file(path);
-    if (!file.is_open()) {
+    if (!SaveJsonFile(path, root)) {
       saveMessage_ += std::string(prefabName) + " に書けませんでした。";
-      continue;
     }
-    file << std::setw(4) << root << std::endl;
   }
   if (saveMessage_.empty()) {
     saveMessage_ = "保存しました（ゲームでは次に敵を出したときから反映）";

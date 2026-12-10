@@ -21,6 +21,18 @@ const std::array<std::array<Vector3, 4>, 6> kFaceCorners = {{
 constexpr size_t kCornerOrder[] = {0, 1, 2, 2, 1, 3};
 } // namespace
 
+std::unique_ptr<Skybox> Skybox::CreateProceduralSky(SkyboxRenderer *skyboxRenderer) {
+  const std::string kTexturePath = "resources/Skybox/Skybox.dds";
+  const Vector3 kScale = {100.0f, 100.0f, 100.0f};
+  TextureManager::GetInstance()->LoadTexture(kTexturePath);
+  auto skybox = std::make_unique<Skybox>();
+  skybox->Initialize(skyboxRenderer);
+  skybox->SetTexture(kTexturePath);
+  skybox->SetScale(kScale);
+  skybox->SetProceduralSky(true);
+  return skybox;
+}
+
 void Skybox::Initialize(SkyboxRenderer *skyboxRenderer) {
   skyboxRenderer_ = skyboxRenderer;
   dx12Core_ = skyboxRenderer_->GetDx12Core();

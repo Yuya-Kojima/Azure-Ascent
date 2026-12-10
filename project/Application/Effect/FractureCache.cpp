@@ -1,4 +1,5 @@
 #include "FractureCache.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Effect/FracturePieceSet.h"
 #include "Render/Model/Model.h"
@@ -170,12 +171,7 @@ void FractureCache::SaveConfig() {
                       {"falloff", seedBias_.falloff},
                       {"minSpacing", seedBias_.minSpacing}};
 
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
+  if (SaveJsonFile(kConfigPath, root)) {
     isConfigDirty_ = false;
   }
 }

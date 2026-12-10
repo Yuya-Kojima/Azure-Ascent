@@ -87,12 +87,7 @@ void EnemyBullet::Initialize(Object3dRenderer *renderer,
   object3d_->SetTranslation(startPos);
 
   // 初速ベクトルから初期回転を計算（+Z軸が進行方向）
-  float lenSq = velocity_.x * velocity_.x + velocity_.y * velocity_.y + velocity_.z * velocity_.z;
-  if (lenSq > 0.0001f) {
-    Vector3 rot = DirectionToRotation(velocity_);
-    object3d_->SetRotation(rot);
-    transform_.rotate = rot;
-  }
+  FaceDirection(velocity_);
 
   // 初回フレームの描画前にワールド行列を即時確定させる
   object3d_->Update();
@@ -121,6 +116,15 @@ void EnemyBullet::Spawn(const Vector3 &startPos, const Vector3 &velocity,
                      startPos, velocity, player, type);
   bullet->SetSwarmWait(swarmWaitFrames);
   ActorManager::GetInstance()->AddActor(std::move(bullet));
+}
+
+void EnemyBullet::FaceDirection(const Vector3 &direction) {
+  if (Dot(direction, direction) <= 0.0001f) {
+    return;
+  }
+  const Vector3 rot = DirectionToRotation(direction);
+  object3d_->SetRotation(rot);
+  transform_.rotate = rot;
 }
 
 void EnemyBullet::OnReturnToPool() {
@@ -261,12 +265,7 @@ void EnemyBullet::Update() {
   }
 
   // 弾の向き（forwardDir）へ親オブジェクトを向ける（Pitch, Yawのみ）
-  float lenSq = forwardDir.x * forwardDir.x + forwardDir.y * forwardDir.y + forwardDir.z * forwardDir.z;
-  if (lenSq > 0.0001f) {
-    Vector3 rot = DirectionToRotation(forwardDir);
-    object3d_->SetRotation(rot);
-    transform_.rotate = rot;
-  }
+  FaceDirection(forwardDir);
 
   // 親（姿勢・位置）のワールド行列を確定
   object3d_->Update();

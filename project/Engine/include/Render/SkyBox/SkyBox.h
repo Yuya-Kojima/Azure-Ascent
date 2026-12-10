@@ -2,6 +2,7 @@
 #include "Core/Dx12Core.h"
 #include "Math/MathUtil.h"
 #include "Math/VertexData.h"
+#include <memory>
 #include <string>
 #include <vector>
 #include <wrl.h>
@@ -43,6 +44,9 @@ class Skybox {
   };
 
 public:
+  // 手続き生成の空を作る（Skybox.dds を読み込んで割り当て、大きさ 100 倍）
+  static std::unique_ptr<Skybox> CreateProceduralSky(SkyboxRenderer *skyboxRenderer);
+
   void Initialize(SkyboxRenderer *skyboxRenderer);
   void Update();
   void Draw();

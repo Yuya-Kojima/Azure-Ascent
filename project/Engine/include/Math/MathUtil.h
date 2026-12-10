@@ -47,8 +47,25 @@ inline float Lerp(float a, float b, float t) {
   return a + (b - a) * t;
 }
 
+inline Vector2 Lerp(const Vector2 &a, const Vector2 &b, float t) {
+  return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+}
+
 inline Vector3 Lerp(const Vector3 &a, const Vector3 &b, float t) {
   return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
+}
+
+inline Vector4 Lerp(const Vector4 &a, const Vector4 &b, float t) {
+  return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t,
+          a.w + (b.w - a.w) * t};
+}
+
+// 時刻 time が start から duration かけて進む割合（0〜1）。duration が 0 以下なら start を過ぎた時点で 1
+inline float Progress(float time, float start, float duration) {
+  if (duration <= 0.0f) {
+    return time >= start ? 1.0f : 0.0f;
+  }
+  return std::clamp((time - start) / duration, 0.0f, 1.0f);
 }
 
 // 角度の補間（差を -π〜π に丸めて、近い向きに回る）
@@ -339,6 +356,15 @@ float RandomFloat(float min, float max);
 
 // min〜max（max も含む）の一様な整数の乱数
 int RandomInt(int min, int max);
+
+// seed と番号から -1〜1 の数を作る（同じ seed と番号なら毎回同じ数）
+inline float HashSigned(unsigned int seed, int index) {
+  unsigned int h = seed * 747796405u + static_cast<unsigned int>(index) * 2891336453u;
+  h ^= h >> 16;
+  h *= 2246822519u;
+  h ^= h >> 13;
+  return static_cast<float>(h & 0xffffu) / 32767.5f - 1.0f;
+}
 
 /// <summary>
 /// 不規則な揺れ（-1〜1）。時刻 time の、1秒あたり frequency 回の波に、その 1.73 倍の速さの波を重ねる

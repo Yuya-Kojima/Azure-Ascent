@@ -1,4 +1,5 @@
 #include "StageLighting.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Math/MathUtil.h"
 #include "Render/CloudSea/CloudSea.h"
@@ -120,11 +121,6 @@ const char *const kClearKey = "clear";
 const char *const kClearEdgeKey = "clearEdge";
 
 Vector4 ToVector4(const Vector3 &v, float w) { return {v.x, v.y, v.z, w}; }
-
-// 度をラジアンにする
-float ToRadians(float degrees) {
-  return degrees * std::numbers::pi_v<float> / 180.0f;
-}
 
 /// <summary>
 /// 晴れた空の初めの値（青空・高い白い太陽・薄い白い雲・明るい光）
@@ -275,10 +271,10 @@ void StageLighting::FillCloudSeaClearing(CloudSeaClearing &out,
   const Config dark = LerpConfig(config_, clearConfig_, clearPreview_);
   out.center = Normalize(clearState_.center);
   out.radius = clearState_.radius;
-  out.softness = ToRadians(clearEdge_.softnessDeg);
-  out.darkWidth = ToRadians(clearEdge_.darkWidthDeg);
+  out.softness = DegToRad(clearEdge_.softnessDeg);
+  out.darkWidth = DegToRad(clearEdge_.darkWidthDeg);
   out.darkStrength = clearEdge_.darkStrength * clearState_.edgeDarkScale;
-  out.noiseWidth = ToRadians(clearEdge_.noiseDeg);
+  out.noiseWidth = DegToRad(clearEdge_.noiseDeg);
   out.skyTime = skyTime;
   out.darkFogColor = dark.skyHorizon;
   out.clearFogColor = clearConfig_.skyHorizon;
@@ -313,10 +309,10 @@ void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
     skybox->SetClearHorizonGlow(clear.horizonGlow, clear.horizonGlowHeight,
                                 clear.horizonGlowAzimuth);
     skybox->SetClearCircle(Normalize(clearState_.center), clearState_.radius);
-    skybox->SetClearEdge(ToRadians(clearEdge_.softnessDeg),
-                         ToRadians(clearEdge_.darkWidthDeg),
+    skybox->SetClearEdge(DegToRad(clearEdge_.softnessDeg),
+                         DegToRad(clearEdge_.darkWidthDeg),
                          clearEdge_.darkStrength * clearState_.edgeDarkScale,
-                         ToRadians(clearEdge_.noiseDeg));
+                         DegToRad(clearEdge_.noiseDeg));
     skybox->SetSkyTime(skyTime);
   }
 
@@ -355,10 +351,10 @@ void StageLighting::Apply(Skybox *skybox, Object3dRenderer *renderer,
       fog.clearColor = ToVector4(clearConfig_.skyHorizon, 1.0f);
       const Vector3 center = Normalize(clearState_.center);
       fog.clearCircle = {center.x, center.y, center.z, clearState_.radius};
-      fog.clearEdge = {ToRadians(clearEdge_.softnessDeg),
-                       ToRadians(clearEdge_.darkWidthDeg),
+      fog.clearEdge = {DegToRad(clearEdge_.softnessDeg),
+                       DegToRad(clearEdge_.darkWidthDeg),
                        clearEdge_.darkStrength * clearState_.edgeDarkScale,
-                       ToRadians(clearEdge_.noiseDeg)};
+                       DegToRad(clearEdge_.noiseDeg)};
       fog.skyTime = skyTime;
     }
     renderer->SetFog(fog);
@@ -388,14 +384,8 @@ void StageLighting::ResetSharedLight(Object3dRenderer *renderer) {
 }
 
 void StageLighting::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   ReadConfig(root, config_);
@@ -425,13 +415,7 @@ void StageLighting::SaveConfig() const {
                          {"darkWidthDeg", clearEdge_.darkWidthDeg},
                          {"darkStrength", clearEdge_.darkStrength},
                          {"noiseDeg", clearEdge_.noiseDeg}};
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void StageLighting::DrawImGui() {

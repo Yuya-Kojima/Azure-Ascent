@@ -19,11 +19,6 @@ void BehaviorStrafe::Update(Enemy* enemy) {
   auto player = enemy->GetPlayer();
   if (!camera || !player) return;
 
-  const Vector3& cameraPos = enemy->GetBasePosition();
-  const Vector3& cameraRight = enemy->GetBaseRight();
-  const Vector3& cameraUp = enemy->GetBaseUp();
-  const Vector3& cameraForward = enemy->GetBaseForward();
-  
   float aliveTime = enemy->GetAliveTime();
   float speed = enemy->GetSpeed(); 
   const Vector3& spawnOffset = enemy->GetSpawnOffset();
@@ -32,11 +27,7 @@ void BehaviorStrafe::Update(Enemy* enemy) {
   float direction = (spawnOffset.x > 0.0f) ? -1.0f : 1.0f;
   float currentXOffset = spawnOffset.x + (direction * speed * aliveTime * 60.0f);
   
-  enemy->GetTransform().translate =
-      cameraPos +
-      Vector3{cameraRight.x * currentXOffset, cameraRight.y * currentXOffset, cameraRight.z * currentXOffset} +
-      Vector3{cameraUp.x * spawnOffset.y, cameraUp.y * spawnOffset.y, cameraUp.z * spawnOffset.y} +
-      Vector3{cameraForward.x * spawnOffset.z, cameraForward.y * spawnOffset.z, cameraForward.z * spawnOffset.z};
+  enemy->GetTransform().translate = enemy->BaseToWorld({currentXOffset, spawnOffset.y, spawnOffset.z});
 
   // 正面（手前）を向かせる
   enemy->GetTransform().rotate.y = 3.14159f; 
@@ -47,11 +38,7 @@ void BehaviorStrafe::Update(Enemy* enemy) {
     
     // カメラの前方（手前）へ向かうベクトル
     float bulletSpeed = 1.5f;
-    Vector3 bulletVelocity = {
-        -cameraForward.x * bulletSpeed,
-        -cameraForward.y * bulletSpeed,
-        -cameraForward.z * bulletSpeed
-    };
+    Vector3 bulletVelocity = enemy->GetBaseForward() * -bulletSpeed;
 
     EnemyBullet::Spawn(enemy->GetTransform().translate, bulletVelocity, player);
   }

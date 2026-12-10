@@ -1,4 +1,6 @@
 #include "StageSelectReturn.h"
+#include "Framework/JsonFile.h"
+#include "Math/MathUtil.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Framework/MenuInput.h"
 #include "Input/Input.h"
@@ -56,32 +58,6 @@ const float kPlateEdgeAlpha = 0.6f;  // 板の縁の線
 const float kTrackAlpha = 0.35f;     // 出撃 〜 ボスの暗い線
 const float kGlowAlpha = 0.75f;      // 水色の線のまわりの光
 const float kStartMarkAlpha = 0.7f;  // 出撃の点
-
-/// <summary>
-/// 時刻 time が start から sec かけて進む割合（0〜1）
-/// </summary>
-float Progress(float time, float start, float sec) {
-  if (sec <= 0.0f) {
-    return time >= start ? 1.0f : 0.0f;
-  }
-  return std::clamp((time - start) / sec, 0.0f, 1.0f);
-}
-
-/// <summary>
-/// 羽ばたきの状態を割合 t で混ぜる
-/// </summary>
-DragonWingAnimator::State LerpWing(const DragonWingAnimator::State &a,
-                                   const DragonWingAnimator::State &b,
-                                   float t) {
-  DragonWingAnimator::State result;
-  result.strength = Lerp(a.strength, b.strength, t);
-  result.frequency = Lerp(a.frequency, b.frequency, t);
-  result.fold = Lerp(a.fold, b.fold, t);
-  result.asymmetry = Lerp(a.asymmetry, b.asymmetry, t);
-  result.pose = Lerp(a.pose, b.pose, t);
-  result.hover = Lerp(a.hover, b.hover, t);
-  return result;
-}
 
 /// <summary>
 /// 前の区間の傾き a と次の区間の傾き b から、節目での傾きを決める
@@ -329,14 +305,8 @@ void StageSelectReturn::VisitConfigValues(Visitor &&visit) {
 }
 
 void StageSelectReturn::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -355,45 +325,32 @@ void StageSelectReturn::SaveConfig() {
   VisitConfigValues(
       [&](const std::string &key, float &value) { root[key] = value; });
   root[kMirrorKey] = isCameraMirrored_;
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void StageSelectReturn::Initialize(SpriteRenderer *spriteRenderer) {
   LoadConfig();
 
   // 画像を読み、基準点（anchor）を決めたスプライトを作る。大きさは画像のまま
-  auto create = [spriteRenderer](const std::string &path,
-                                 const Vector2 &anchor) {
-    auto sprite = std::make_unique<Sprite>();
-    sprite->Initialize(spriteRenderer, path);
-    sprite->SetAnchorPoint(anchor);
-    return sprite;
-  };
   const Vector2 kLeftCenter = {0.0f, 0.5f};
   const Vector2 kCenter = {0.5f, 0.5f};
   const std::string dir = "resources/UI/GameOver/";
-  plate_ = create("resources/white1x1.png", {0.0f, 0.0f});
+  plate_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
   for (auto &edge : plateEdges_) {
-    edge = create("resources/white1x1.png", {0.0f, 0.0f});
+    edge = Sprite::Create(spriteRenderer, "resources/white1x1.png", {0.0f, 0.0f});
   }
-  title_ = create(dir + "route_title.png", kLeftCenter);
-  routeTrack_ = create("resources/white1x1.png", kLeftCenter);
-  routeGlow_ = create(dir + "route_glow.png", kLeftCenter);
-  routeCore_ = create("resources/white1x1.png", kLeftCenter);
-  startMark_ = create(dir + "route_dot.png", kCenter);
-  reachMark_ = create(dir + "route_diamond.png", kCenter);
-  bossMark_ = create(dir + "route_diamond.png", kCenter);
-  startLabel_ = create(dir + "route_start.png", kCenter);
-  bossLabel_ = create(dir + "route_boss.png", kCenter);
-  retry_ = create(dir + "retry.png", kLeftCenter);
-  stay_ = create(dir + "stay.png", kLeftCenter);
-  underline_ = create("resources/white1x1.png", kLeftCenter);
+  title_ = Sprite::Create(spriteRenderer, dir + "route_title.png", kLeftCenter);
+  routeTrack_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  routeGlow_ = Sprite::Create(spriteRenderer, dir + "route_glow.png", kLeftCenter);
+  routeCore_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
+  startMark_ = Sprite::Create(spriteRenderer, dir + "route_dot.png", kCenter);
+  reachMark_ = Sprite::Create(spriteRenderer, dir + "route_diamond.png", kCenter);
+  bossMark_ = Sprite::Create(spriteRenderer, dir + "route_diamond.png", kCenter);
+  startLabel_ = Sprite::Create(spriteRenderer, dir + "route_start.png", kCenter);
+  bossLabel_ = Sprite::Create(spriteRenderer, dir + "route_boss.png", kCenter);
+  retry_ = Sprite::Create(spriteRenderer, dir + "retry.png", kLeftCenter);
+  stay_ = Sprite::Create(spriteRenderer, dir + "stay.png", kLeftCenter);
+  underline_ = Sprite::Create(spriteRenderer, "resources/white1x1.png", kLeftCenter);
   skipHold_ = std::make_unique<SkipHold>();
   skipHold_->Initialize(spriteRenderer);
 }
@@ -494,7 +451,7 @@ void StageSelectReturn::UpdateWake() {
   gesture_.lieChest = chestRaise_ * lookUp;
   gesture_.lookUp = lookUp;
 
-  wingState_ = LerpWing(lieWing_, stirWing_, wingMotion_ * stir);
+  wingState_ = DragonWingAnimator::LerpState(lieWing_, stirWing_, wingMotion_ * stir);
 }
 
 void StageSelectReturn::UpdateGlow() {
@@ -622,7 +579,7 @@ void StageSelectReturn::UpdateLeave(bool returnsCamera) {
   gesture_.lookUp = leaveGesture_.lookUp * remain;
   dragonPos_ = basePos_ - kWorldUp * (lieDepth_ * gesture_.lie);
   dragonRot_ = baseRot_;
-  wingState_ = LerpWing(leaveWing_, standWing_, 1.0f - remain);
+  wingState_ = DragonWingAnimator::LerpState(leaveWing_, standWing_, 1.0f - remain);
 
   float endSec = leaveSec_;
   if (returnsCamera) {

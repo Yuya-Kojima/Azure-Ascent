@@ -246,14 +246,8 @@ void TitleScene::Initialize(EngineBase *engine) {
   //===========================
   // SkyBoxの初期化
   //===========================
-  TextureManager::GetInstance()->LoadTexture("resources/Skybox/Skybox.dds");
-  skybox_ = std::make_unique<Skybox>();
-  skybox_->Initialize(engine_->GetSkyboxRenderer());
-  skybox_->SetTexture("resources/Skybox/Skybox.dds");
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
-  skybox_->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
   // 地面が写り込む既存テクスチャの代わりに、全面青空の手続き空を使用
-  skybox_->SetProceduralSky(true);
+  skybox_ = Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
 
   //===========================
   // 3Dオブジェクト関係の初期化
@@ -543,16 +537,7 @@ void TitleScene::UpdateLaunchSequence(Vector3 &outTargetCamPos, Vector3 &outTarg
 
   // 雲海スクロール加速
   float scrollAccel = accelCurve * 120.0f + extraTime * 150.0f;
-  cloudsScrollZ_ -= (3.0f + scrollAccel);
-  if (cloudsScrollZ_ <= -3000.0f) {
-    cloudsScrollZ_ += 3000.0f;
-  }
-  if (cloudsObject_) {
-    cloudsObject_->SetTranslation({0.0f, -15.0f, 1500.0f + cloudsScrollZ_});
-  }
-  if (cloudsObjectFar_) {
-    cloudsObjectFar_->SetTranslation({0.0f, -17.0f, 4500.0f + cloudsScrollZ_});
-  }
+  ScrollClouds(3.0f + scrollAccel);
 
   // 今のカットが、発進のカメラとドラゴンの動きを決める
   cut_->UpdateLaunch({progress, accelCurve, accelDist, extraTime, smoothPose}, outTargetCamPos, outTargetCamRot);
@@ -601,12 +586,8 @@ Vector3 SmoothDamp(const Vector3 &current, const Vector3 &target, Vector3 &veloc
 }
 } // namespace
 
-void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
-  // 起動時オープニング演出のタイマー
-  openingTimer_ += 1.0f / 60.0f;
-
-  // 雲海スクロール
-  cloudsScrollZ_ -= 3.0f;
+void TitleScene::ScrollClouds(float speed) {
+  cloudsScrollZ_ -= speed;
   if (cloudsScrollZ_ <= -3000.0f) {
     cloudsScrollZ_ += 3000.0f;
   }
@@ -616,6 +597,14 @@ void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCa
   if (cloudsObjectFar_) {
     cloudsObjectFar_->SetTranslation({0.0f, -17.0f, 4500.0f + cloudsScrollZ_});
   }
+}
+
+void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCamRot) {
+  // 起動時オープニング演出のタイマー
+  openingTimer_ += 1.0f / 60.0f;
+
+  // 雲海スクロール
+  ScrollClouds(3.0f);
 
   const float dt = 1.0f / 60.0f;
   const float t = openingTimer_; // 起動からの連続時計（オープニングとカット1で共通）

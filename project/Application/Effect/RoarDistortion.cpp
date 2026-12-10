@@ -1,4 +1,5 @@
 #include "RoarDistortion.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "Effect/EffectManager.h"
 #include "Render/Renderer/PostProcess.h"
@@ -128,14 +129,8 @@ void RoarDistortion::Update(std::optional<float> timeSinceRoar,
 }
 
 void RoarDistortion::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
 
@@ -194,13 +189,7 @@ void RoarDistortion::SaveConfig() const {
                   {"outerRadius", blur.outerRadius},
                   {"aberration", blur.aberration}};
 
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void RoarDistortion::DrawImGui() {

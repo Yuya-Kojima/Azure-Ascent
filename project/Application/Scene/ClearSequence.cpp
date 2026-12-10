@@ -1,4 +1,6 @@
 #include "ClearSequence.h"
+#include "Framework/JsonFile.h"
+#include "Math/MathUtil.h"
 #include "Camera/GameCamera.h"
 #include "Camera/RailCamera.h"
 #include "Core/WindowSystem.h"
@@ -72,20 +74,6 @@ const float kOrbPulseRatio = 0.08f;
 // UV は画像全体をそのまま使う
 const Transform kUvTransform = {
     {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-
-/// <summary>
-/// 時刻 time が start から sec かけて進む割合（0〜1）
-/// </summary>
-float Progress(float time, float start, float sec) {
-  if (sec <= 0.0f) {
-    return time >= start ? 1.0f : 0.0f;
-  }
-  return std::clamp((time - start) / sec, 0.0f, 1.0f);
-}
-
-float ToRadians(float degrees) {
-  return degrees * std::numbers::pi_v<float> / 180.0f;
-}
 
 /// <summary>
 /// 3 つの周波数の sin でずらした揺れ（大きさ 1）
@@ -298,14 +286,8 @@ void ClearSequence::VisitConfigValues(
 }
 
 void ClearSequence::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -320,13 +302,7 @@ void ClearSequence::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues(
       [&](const std::string &key, float &value) { root[key] = value; });
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void ClearSequence::Start(const RailCamera &railCamera, const Vector3 &bossPos,
@@ -341,15 +317,11 @@ void ClearSequence::Start(const RailCamera &railCamera, const Vector3 &bossPos,
   blastPoints_ = blastPoints;
 
   // レールカメラの位置・画角と、見ている点
-  // ビュー行列の逆行列（カメラのワールド行列）の3行目がカメラの正面方向、4行目が位置
   const float kRailLookDistance = 10.0f;
-  Matrix4x4 railWorld = Inverse(railCamera.GetViewMatrix());
-  Vector3 railLookDir = {railWorld.m[2][0], railWorld.m[2][1],
-                         railWorld.m[2][2]};
-  railShot_.position = {railWorld.m[3][0], railWorld.m[3][1],
-                        railWorld.m[3][2]};
+  const ICamera::WorldAxes railAxes = railCamera.GetWorldAxes();
+  railShot_.position = railAxes.position;
   railShot_.look =
-      railShot_.position + Normalize(railLookDir) * kRailLookDistance;
+      railShot_.position + Normalize(railAxes.forward) * kRailLookDistance;
   railShot_.fov = railCamera.GetFov();
 
   // 前：レールカメラからボスへの水平な向き（重なっているときはレールの前）
@@ -510,7 +482,7 @@ StageLighting::ClearState ClearSequence::GetClearState() const {
   state.hasSunDirection = true;
   // 爆発した瞬間から、円が spreadStartDeg_ の大きさで現れて広がる
   if (timer_ >= BurstStart()) {
-    state.radius = ToRadians(SpreadRadiusDegAt(timer_));
+    state.radius = DegToRad(SpreadRadiusDegAt(timer_));
     state.amount = SpreadAt(timer_);
     // 押しやられた闇は、境目が画面を抜けてから薄れて消える
     state.edgeDarkScale = EdgeDarkAt(timer_);
@@ -558,7 +530,7 @@ Vector3 ClearSequence::TiltAxis(size_t index) const {
 float ClearSequence::TiltAngle(size_t index) const {
   const float jitter =
       tiltJitter_ * (2.0f * Hash01(static_cast<uint32_t>(index), 1u) - 1.0f);
-  return ToRadians(tiltKickDeg_) * (1.0f + jitter);
+  return DegToRad(tiltKickDeg_) * (1.0f + jitter);
 }
 
 Quaternion ClearSequence::BossOrientationAt(float time) const {
@@ -582,7 +554,7 @@ Quaternion ClearSequence::BossOrientationAt(float time) const {
   if (length < kTiltAxisEpsilon) {
     return bossBaseOrientation_;
   }
-  const float angle = (std::min)(length, ToRadians(tiltMaxDeg_));
+  const float angle = (std::min)(length, DegToRad(tiltMaxDeg_));
   return Multiply(bossBaseOrientation_,
                   MakeRotateAxisAngleQuaternion(tilt * (1.0f / length), angle));
 }
@@ -759,8 +731,8 @@ ClearSequence::Shot ClearSequence::FarShot() const {
   shot.position = ToWorld(bossPos_, farCameraOffset_ * bossSize_);
   const Vector3 toBoss = bossPos_ - shot.position;
   const float yaw =
-      std::atan2(toBoss.x, toBoss.z) + ToRadians(farYawDeg_);
-  const float pitch = ToRadians(farPitchDeg_);
+      std::atan2(toBoss.x, toBoss.z) + DegToRad(farYawDeg_);
+  const float pitch = DegToRad(farPitchDeg_);
   const Vector3 direction = {std::sin(yaw) * std::cos(pitch), std::sin(pitch),
                              std::cos(yaw) * std::cos(pitch)};
   shot.look = shot.position + direction * kLookDistance;

@@ -1,4 +1,5 @@
 #include "GamePlayScene.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include "../Effect/EffectManager.h"
 #include "Actor/DragonModel.h"
@@ -268,12 +269,7 @@ void GamePlayScene::Initialize(EngineBase *engine) {
   //===========================
   // SkyBoxの初期化
   //===========================
-  TextureManager::GetInstance()->LoadTexture("resources/Skybox/Skybox.dds");
-  skybox_ = std::make_unique<Skybox>();
-  skybox_->Initialize(engine_->GetSkyboxRenderer());
-  skybox_->SetTexture("resources/Skybox/Skybox.dds");
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
-  skybox_->SetProceduralSky(true);
+  skybox_ = Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
   stageLighting_ = std::make_unique<StageLighting>();
   stageLighting_->Initialize();
   roarDistortion_ = std::make_unique<RoarDistortion>();
@@ -1176,24 +1172,7 @@ void GamePlayScene::Update() {
     if (ev.isWorldSpace) {
       worldPos = ev.spawnOffset;
     } else if (railCamera_) {
-      Vector3 rawCamPos = railCamera_->CalcPosition(ev.spawnTime);
-      Vector3 tangent = railCamera_->CalcTangent(ev.spawnTime);
-      Vector3 worldUp = {0.0f, 1.0f, 0.0f};
-      Vector3 right = SafeNormalize(Cross(worldUp, tangent));
-      Vector3 up = SafeNormalize(Cross(tangent, right));
-      Vector3 forward = tangent;
-
-      Vector3 camActualPos = rawCamPos;
-      camActualPos.y += 2.5f;
-
-      worldPos =
-          camActualPos +
-          Vector3{right.x * ev.spawnOffset.x, right.y * ev.spawnOffset.x,
-                  right.z * ev.spawnOffset.x} +
-          Vector3{up.x * ev.spawnOffset.y, up.y * ev.spawnOffset.y,
-                  up.z * ev.spawnOffset.y} +
-          Vector3{forward.x * ev.spawnOffset.z, forward.y * ev.spawnOffset.z,
-                  forward.z * ev.spawnOffset.z};
+      worldPos = CalcRailSpawnAxes(ev.spawnTime).ToWorld(ev.spawnOffset);
     }
 
     ImGui::Spacing();
@@ -1728,27 +1707,10 @@ void GamePlayScene::DrawEditorUI() {
 
     if (railCamera_) {
       // 指定時間(ev.spawnTime)における「レールの基準座標と向き」を計算
-      Vector3 rawCamPos = railCamera_->CalcPosition(ev.spawnTime);
-      Vector3 tangent = railCamera_->CalcTangent(ev.spawnTime);
-      Vector3 worldUp = {0.0f, 1.0f, 0.0f};
-
-      Vector3 forward = tangent;
-      Vector3 right = SafeNormalize(Cross(worldUp, forward));
-      Vector3 up = SafeNormalize(Cross(forward, right));
-
-      Vector3 camPos = rawCamPos;
-      camPos.y += 2.5f;
-
       // そのカメラ位置から、ev.spawnOffset
       // 分だけローカル空間で移動させた位置がゴーストのワールド座標
-      Vector3 ghostWorldPos =
-          camPos +
-          Vector3{right.x * ev.spawnOffset.x, right.y * ev.spawnOffset.x,
-                  right.z * ev.spawnOffset.x} +
-          Vector3{up.x * ev.spawnOffset.y, up.y * ev.spawnOffset.y,
-                  up.z * ev.spawnOffset.y} +
-          Vector3{forward.x * ev.spawnOffset.z, forward.y * ev.spawnOffset.z,
-                  forward.z * ev.spawnOffset.z};
+      const ICamera::WorldAxes spawnAxes = CalcRailSpawnAxes(ev.spawnTime);
+      Vector3 ghostWorldPos = spawnAxes.ToWorld(ev.spawnOffset);
 
       // ゴーストのワールド行列
       Matrix4x4 ghostWorldMatrix = MakeTranslateMatrix(ghostWorldPos);
@@ -1771,12 +1733,7 @@ void GamePlayScene::DrawEditorUI() {
                                ghostWorldMatrix.m[3][2]};
 
         // 新しいワールド座標から、カメラのローカル座標(offset)を逆算する
-        Vector3 diff = newGhostPos - camPos;
-        ev.spawnOffset.x =
-            diff.x * right.x + diff.y * right.y + diff.z * right.z;
-        ev.spawnOffset.y = diff.x * up.x + diff.y * up.y + diff.z * up.z;
-        ev.spawnOffset.z =
-            diff.x * forward.x + diff.y * forward.y + diff.z * forward.z;
+        ev.spawnOffset = spawnAxes.ToLocal(newGhostPos);
       }
 
       if (!isUsingGizmo && s_wasUsingGizmo) {
@@ -1921,30 +1878,14 @@ void GamePlayScene::Draw3D() {
             Vector3 p1 = points[i + 1];
 
             if (!ev.isWorldSpaceSpline) {
-              Vector3 local0 = {p0.x + ev.spawnOffset.x,
-                                p0.y + ev.spawnOffset.y,
-                                p0.z + ev.spawnOffset.z};
-              Vector3 local1 = {p1.x + ev.spawnOffset.x,
-                                p1.y + ev.spawnOffset.y,
-                                p1.z + ev.spawnOffset.z};
-
-              p0 = cameraPos +
-                   Vector3{cameraRight.x * local0.x, cameraRight.y * local0.x,
-                           cameraRight.z * local0.x} +
-                   Vector3{cameraUp.x * local0.y, cameraUp.y * local0.y,
-                           cameraUp.z * local0.y} +
-                   Vector3{cameraForward.x * local0.z,
-                           cameraForward.y * local0.z,
-                           cameraForward.z * local0.z};
-
-              p1 = cameraPos +
-                   Vector3{cameraRight.x * local1.x, cameraRight.y * local1.x,
-                           cameraRight.z * local1.x} +
-                   Vector3{cameraUp.x * local1.y, cameraUp.y * local1.y,
-                           cameraUp.z * local1.y} +
-                   Vector3{cameraForward.x * local1.z,
-                           cameraForward.y * local1.z,
-                           cameraForward.z * local1.z};
+              // 軌道の点を出現のずれだけ動かし、レールの向きで置く
+              auto toWorld = [&](const Vector3 &point) {
+                const Vector3 local = point + ev.spawnOffset;
+                return cameraPos + cameraRight * local.x + cameraUp * local.y +
+                       cameraForward * local.z;
+              };
+              p0 = toWorld(p0);
+              p1 = toWorld(p1);
             }
 
             LineRenderer::GetInstance()->DrawLine(p0, p1, orange);
@@ -2246,6 +2187,19 @@ void GamePlayScene::UpdateClearSequence() {
   const float hudAlpha = clearSequence_->GetHudAlpha();
   UIManager::GetInstance()->SetGlobalAlpha(hudAlpha);
   player_->SetReticleAlpha(hudAlpha);
+}
+
+ICamera::WorldAxes GamePlayScene::CalcRailSpawnAxes(float spawnTime) const {
+  // カメラはレールより 2.5 上に乗る
+  const float kCameraHeight = 2.5f;
+  const Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
+  ICamera::WorldAxes axes;
+  axes.forward = railCamera_->CalcTangent(spawnTime);
+  axes.right = SafeNormalize(Cross(kWorldUp, axes.forward));
+  axes.up = SafeNormalize(Cross(axes.forward, axes.right));
+  axes.position = railCamera_->CalcPosition(spawnTime);
+  axes.position.y += kCameraHeight;
+  return axes;
 }
 
 void GamePlayScene::ChangeState(std::unique_ptr<GamePlayState> next) {
@@ -2554,15 +2508,9 @@ void GamePlayScene::SaveLevel(const std::string &filename) {
   }
   root["sceneObjects"] = sceneObjectsArray;
 
-  // 保存先フォルダ（resources/levels）が存在しない場合は作成する
-  std::filesystem::create_directories("resources/levels");
-
   // 救の配置データを level_editor.json に保存
   std::string filePath = "resources/levels/" + filename;
-  std::ofstream file(filePath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(filePath, root);
 
   // カメラレールは camera_rail.json に別途保存
   SaveCameraRail();
@@ -2597,11 +2545,7 @@ void GamePlayScene::SaveCameraRail() {
   }
   railRoot["waypoints"] = waypointsArray;
   railRoot["lookKeys"] = lookKeysArray;
-  std::filesystem::create_directories("resources/levels");
-  std::ofstream railFile("resources/levels/camera_rail.json");
-  if (railFile.is_open()) {
-    railFile << std::setw(4) << railRoot << std::endl;
-  }
+  SaveJsonFile("resources/levels/camera_rail.json", railRoot);
 }
 
 void GamePlayScene::LoadLevel(const std::string &filename) {

@@ -30,17 +30,7 @@ void BehaviorMeteor::Update(Enemy* enemy) {
 
   if (state_ == State::Wait) {
     // 待機中はカメラ相対位置を維持
-    const Vector3& cameraPos = enemy->GetBasePosition();
-    const Vector3& cameraRight = enemy->GetBaseRight();
-    const Vector3& cameraUp = enemy->GetBaseUp();
-    const Vector3& cameraForward = enemy->GetBaseForward();
-    const Vector3& spawnOffset = enemy->GetSpawnOffset();
-
-    enemy->GetTransform().translate =
-        cameraPos +
-        Vector3{cameraRight.x * spawnOffset.x, cameraRight.y * spawnOffset.x, cameraRight.z * spawnOffset.x} +
-        Vector3{cameraUp.x * spawnOffset.y, cameraUp.y * spawnOffset.y, cameraUp.z * spawnOffset.y} +
-        Vector3{cameraForward.x * spawnOffset.z, cameraForward.y * spawnOffset.z, cameraForward.z * spawnOffset.z};
+    enemy->GetTransform().translate = enemy->BaseToWorld(enemy->GetSpawnOffset());
 
     // プレイヤーの方を向く
     Vector3 playerPos = player->GetTransform().translate;

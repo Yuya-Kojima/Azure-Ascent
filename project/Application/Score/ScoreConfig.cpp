@@ -1,4 +1,5 @@
 #include "ScoreConfig.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -44,14 +45,8 @@ const std::string &GetRankTexturePath(Rank rank) {
 }
 
 void ScoreConfig::Load() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   auto read = [&root](const char *key, auto &value) {
@@ -85,13 +80,7 @@ void ScoreConfig::Save() const {
   root["bossPoint"] = bossPoint;
   root["scoreBorders"] = scoreBorders;
   root["killRateBorders"] = killRateBorders;
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }
 
 void ScoreConfig::DrawImGui() {

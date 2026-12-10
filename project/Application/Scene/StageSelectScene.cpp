@@ -46,13 +46,7 @@ void StageSelectScene::Initialize(EngineBase *engine) {
   // 拠点（地上から空を見上げる）
   //===========================
   // 空：タイトルと同じ手続き生成の空
-  TextureManager::GetInstance()->LoadTexture("resources/Skybox/Skybox.dds");
-  skybox_ = std::make_unique<Skybox>();
-  skybox_->Initialize(engine_->GetSkyboxRenderer());
-  skybox_->SetTexture("resources/Skybox/Skybox.dds");
-  skybox_->SetScale({100.0f, 100.0f, 100.0f});
-  skybox_->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-  skybox_->SetProceduralSky(true);
+  skybox_ = Skybox::CreateProceduralSky(engine_->GetSkyboxRenderer());
 
   ModelManager::GetInstance()->LoadModel("terrain.obj");
 

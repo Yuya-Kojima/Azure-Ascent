@@ -1,4 +1,5 @@
 #include "PrefabManager.h"
+#include "Framework/JsonFile.h"
 #include "Actor/Enemy.h"
 #include "Actor/EnemyLights.h"
 #include "Actor/Boss.h"
@@ -130,12 +131,7 @@ bool PrefabManager::SavePrefab(const std::string& prefabName, Enemy* enemy) {
     Vector3 md = enemy->GetMoveDirection();
     root["moveDirection"] = {md.x, md.y, md.z};
 
-    std::ofstream file(GetPrefabFilePath(prefabName));
-    if (file.is_open()) {
-        file << std::setw(4) << root << std::endl;
-        return true;
-    }
-    return false;
+    return SaveJsonFile(GetPrefabFilePath(prefabName), root);
 }
 
 std::string PrefabManager::GetModelPath(const std::string& prefabName) const {

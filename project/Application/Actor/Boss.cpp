@@ -129,6 +129,18 @@ std::unique_ptr<Object3d> CreatePartModel(const std::string &modelName, const Ve
   return model;
 }
 
+// ボスの形態変化・撃破で消される物すべてに notify で知らせ、一覧から消す
+void ClearActorsClearedByBoss(const std::function<void(IClearedByBoss &)> &notify) {
+  ActorManager::GetInstance()->ClearActorsIf([&notify](BaseActor *actor) {
+    auto *cleared = dynamic_cast<IClearedByBoss *>(actor);
+    if (!cleared) {
+      return false;
+    }
+    notify(*cleared);
+    return true;
+  });
+}
+
 // 攻撃の前に移る先を、表の行から決める
 Vector3 CalcMoveTarget(const AttackMove &move, const RailCamera &camera, const Vector3 &spawnOffset) {
   Vector3 base = camera.GetRailPosition();
@@ -726,6 +738,16 @@ const BossConfig &Boss::GetConfig() const {
   return config_ ? *config_ : kDefaultConfig;
 }
 
+Vector3 Boss::ToPartWorldPosition(const Vector3 &offset) const {
+  const float cosY = std::cos(transform_.rotate.y);
+  const float sinY = std::sin(transform_.rotate.y);
+  const Vector3 scaled = {offset.x * transform_.scale.x, offset.y * transform_.scale.y,
+                          offset.z * transform_.scale.z};
+  const Vector3 rotated = {scaled.x * cosY + scaled.z * sinY, scaled.y,
+                           -scaled.x * sinY + scaled.z * cosY};
+  return transform_.translate + rotated;
+}
+
 void Boss::OnBitDestroyed(BossBit *bit) {
   auto it = std::find(activeBits_.begin(), activeBits_.end(), bit);
   if (it != activeBits_.end()) {
@@ -863,10 +885,10 @@ bool Boss::UpdateDying() {
 
 Vector4 Boss::GetDyingColor() const {
   const float t = std::clamp(dyingFlashAmount_, 0.0f, 1.0f);
-  return {GetBaseColor().x + (dyingFlashColor_.x - GetBaseColor().x) * t,
-          GetBaseColor().y + (dyingFlashColor_.y - GetBaseColor().y) * t,
-          GetBaseColor().z + (dyingFlashColor_.z - GetBaseColor().z) * t,
-          GetBaseColor().w};
+  // 透明度は元の色のまま
+  Vector4 color = Lerp(GetBaseColor(), dyingFlashColor_, t);
+  color.w = GetBaseColor().w;
+  return color;
 }
 
 void Boss::SetDyingOrientation(const Quaternion &orientation) {
@@ -1080,15 +1102,8 @@ void Boss::EnterTransition() {
   Logger::Log("Boss entering Phase Transition!\n");
   
   // 形態変化に入った瞬間に、画面上のすべての敵弾を消去する
-  ActorManager::GetInstance()->ClearActorsIf([](BaseActor* actor) {
-      auto* cleared = dynamic_cast<IClearedByBoss*>(actor);
-      if (!cleared) {
-          return false;
-      }
-      cleared->OnBossTransition();
-      return true;
-  });
-  
+  ClearActorsClearedByBoss([](IClearedByBoss &cleared) { cleared.OnBossTransition(); });
+
   stateTimer_ = 0.0f;
   cameraEvents_.push_back(CameraEvent::TransitionStarted);
   startPos_ = transform_.translate;
@@ -1113,14 +1128,7 @@ void Boss::EnterDying() {
   Logger::Log("Boss entering Dying phase!\n");
   
   // ボス撃破と同時に画面上のすべての敵弾（ミサイル含む）を誘爆させる
-  ActorManager::GetInstance()->ClearActorsIf([](BaseActor* actor) {
-      auto* cleared = dynamic_cast<IClearedByBoss*>(actor);
-      if (!cleared) {
-          return false;
-      }
-      cleared->OnBossDefeated();
-      return true; // 誘爆させつつリストからも直ちに消去する
-  });
+  ClearActorsClearedByBoss([](IClearedByBoss &cleared) { cleared.OnBossDefeated(); });
 
   // 残っているコアも爆発させて消す
   for (const ActorRef<BossCore>& coreRef : cores_) {

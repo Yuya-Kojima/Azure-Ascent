@@ -1,4 +1,5 @@
 #include "Camera/SerpentCameraDirector.h"
+#include "Framework/JsonFile.h"
 #include "Camera/RailCamera.h"
 #include "../../externals/nlohmann/json.hpp"
 #include <filesystem>
@@ -93,14 +94,8 @@ void SerpentCameraDirector::DrawImGui() {
 #endif
 
 void SerpentCameraDirector::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -114,11 +109,5 @@ void SerpentCameraDirector::LoadConfig() {
 void SerpentCameraDirector::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues([&](const std::string &key, float &value) { root[key] = value; });
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }

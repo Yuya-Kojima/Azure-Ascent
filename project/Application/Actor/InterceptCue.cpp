@@ -16,15 +16,6 @@ constexpr Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
 constexpr float kArcBend = 0.6f;                                 // 放電の先を、出る所の向きから振る最大の角度（ラジアン）
 // UV は画像全体をそのまま使う
 const Transform kUvTransform = {{1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
-
-// seed と番号から -1〜1 の数を作る
-float HashSigned(unsigned int seed, int index) {
-  unsigned int h = seed * 747796405u + static_cast<unsigned int>(index) * 2891336453u;
-  h ^= h >> 16;
-  h *= 2246822519u;
-  h ^= h >> 13;
-  return static_cast<float>(h & 0xffffu) / 32767.5f - 1.0f;
-}
 } // namespace
 
 InterceptCue::InterceptCue() { viewProjection_ = MakeIdentity4x4(); }
@@ -278,7 +269,7 @@ void InterceptCue::DrawZap(const Zap &zap) {
   // 先が元から行き先へ走り、走り切ったあとは全体が薄くなる
   const float reach = std::clamp(zap.timer / kZapTravelSeconds_, 0.0f, 1.0f);
   const float fade = 1.0f - EaseSmoothStep((zap.timer - kZapTravelSeconds_) / (kZapSeconds_ - kZapTravelSeconds_));
-  const Vector2 tip = {from.x + (to.x - from.x) * reach, from.y + (to.y - from.y) * reach};
+  const Vector2 tip = Lerp(from, to, reach);
   // ぎざぎざの折れ目は、一定の間隔で形を変える。走っている間は、先までの分だけ描く
   const unsigned int frameSeed = zap.seed * 131u + static_cast<unsigned int>(zap.timer * kZapFlickerRate_);
   const int joints = (std::max)(static_cast<int>(std::ceil(static_cast<float>(kZapJoints_) * reach)), 1);

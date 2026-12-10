@@ -69,33 +69,25 @@ void BehaviorTurret::Update(Enemy* enemy) {
   // 自機より十分前にいて、弾が消えない距離にいるときだけ撃つ
   bool isFairDistance = (forwardDistToPlayer >= config_.minFairDistance) && (currentDist <= config_.maxShotDistance);
   bool isVisibleOnScreen = enemy->IsInScreen(0.1f);
+  const bool canFire = isFairDistance && isVisibleOnScreen && aimDist > 0.001f;
+
+  // 照準の向きへ弾を撃ち、次の弾までのタイマーを戻す
+  auto fireAtAim = [&]() {
+    shotTimer_ = 0.0f;
+    const Vector3 bulletVelocity = aimDir * (config_.bulletSpeed / aimDist);
+    EnemyBullet::Spawn(myPos, bulletVelocity, player, EnemyBulletType::NormalDestructible);
+  };
 
   if (state_ == State::Active) {
     // 起動後、fireDelay の照準時間を経て初弾を発射
-    if (activeTimer_ >= config_.fireDelay && isFairDistance && isVisibleOnScreen && aimDist > 0.001f) {
+    if (activeTimer_ >= config_.fireDelay && canFire) {
       state_ = State::Combat;
-      shotTimer_ = 0.0f; // タイマーリセット
-
-      Vector3 bulletVelocity = {
-          (aimDir.x / aimDist) * config_.bulletSpeed,
-          (aimDir.y / aimDist) * config_.bulletSpeed,
-          (aimDir.z / aimDist) * config_.bulletSpeed
-      };
-
-      EnemyBullet::Spawn(myPos, bulletVelocity, player, EnemyBulletType::NormalDestructible);
+      fireAtAim();
     }
   } else if (state_ == State::Combat) {
     // 戦闘継続中：指定インターバルで追加射撃
-    if (shotTimer_ >= config_.fireInterval && isFairDistance && isVisibleOnScreen && aimDist > 0.001f) {
-      shotTimer_ = 0.0f;
-
-      Vector3 bulletVelocity = {
-          (aimDir.x / aimDist) * config_.bulletSpeed,
-          (aimDir.y / aimDist) * config_.bulletSpeed,
-          (aimDir.z / aimDist) * config_.bulletSpeed
-      };
-
-      EnemyBullet::Spawn(myPos, bulletVelocity, player, EnemyBulletType::NormalDestructible);
+    if (shotTimer_ >= config_.fireInterval && canFire) {
+      fireAtAim();
     }
   }
 }

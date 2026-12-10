@@ -40,8 +40,7 @@ void BossBit::Update() {
     }
 
     if (!isDead_ && boss_) {
-        // 親の現在座標とスケールを取得
-        Vector3 bossPos = boss_->GetTransform().translate;
+        // 親のスケールと向きを取得
         Vector3 bossScale = boss_->GetTransform().scale;
         Vector3 bossRot = boss_->GetTransform().rotate;
         
@@ -53,23 +52,8 @@ void BossBit::Update() {
         offset_.y += (targetOffset.y - offset_.y) * 0.1f;
         offset_.z += (targetOffset.z - offset_.z) * 0.1f;
 
-        // Y軸回転を適用（ボスがプレイヤーの方を向く回転に追従する）
-        float cosY = std::cos(bossRot.y);
-        float sinY = std::sin(bossRot.y);
-        
-        Vector3 scaledOffset;
-        scaledOffset.x = offset_.x * bossScale.x;
-        scaledOffset.y = offset_.y * bossScale.y;
-        scaledOffset.z = offset_.z * bossScale.z;
-        
-        Vector3 rotatedOffset;
-        rotatedOffset.x = scaledOffset.x * cosY + scaledOffset.z * sinY;
-        rotatedOffset.y = scaledOffset.y;
-        rotatedOffset.z = -scaledOffset.x * sinY + scaledOffset.z * cosY;
-
-        transform_.translate.x = bossPos.x + rotatedOffset.x;
-        transform_.translate.y = bossPos.y + rotatedOffset.y;
-        transform_.translate.z = bossPos.z + rotatedOffset.z;
+        // ボスの大きさと向きに合わせて付ける
+        transform_.translate = boss_->ToPartWorldPosition(offset_);
         
         // 向きもボスに合わせる
         transform_.rotate = bossRot;

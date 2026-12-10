@@ -66,6 +66,8 @@ public:
 private:
   // 入れ物へしまう前に、当たり判定を外す
   void OnReturnToPool() override;
+  // 見た目と transform を direction（+Z が前）へ向ける。長さがほぼ 0 なら向きを変えない
+  void FaceDirection(const Vector3 &direction);
 
   std::unique_ptr<Object3d> object3d_;
   std::unique_ptr<Object3d> crystalObject_; // 自転用子オブジェクト（進行軸と自転軸の分離）

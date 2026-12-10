@@ -14,28 +14,12 @@ void BossCore::Initialize() {
 
 void BossCore::Update() {
   if (boss_) {
-    const auto& bossPos = boss_->GetTransform().translate;
     const auto& bossScale = boss_->GetTransform().scale;
     const auto& bossRot = boss_->GetTransform().rotate;
-    
-    // Y軸回転を適用（ボスがプレイヤーの方を向く回転に追従する）
-    float cosY = std::cos(bossRot.y);
-    float sinY = std::sin(bossRot.y);
-    
-    Vector3 scaledOffset;
-    scaledOffset.x = offset_.x * bossScale.x;
-    scaledOffset.y = offset_.y * bossScale.y;
-    scaledOffset.z = offset_.z * bossScale.z;
-    
-    Vector3 rotatedOffset;
-    rotatedOffset.x = scaledOffset.x * cosY + scaledOffset.z * sinY;
-    rotatedOffset.y = scaledOffset.y;
-    rotatedOffset.z = -scaledOffset.x * sinY + scaledOffset.z * cosY;
 
-    transform_.translate.x = bossPos.x + rotatedOffset.x;
-    transform_.translate.y = bossPos.y + rotatedOffset.y;
-    transform_.translate.z = bossPos.z + rotatedOffset.z;
-    
+    // ボスの大きさと向きに合わせて付ける
+    transform_.translate = boss_->ToPartWorldPosition(offset_);
+
     // 向きもボスに合わせる
     transform_.rotate = bossRot;
     

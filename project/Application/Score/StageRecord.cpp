@@ -1,4 +1,5 @@
 #include "StageRecord.h"
+#include "Framework/JsonFile.h"
 #include "../../externals/nlohmann/json.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -13,14 +14,8 @@ const char *const kSavePath = "save/records.json";
 /// 記録のファイル全体を読む（なければ空）
 /// </summary>
 nlohmann::json LoadAll() {
-  std::ifstream file(kSavePath);
-  if (!file.is_open()) {
-    return nlohmann::json::object();
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception &) {
+  if (!LoadJsonFile(kSavePath, root)) {
     return nlohmann::json::object();
   }
   return root.is_object() ? root : nlohmann::json::object();
@@ -55,11 +50,5 @@ void StageRecord::Save(const std::string &stageName,
   stage["bestRank"] = static_cast<int>(record.bestRank);
   stage["bestKillRate"] = record.bestKillRate;
   root[stageName] = stage;
-  if (!std::filesystem::exists(kSaveDirectory)) {
-    std::filesystem::create_directories(kSaveDirectory);
-  }
-  std::ofstream file(kSavePath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kSavePath, root);
 }

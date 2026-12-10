@@ -53,6 +53,9 @@ public:
 
   bool HasActiveBits() const { return !activeBits_.empty(); }
 
+  // ボスの大きさと Y 軸の向きに合わせて、ボスから offset ずらした位置（部品を付ける位置）
+  Vector3 ToPartWorldPosition(const Vector3 &offset) const;
+
   bool CanBeLockedOn() const override { return false; }
 
   // ステータスのゲッター/セッター

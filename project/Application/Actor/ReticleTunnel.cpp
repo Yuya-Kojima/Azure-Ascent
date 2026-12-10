@@ -1,4 +1,5 @@
 #include "ReticleTunnel.h"
+#include "Framework/JsonFile.h"
 #include "Camera/ICamera.h"
 #include "Input/Input.h"
 #include "Math/MathUtil.h"
@@ -86,20 +87,18 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   Matrix4x4 projectionMatrix = camera->GetProjectionMatrix();
   Matrix4x4 viewProjMatrix = Multiply(viewMatrix, projectionMatrix);
 
-  Matrix4x4 cameraWorld = Inverse(viewMatrix);
-  Vector3 cameraPos = { cameraWorld.m[3][0], cameraWorld.m[3][1], cameraWorld.m[3][2] };
-  Vector3 cameraRight = { cameraWorld.m[0][0], cameraWorld.m[0][1], cameraWorld.m[0][2] };
-  Vector3 cameraUp = { cameraWorld.m[1][0], cameraWorld.m[1][1], cameraWorld.m[1][2] };
-  Vector3 cameraForward = { cameraWorld.m[2][0], cameraWorld.m[2][1], cameraWorld.m[2][2] };
+  const ICamera::WorldAxes cameraAxes = camera->GetWorldAxes();
+  const Vector3 &cameraPos = cameraAxes.position;
+  const Vector3 &cameraUp = cameraAxes.up;
 
   float fovY = DegToRad(45.0f);
   float maxMoveY = config_.targetDistance * std::tan(fovY * 0.5f);
   float maxMoveX = maxMoveY * (1280.0f / 720.0f);
 
-  target3DPos_ = cameraPos +
-    cameraForward * config_.targetDistance +
-    cameraRight * (ndcX * maxMoveX) +
-    cameraUp * (ndcY * maxMoveY);
+  target3DPos_ = cameraAxes.position +
+    cameraAxes.forward * config_.targetDistance +
+    cameraAxes.right * (ndcX * maxMoveX) +
+    cameraAxes.up * (ndcY * maxMoveY);
 
   Vector3 toTarget = target3DPos_ - playerPos;
   rayDirection_ = SafeNormalize(toTarget);
@@ -200,7 +199,7 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
 
   // B. 手前枠：角だけのかぎ括弧
   auto PointAlong = [](const Vector2& from, const Vector2& to, float t) {
-    return Vector2{ from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t };
+    return Lerp(from, to, t);
   };
   auto ApplyCornerBrackets = [&](const Vector2 screen[4], float thickness) {
     for (int i = 0; i < 4; ++i) {
@@ -294,14 +293,8 @@ void ReticleTunnel::DrawImGui() {
 }
 
 void ReticleTunnel::LoadConfig() {
-  std::ifstream file(kConfigPath);
-  if (!file.is_open()) {
-    return;
-  }
   nlohmann::json root;
-  try {
-    file >> root;
-  } catch (const nlohmann::json::exception&) {
+  if (!LoadJsonFile(kConfigPath, root)) {
     return;
   }
   // ファイルにないキーは今の値のまま
@@ -315,11 +308,5 @@ void ReticleTunnel::LoadConfig() {
 void ReticleTunnel::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues([&](const std::string& key, float& value) { root[key] = value; });
-  if (!std::filesystem::exists(kConfigDirectory)) {
-    std::filesystem::create_directories(kConfigDirectory);
-  }
-  std::ofstream file(kConfigPath);
-  if (file.is_open()) {
-    file << std::setw(4) << root << std::endl;
-  }
+  SaveJsonFile(kConfigPath, root);
 }

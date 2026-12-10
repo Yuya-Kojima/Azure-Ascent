@@ -27,18 +27,6 @@ constexpr float kWarnPulseBase = 0.55f;                            // 前触れ�
 constexpr float kWarnPulseRange = 0.45f;                           // 前触れの灯りが明滅する幅（同じ割合）
 constexpr float kCoreSparkScale = 2.0f;                            // 光る節を撃たれたときの火花の大きさの倍率
 
-// seed と番号から -1〜1 の数を作る
-float HashSigned(unsigned int seed, int index) {
-  unsigned int h = seed * 747796405u + static_cast<unsigned int>(index) * 2891336453u;
-  h ^= h >> 16;
-  h *= 2246822519u;
-  h ^= h >> 13;
-  return static_cast<float>(h & 0xffffu) / 32767.5f - 1.0f;
-}
-
-Vector4 LerpColor(const Vector4 &a, const Vector4 &b, float k) {
-  return {a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, 1.0f};
-}
 } // namespace
 
 //=======================
@@ -639,7 +627,7 @@ void MechSerpent::UpdateIdleGlow() {
   const float pulse = 0.5f + 0.5f * std::sin(idleClock_ * kIdlePulseSpeed_);
   for (EnemyPart *part : parts_) {
     if (part) {
-      part->SetBaseColor(LerpColor(kCoreDimColor, kCoreIdleColor, pulse));
+      part->SetBaseColor(Lerp(kCoreDimColor, kCoreIdleColor, pulse));
     }
   }
 }
@@ -660,8 +648,8 @@ void MechSerpent::UpdateChargeGlow() {
     const float start = count > 1 ? kGlowLead_ * static_cast<float>(i) / static_cast<float>(count - 1) : 0.0f;
     const float glow = std::clamp((charge - start) / kGlowRamp_, 0.0f, 1.0f);
     Vector4 color = isSteady ? kCoreWhiteHotColor
-                             : LerpColor(LerpColor(kCoreIdleColor, kCoreGlowColor, glow), kCoreBeatColor, beat);
-    color = LerpColor(color, kCoreFlashColor, flash);
+                             : Lerp(Lerp(kCoreIdleColor, kCoreGlowColor, glow), kCoreBeatColor, beat);
+    color = Lerp(color, kCoreFlashColor, flash);
     parts_[i]->SetBaseColor(color);
     const float pulse = 1.0f + kCoreBeatScale_ * (isSteady ? 1.0f : beat);
     parts_[i]->SetPulseScale(pulse);
