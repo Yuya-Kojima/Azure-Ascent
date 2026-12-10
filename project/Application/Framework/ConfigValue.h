@@ -87,7 +87,7 @@ template <class T, size_t N>
 void WriteConfigValue(nlohmann::json &root, const std::string &key, const std::array<T, N> &values) {
   root[key] = values;
 }
-inline void WriteConfigValue(nlohmann::json &root, const std::string &key, const Vector2 &value) {
+inline void WriteConfigValue(nlohmann::json &root, const std::string &key, Vector2 value) {
   root[key] = {value.x, value.y};
 }
 inline void WriteConfigValue(nlohmann::json &root, const std::string &key, const Vector3 &value) {
@@ -191,7 +191,7 @@ template <class Config> bool LoadConfigFile(const std::string &path, Config &con
 /// </summary>
 template <class Config> bool SaveConfigFile(const std::string &path, Config &config) {
   nlohmann::json root;
-  config.Visit([&root](const std::string &key, auto &value) { WriteConfigValue(root, key, value); });
+  config.Visit([&root](const std::string &key, const auto &value) { WriteConfigValue(root, key, value); });
   return SaveJsonFile(path, root);
 }
 

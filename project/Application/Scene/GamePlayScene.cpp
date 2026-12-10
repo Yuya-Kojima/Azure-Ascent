@@ -2864,7 +2864,7 @@ static Vector3 TransformCoord(const Vector3 &v, const Matrix4x4 &m) {
 }
 
 static Vector3 CalculateDropPosition(ICamera *currentCamera,
-                                     const Vector2 &ndcPos) {
+                                     Vector2 ndcPos) {
   Vector3 spawnPos = {0.0f, 0.0f, 0.0f};
   if (!currentCamera)
     return spawnPos;
@@ -2892,7 +2892,7 @@ static Vector3 CalculateDropPosition(ICamera *currentCamera,
 }
 
 void GamePlayScene::OnFileDropped(const std::string &filePath,
-                                  const Vector2 &ndcPos) {
+                                  Vector2 ndcPos) {
   ICamera *currentCamera = GetActiveCamera();
   if (currentCamera == nullptr) {
     currentCamera = railCamera_.get();
@@ -2908,7 +2908,7 @@ void GamePlayScene::OnFileDropped(const std::string &filePath,
 }
 
 void GamePlayScene::OnDragHovering(const std::string &filePath,
-                                   const Vector2 &ndcPos) {
+                                   Vector2 ndcPos) {
   ICamera *currentCamera = GetActiveCamera();
   if (currentCamera == nullptr) {
     currentCamera = railCamera_.get();

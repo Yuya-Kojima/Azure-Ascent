@@ -130,7 +130,7 @@ void ClearSequence::Initialize(SpriteRenderer *spriteRenderer,
 
   // 上下の黒い帯：白い 1 画素の画像を黒く塗り、画面の幅いっぱいに伸ばす
   // 上の帯は下の辺、下の帯は上の辺を基準にして、画面の外から出し入れする
-  auto makeBar = [spriteRenderer](const Vector2 &anchor) {
+  auto makeBar = [spriteRenderer](Vector2 anchor) {
     auto bar = std::make_unique<Sprite>();
     bar->Initialize(spriteRenderer, "resources/white1x1.png");
     bar->SetAnchorPoint(anchor);
@@ -302,7 +302,7 @@ void ClearSequence::LoadConfig() {
 void ClearSequence::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues(
-      [&](const std::string &key, float &value) { root[key] = value; });
+      [&](const std::string &key, float value) { root[key] = value; });
   SaveJsonFile(kConfigPath, root);
 }
 

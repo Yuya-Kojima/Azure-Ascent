@@ -127,7 +127,7 @@ public:
     blobSize_ = blobSize;
   }
   // 風で雲が流れる速さ（ワールドの XZ、1 秒あたり）
-  void SetWind(const Vector2 &wind) { wind_ = wind; }
+  void SetWind(Vector2 wind) { wind_ = wind; }
   void SetLook(const CloudSeaLook &look) { look_ = look; }
   void SetClearing(const CloudSeaClearing &clearing) { clearing_ = clearing; }
   void SetDebugView(DebugView view) { debugView_ = view; }

@@ -21,7 +21,7 @@ const Transform kUvTransform = {
 /// <summary>
 /// スプライトの位置と不透明度を決めて更新する（色は白に不透明度を掛ける）
 /// </summary>
-void ApplySprite(Sprite &sprite, const Vector2 &position, float alpha) {
+void ApplySprite(Sprite &sprite, Vector2 position, float alpha) {
   sprite.SetPosition(position);
   sprite.SetColor({1.0f, 1.0f, 1.0f, alpha});
   sprite.Update(kUvTransform);
@@ -31,8 +31,8 @@ void ApplySprite(Sprite &sprite, const Vector2 &position, float alpha) {
 /// 文字の画像の、横の中央から割合 reveal の幅だけを切り出して出す（中央を基準に置いたまま）
 /// 画素がぼけないよう、切り出す幅と画面の上の左上の角を整数の px にそろえる
 /// </summary>
-void ApplyReveal(Sprite &sprite, const Vector2 &fullSize, float reveal,
-                 const Vector2 &position, float alpha) {
+void ApplyReveal(Sprite &sprite, Vector2 fullSize, float reveal,
+                 Vector2 position, float alpha) {
   const float width = std::floor(fullSize.x * reveal);
   sprite.SetTextureLeftTop({std::floor((fullSize.x - width) * 0.5f), 0.0f});
   sprite.SetTextureSize({width, fullSize.y});

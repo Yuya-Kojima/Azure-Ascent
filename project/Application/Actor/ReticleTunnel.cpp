@@ -180,7 +180,7 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   const Vector4 outlineColor = { 0.0f, 0.0f, 0.0f, 0.7f }; // 縁取りの色（半透明の黒）
 
   // 縁取り（少し太い半透明の黒）とメインの線を重ねて1本の線を描く
-  auto ApplyOutlinedLine = [&](const Vector2& p1, const Vector2& p2, float thickness) {
+  auto ApplyOutlinedLine = [&](Vector2 p1, Vector2 p2, float thickness) {
     UpdateLineSprite(spriteIdx++, p1, p2, thickness + 2.0f, outlineColor);
     UpdateLineSprite(spriteIdx++, p1, p2, thickness, mainColor);
   };
@@ -198,7 +198,7 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   ApplyConnectors(midScreen, farScreen, config_.connectorFarAlpha);
 
   // B. 手前枠：角だけのかぎ括弧
-  auto PointAlong = [](const Vector2& from, const Vector2& to, float t) {
+  auto PointAlong = [](Vector2 from, Vector2 to, float t) {
     return Lerp(from, to, t);
   };
   auto ApplyCornerBrackets = [&](const Vector2 screen[4], float thickness) {
@@ -229,7 +229,7 @@ void ReticleTunnel::Update(Input* input, const ICamera* camera, const Vector3& p
   ApplyOutlinedLine({ farCenter.x - dotHalf, farCenter.y }, { farCenter.x + dotHalf, farCenter.y }, config_.centerDotSize);
 }
 
-void ReticleTunnel::UpdateLineSprite(size_t index, const Vector2& p1, const Vector2& p2, float thickness, const Vector4& color) {
+void ReticleTunnel::UpdateLineSprite(size_t index, Vector2 p1, Vector2 p2, float thickness, const Vector4& color) {
   if (index >= kMaxLineSprites || !lineSprites_[index]) return;
 
   Line2DTransform transform = CalculateLine2DTransform(p1, p2, thickness);
@@ -319,6 +319,6 @@ void ReticleTunnel::LoadConfig() {
 
 void ReticleTunnel::SaveConfig() {
   nlohmann::json root;
-  VisitConfigValues([&](const std::string& key, float& value) { root[key] = value; });
+  VisitConfigValues([&](const std::string& key, float value) { root[key] = value; });
   SaveJsonFile(kConfigPath, root);
 }

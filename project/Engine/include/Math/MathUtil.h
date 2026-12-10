@@ -47,7 +47,7 @@ inline float Lerp(float a, float b, float t) {
   return a + (b - a) * t;
 }
 
-inline Vector2 Lerp(const Vector2 &a, const Vector2 &b, float t) {
+inline Vector2 Lerp(Vector2 a, Vector2 b, float t) {
   return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
 }
 
@@ -130,7 +130,7 @@ Quaternion MakeRotationFromTo(const Vector3& from, const Vector3& to);
 /// <summary>
 /// 回転の角度を maxAngle（ラジアン）までに抑える。軸はそのまま
 /// </summary>
-Quaternion ClampRotationAngle(Quaternion q, float maxAngle);
+Quaternion ClampRotationAngle(const Quaternion &q, float maxAngle);
 
 //=========================
 // Collision (Intersection)
@@ -156,7 +156,7 @@ Matrix4x4 MakeIdentity4x4();
 /// <param name="matrix1">行列</param>
 /// <param name="matrix2">行列</param>
 /// <returns>積</returns>
-Matrix4x4 Multiply(Matrix4x4 matrix1, Matrix4x4 matrix2);
+Matrix4x4 Multiply(const Matrix4x4 &matrix1, const Matrix4x4 &matrix2);
 
 // 平行移動行列
 Matrix4x4 MakeTranslateMatrix(const Vector3 &translate);
@@ -169,21 +169,21 @@ Matrix4x4 MakeScaleMatrix(const Vector3 &scale);
 /// </summary>
 /// <param name="rotateX"></param>
 /// <returns></returns>
-Matrix4x4 MakeRotateXMatrix(const float &rotateX);
+Matrix4x4 MakeRotateXMatrix(float rotateX);
 
 /// <summary>
 /// Y軸回転行列作成
 /// </summary>
 /// <param name="rotateY"></param>
 /// <returns></returns>
-Matrix4x4 MakeRotateYMatrix(const float &rotateY);
+Matrix4x4 MakeRotateYMatrix(float rotateY);
 
 /// <summary>
 /// Z軸回転行列作成
 /// </summary>
 /// <param name="rotateZ"></param>
 /// <returns></returns>
-Matrix4x4 MakeRotateZMatrix(const float &rotateZ);
+Matrix4x4 MakeRotateZMatrix(float rotateZ);
 
 /// <summary>
 /// 回転行列生成
@@ -199,7 +199,7 @@ Matrix4x4 MakeRotateMatrix(const Vector3 &rotate);
 /// <param name="rotate">回転</param>
 /// <param name="translate">平行移動</param>
 /// <returns>アフィン行列</returns>
-Matrix4x4 MakeAffineMatrix(Vector3 scale, Vector3 rotate, Vector3 translate);
+Matrix4x4 MakeAffineMatrix(const Vector3 &scale, const Vector3 &rotate, const Vector3 &translate);
 
 /// <summary>
 /// アフィン行列作成(Quaternion版)
@@ -244,7 +244,7 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right,
 /// </summary>
 /// <param name="matrix">4x4正則行列</param>
 /// <returns>逆行列</returns>
-Matrix4x4 Inverse(Matrix4x4 matrix);
+Matrix4x4 Inverse(const Matrix4x4 &matrix);
 
 /// <summary>
 /// 行列の回転の部分を回転（クォータニオン）に直す。行ごとに長さ 1 にして拡大を取り除く
@@ -284,7 +284,7 @@ struct Line2DTransform {
 /// <summary>
 /// 2点 P1, P2 から直線のトランスフォーム（位置・サイズ・回転）を算出する
 /// </summary>
-inline Line2DTransform CalculateLine2DTransform(const Vector2& p1, const Vector2& p2, float thickness) {
+inline Line2DTransform CalculateLine2DTransform(Vector2 p1, Vector2 p2, float thickness) {
   Vector2 diff = { p2.x - p1.x, p2.y - p1.y };
   float length = std::sqrt(diff.x * diff.x + diff.y * diff.y);
   float angle = std::atan2(diff.y, diff.x);
@@ -293,7 +293,7 @@ inline Line2DTransform CalculateLine2DTransform(const Vector2& p1, const Vector2
   return Line2DTransform{ center, { length, thickness }, angle };
 }
 
-Matrix4x4 Transpose(Matrix4x4 matrix);
+Matrix4x4 Transpose(const Matrix4x4 &matrix);
 
 static float DegToRad(float deg) { return deg * 3.14159265f / 180.0f; }
 

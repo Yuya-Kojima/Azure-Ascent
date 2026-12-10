@@ -86,7 +86,7 @@ size_t LockOn::GetLockingCount() const {
 
 void LockOn::Update(const std::vector<BaseActor *> &inputTargets,
                     const Matrix4x4 &viewProjectionMatrix,
-                    const Vector2 &reticlePos,
+                    Vector2 reticlePos,
                     bool isLockOnMode, float lockOnRadius,
                     const Vector3 &eyePosition) {
 

@@ -64,7 +64,7 @@ public:
   /// <summary>
   /// 表の音を順に読み込む（読み込み済みの名前は飛ばす）
   /// </summary>
-  void Load(std::span<const SoundAsset> assets);
+  void Load(const std::span<const SoundAsset> &assets);
   void Unload(const std::string &key);
 
   void PlaySE(const std::string &key, float volume = 1.0f, float pitchRatio = 1.0f);

@@ -85,16 +85,14 @@ Quaternion MakeRotationFromTo(const Vector3 &from, const Vector3 &to) {
                                        std::acos(dot));
 }
 
-Quaternion ClampRotationAngle(Quaternion q, float maxAngle) {
+Quaternion ClampRotationAngle(const Quaternion &q, float maxAngle) {
   // w を正にそろえると、角度が 0〜π の短い向きの回転になる
-  if (q.w < 0.0f) {
-    q = {-q.x, -q.y, -q.z, -q.w};
-  }
-  const float angle = 2.0f * std::acos((std::min)(q.w, 1.0f));
+  const Quaternion shortest = (q.w < 0.0f) ? Quaternion{-q.x, -q.y, -q.z, -q.w} : q;
+  const float angle = 2.0f * std::acos((std::min)(shortest.w, 1.0f));
   if (angle <= maxAngle) {
-    return q;
+    return shortest;
   }
-  const Vector3 axis = SafeNormalize({q.x, q.y, q.z});
+  const Vector3 axis = SafeNormalize({shortest.x, shortest.y, shortest.z});
   return MakeRotateAxisAngleQuaternion(axis, maxAngle);
 }
 
@@ -155,7 +153,7 @@ Matrix4x4 MakeIdentity4x4() {
   return matrix;
 }
 
-Matrix4x4 Multiply(Matrix4x4 matrix1, Matrix4x4 matrix2) {
+Matrix4x4 Multiply(const Matrix4x4 &matrix1, const Matrix4x4 &matrix2) {
 
   Matrix4x4 result;
 
@@ -274,7 +272,7 @@ Matrix4x4 MakeScaleMatrix(const Vector3 &scale) {
   return result;
 }
 
-Matrix4x4 MakeRotateXMatrix(const float &rotateX) {
+Matrix4x4 MakeRotateXMatrix(float rotateX) {
 
   Matrix4x4 result;
   result.m[0][0] = 1.0f;
@@ -297,7 +295,7 @@ Matrix4x4 MakeRotateXMatrix(const float &rotateX) {
   return result;
 }
 
-Matrix4x4 MakeRotateYMatrix(const float &rotateY) {
+Matrix4x4 MakeRotateYMatrix(float rotateY) {
 
   Matrix4x4 result;
   result.m[0][0] = cosf(rotateY);
@@ -320,7 +318,7 @@ Matrix4x4 MakeRotateYMatrix(const float &rotateY) {
   return result;
 }
 
-Matrix4x4 MakeRotateZMatrix(const float &rotateZ) {
+Matrix4x4 MakeRotateZMatrix(float rotateZ) {
 
   Matrix4x4 result;
   result.m[0][0] = cosf(rotateZ);
@@ -356,7 +354,7 @@ Matrix4x4 MakeRotateMatrix(const Vector3 &rotate) {
   return result;
 }
 
-Matrix4x4 MakeAffineMatrix(Vector3 scale, Vector3 rotate, Vector3 translate) {
+Matrix4x4 MakeAffineMatrix(const Vector3 &scale, const Vector3 &rotate, const Vector3 &translate) {
   Matrix4x4 scaleMatrix = MakeScaleMatrix(scale);
 
   Matrix4x4 rotateMatrix = MakeRotateMatrix(rotate);
@@ -479,7 +477,7 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right,
   return matrix;
 }
 
-Matrix4x4 Inverse(Matrix4x4 matrix) {
+Matrix4x4 Inverse(const Matrix4x4 &matrix) {
   Matrix4x4 inverseMatrix;
 
   float det =
@@ -685,7 +683,7 @@ Vector2 WorldToScreen(const Vector3 &worldPos, const Matrix4x4 &viewProjMatrix,
   return screenPos;
 }
 
-Matrix4x4 Transpose(Matrix4x4 matrix) {
+Matrix4x4 Transpose(const Matrix4x4 &matrix) {
   Matrix4x4 result{};
 
   result.m[0][0] = matrix.m[0][0];

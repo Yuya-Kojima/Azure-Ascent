@@ -166,7 +166,7 @@ public:
   /// 画面の上で、構図の前 config_.lookDistance の所から右へ x・上へ y（m）ずれて見えるように自機が立つ、構図の上の位置
   /// カメラは自機のずれの kFollowWeight の割合だけ首を振ってついていき、その分だけ画面の上のずれが縮むので、縮む分を足して返す
   /// </summary>
-  Vector2 ToFramingOffset(const Vector2& viewOffset) const {
+  Vector2 ToFramingOffset(Vector2 viewOffset) const {
     return {viewOffset.x / (1.0f - config_.followWeightX), viewOffset.y / (1.0f - config_.followWeightY)};
   }
 

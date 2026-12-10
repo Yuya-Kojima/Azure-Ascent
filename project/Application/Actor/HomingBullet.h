@@ -5,6 +5,7 @@
 #include "Math/Vector3.h"
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 #include "Score/VolleyTicket.h"
 
@@ -37,7 +38,7 @@ public:
 
   // 弾が消えたとき（着弾・散ったとき）のコールバックを設定
   void SetOnDestroyCallback(std::function<void(BaseActor*)> callback) {
-    onDestroyCallback_ = callback;
+    onDestroyCallback_ = std::move(callback);
   }
 
   // この弾の射撃の券（当たった・着いた・迎撃した・消えたときに返る）

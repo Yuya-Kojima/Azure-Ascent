@@ -40,7 +40,7 @@ public:
   /// <param name="pos">横は alignX で決める基準の位置、縦は文字の縦の中心（px）</param>
   /// <param name="size">文字の大きさ（px）</param>
   /// <param name="alignX">0: pos が左端、0.5: 中央、1: 右端（縁の余白を除いた文字の幅で）</param>
-  void Set(const std::string &text, const Vector2 &pos, float size,
+  void Set(const std::string &text, Vector2 pos, float size,
            float alignX, const Vector4 &color);
 
   /// <summary>

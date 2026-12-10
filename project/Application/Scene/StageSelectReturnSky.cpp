@@ -99,7 +99,7 @@ void StageSelectReturnSky::LoadConfig() {
 void StageSelectReturnSky::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues(
-      [&](const std::string &key, float &value) { root[key] = value; });
+      [&](const std::string &key, float value) { root[key] = value; });
   SaveJsonFile(kConfigPath, root);
 }
 
@@ -144,7 +144,7 @@ void StageSelectReturnSky::Update(const ICamera *camera, float deltaTime,
 }
 
 void StageSelectReturnSky::ApplyLighting(Object3dRenderer *renderer,
-                                         FogData fog,
+                                         const FogData &fog,
                                          PostProcess *postProcess,
                                          float baseExposure, float dragonYaw,
                                          float weight) const {
@@ -174,9 +174,10 @@ void StageSelectReturnSky::ApplyLighting(Object3dRenderer *renderer,
   }
   lightning_->ApplyLight(renderer, weight);
 
-  fog.nearDist = Lerp(fog.nearDist, l.fogNear, weight);
-  fog.farDist = Lerp(fog.farDist, l.fogFar, weight);
-  renderer->SetFog(fog);
+  FogData blendedFog = fog;
+  blendedFog.nearDist = Lerp(fog.nearDist, l.fogNear, weight);
+  blendedFog.farDist = Lerp(fog.farDist, l.fogFar, weight);
+  renderer->SetFog(blendedFog);
 
   if (postProcess) {
     postProcess->SetExposure(Lerp(baseExposure, l.exposure, weight));

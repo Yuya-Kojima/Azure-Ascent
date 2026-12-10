@@ -393,7 +393,7 @@ void GameHud::InitializeBar(Bar &bar, SpriteRenderer *spriteRenderer) {
 void GameHud::PlaceBar(Bar &bar, float left, float top, float width,
                        float height, float ratio, const float fillColor[3],
                        float alpha) {
-  auto place = [](Sprite &sprite, const Vector2 &pos, const Vector2 &size,
+  auto place = [](Sprite &sprite, Vector2 pos, Vector2 size,
                   const Vector4 &color) {
     sprite.SetPosition(pos);
     sprite.SetSize(size);
@@ -416,7 +416,7 @@ void GameHud::PlaceBar(Bar &bar, float left, float top, float width,
         ToColor(fillColor, alpha));
 }
 
-void GameHud::DrawBar(Bar &bar) {
+void GameHud::DrawBar(const Bar &bar) {
   bar.base->Draw();
   bar.fill->Draw();
   for (auto &edge : bar.frame) {

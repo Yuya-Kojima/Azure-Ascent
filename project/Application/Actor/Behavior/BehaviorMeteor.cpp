@@ -6,7 +6,7 @@
 #include <cmath>
 
 BehaviorMeteor::BehaviorMeteor() : stateTimer_(0.0f) {}
-BehaviorMeteor::BehaviorMeteor(const Config &config) : config_(config), stateTimer_(0.0f) {}
+BehaviorMeteor::BehaviorMeteor(Config config) : config_(config), stateTimer_(0.0f) {}
 
 void BehaviorMeteor::Update(Enemy* enemy) {
   if (!enemy) return;

@@ -182,12 +182,12 @@ private:
   /// <summary>
   /// 白い板を、a から b への太さ thickness の線として描く
   /// </summary>
-  void DrawSegment(const Vector2 &a, const Vector2 &b, float thickness, const Vector4 &color);
+  void DrawSegment(Vector2 a, Vector2 b, float thickness, const Vector4 &color);
 
   /// <summary>
   /// a から b へ、joints 本に区切って間の折れ目を横へ最大 jitter（px）ずらした、ぎざぎざの線を描く
   /// </summary>
-  void DrawJagged(const Vector2 &a, const Vector2 &b, int joints, float jitter, unsigned int seed,
+  void DrawJagged(Vector2 a, Vector2 b, int joints, float jitter, unsigned int seed,
                   float thickness, const Vector4 &color);
 
   /// <summary>

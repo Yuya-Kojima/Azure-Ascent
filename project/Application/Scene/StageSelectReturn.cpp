@@ -362,7 +362,7 @@ void StageSelectReturn::LoadConfig() {
 void StageSelectReturn::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues(
-      [&](const std::string &key, float &value) { root[key] = value; });
+      [&](const std::string &key, float value) { root[key] = value; });
   root[kMirrorKey] = isCameraMirrored_;
   SaveJsonFile(kConfigPath, root);
 }
@@ -665,7 +665,7 @@ void StageSelectReturn::UpdateSprites() {
   const bool isBossReached = progress_ >= 1.0f;
   const float fillWidth = (reachX - startX) * fill;
 
-  auto place = [](Sprite &sprite, const Vector2 &pos, const Vector2 &size,
+  auto place = [](Sprite &sprite, Vector2 pos, Vector2 size,
                   const Vector3 &color, float alpha) {
     sprite.SetPosition(pos);
     sprite.SetSize(size);
@@ -673,7 +673,7 @@ void StageSelectReturn::UpdateSprites() {
     sprite.Update(kUvTransform);
   };
   // 画像の大きさのまま置く
-  auto placeImage = [](Sprite &sprite, const Vector2 &pos, const Vector3 &color,
+  auto placeImage = [](Sprite &sprite, Vector2 pos, const Vector3 &color,
                        float alpha) {
     sprite.SetPosition(pos);
     sprite.SetColor({color.x, color.y, color.z, alpha});

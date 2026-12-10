@@ -24,8 +24,8 @@ private:
 
   ModelManager() = default;
   ~ModelManager() = default;
-  ModelManager(ModelManager &) = delete;
-  ModelManager &operator=(ModelManager) = delete;
+  ModelManager(const ModelManager &) = delete;
+  ModelManager &operator=(const ModelManager &) = delete;
 
 private:
   // モデルデータ

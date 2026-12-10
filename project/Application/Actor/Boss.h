@@ -167,7 +167,7 @@ private:
   // 自機への向き（長さ 1）を outDir に入れる。自機がいないか重なっていれば false
   bool TryGetDirectionToPlayer(Vector3 &outDir) const;
   // 次の攻撃を candidates からランダムに選ぶ（突進は待ちが明けていれば候補に足し、選んだら待ちを入れ直す）
-  void ChooseNextAttack(std::span<const BossAttackPattern> candidates);
+  void ChooseNextAttack(const std::span<const BossAttackPattern> &candidates);
   // 第 1 形態の攻撃（扇状の弾かミサイルを撃つ）
   void FirePhase1Barrage();
   // 第 1 形態のクールダウン。待ち終えて次の攻撃を選んだら true（突進でなければ、滞空の道筋も決める）
@@ -232,7 +232,7 @@ private:
 public:
   // 最後の一撃（Dying に入った瞬間）に、ボスの位置を渡して呼ぶ
   void SetOnDyingStartedCallback(std::function<void(const Vector3 &)> cb) {
-    onDyingStartedCallback_ = cb;
+    onDyingStartedCallback_ = std::move(cb);
   }
 
   // ビットが死んだときにリストから削除するコールバック関数

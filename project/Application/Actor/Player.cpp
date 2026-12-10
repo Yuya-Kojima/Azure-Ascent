@@ -921,7 +921,7 @@ Vector2 Player::GetReticleNdc() const {
   return {(screen.x / 1280.0f) * 2.0f - 1.0f, 1.0f - (screen.y / 720.0f) * 2.0f};
 }
 
-Vector2 Player::CalcTargetFramingOffset(const Vector2 &ndc) const {
+Vector2 Player::CalcTargetFramingOffset(Vector2 ndc) const {
   // デッドゾーンとマッピング（照準が中心付近の時は自機は移動しない）
   const float deadzone = actionConfig_.playerDeadzone;
   auto toMoveRatio = [deadzone](float v) {
@@ -943,7 +943,7 @@ Vector2 Player::CalcTargetFramingOffset(const Vector2 &ndc) const {
       {moveRatioX * actionConfig_.playerMaxMoveX, moveY + actionConfig_.playerBaseOffsetY});
 }
 
-Vector3 Player::CalcReticleAimPoint(const Vector2 &ndc, float distance) const {
+Vector3 Player::CalcReticleAimPoint(Vector2 ndc, float distance) const {
   // 画角 45 度・画面 1280x720 のとき、distance 先で画面の端に当たるずれ
   const float maxMoveY = distance * std::tan(45.0f * 3.14159265f / 180.0f / 2.0f);
   const float maxMoveX = maxMoveY * (1280.0f / 720.0f);

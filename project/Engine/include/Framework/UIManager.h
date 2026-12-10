@@ -59,7 +59,7 @@ public:
   void Update(Input *input = nullptr);
   void Draw();
   void DrawEditor();
-  void DrawEditorGizmo(const ImVec2 &screenPos, const ImVec2 &imageSize);
+  void DrawEditorGizmo(ImVec2 screenPos, ImVec2 imageSize);
 
   void Load(const std::string &filePath);
   void Save(const std::string &filePath);
@@ -81,8 +81,8 @@ public:
 private:
   UIManager() = default;
   ~UIManager() = default;
-  UIManager(UIManager &) = delete;
-  UIManager &operator=(UIManager &) = delete;
+  UIManager(const UIManager &) = delete;
+  UIManager &operator=(const UIManager &) = delete;
 
   void DrawNodeHierarchy(UINode *node);
   void DrawNodeProperties(UINode *node);

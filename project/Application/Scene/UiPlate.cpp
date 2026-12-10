@@ -51,7 +51,7 @@ void UiPlate::Initialize(SpriteRenderer *spriteRenderer) {
 }
 
 void UiPlate::Set(float left, float top, float bottom, float alpha) {
-  auto place = [](Sprite &sprite, const Vector2 &pos, const Vector2 &size,
+  auto place = [](Sprite &sprite, Vector2 pos, Vector2 size,
                   const float color[3], float a) {
     sprite.SetPosition(pos);
     sprite.SetSize(size);

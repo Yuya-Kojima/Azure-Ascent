@@ -106,7 +106,7 @@ private:
                      const Vector3 &cameraPos) const;
 
   // ドラゴンの位置から、水平な右・前で offset（x: 右, y: 前）だけ動かした XZ と、高さ y の位置
-  Vector3 ToWorld(const Vector2 &offset, float y) const;
+  Vector3 ToWorld(Vector2 offset, float y) const;
 
   //---- 時刻 ----
   float strikeTime_ = 3.8f;     // 大きな雷の時刻（秒、拠点に入ってから。カメラが止まったあと）

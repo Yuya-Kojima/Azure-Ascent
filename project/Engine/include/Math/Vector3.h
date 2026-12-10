@@ -57,7 +57,7 @@ inline Vector3 Subtract(const Vector3 &v1, const Vector3 &v2) {
   return result;
 }
 
-inline Vector3 Multiply(const float &f, const Vector3 vector) {
+inline Vector3 Multiply(float f, const Vector3 &vector) {
 
   Vector3 result;
 

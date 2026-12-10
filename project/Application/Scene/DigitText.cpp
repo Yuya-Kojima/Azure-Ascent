@@ -87,7 +87,7 @@ float DigitText::GetWidth(const std::string &text, float size) const {
   return width * scale;
 }
 
-void DigitText::Set(const std::string &text, const Vector2 &pos, float size,
+void DigitText::Set(const std::string &text, Vector2 pos, float size,
                     float alignX, const Vector4 &color) {
   const float scale = size / baseSize_;
   const Glyph *zero = FindGlyph('0');

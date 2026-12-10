@@ -48,8 +48,8 @@ public:
 private:
   TextureManager() = default;
   ~TextureManager() = default;
-  TextureManager(TextureManager &) = delete;
-  TextureManager &operator=(TextureManager &) = delete;
+  TextureManager(const TextureManager &) = delete;
+  TextureManager &operator=(const TextureManager &) = delete;
 
   // テクスチャ一枚分のデータ
   struct TextureData {

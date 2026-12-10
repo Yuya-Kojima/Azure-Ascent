@@ -20,9 +20,9 @@ public:
   /// <param name="velRandom">初速度に加えるランダムなばらつき（±）</param>
   /// <param name="lifeMin">パーティクルの最短寿命（秒）</param>
   /// <param name="lifeMax">パーティクルの最長寿命（秒）</param>
-  ParticleEmitter(IParticleEmitter* targetEmitter, Vector3 center, Vector3 halfSize,
-                  int count, float frequency, Vector3 baseVel,
-                  Vector3 velRandom, float lifeMin, float lifeMax);
+  ParticleEmitter(IParticleEmitter* targetEmitter, const Vector3 &center, const Vector3 &halfSize,
+                  int count, float frequency, const Vector3 &baseVel,
+                  const Vector3 &velRandom, float lifeMin, float lifeMax);
 
   /// <summary>
   /// 生成間隔(frequency)に応じてパーティクル生成

@@ -182,7 +182,7 @@ Sprite *InterceptCue::NextSprite() {
   return sprites_[usedSprites_++].get();
 }
 
-void InterceptCue::DrawSegment(const Vector2 &a, const Vector2 &b, float thickness, const Vector4 &color) {
+void InterceptCue::DrawSegment(Vector2 a, Vector2 b, float thickness, const Vector4 &color) {
   const float dx = b.x - a.x;
   const float dy = b.y - a.y;
   const float length = std::sqrt(dx * dx + dy * dy);
@@ -200,7 +200,7 @@ void InterceptCue::DrawSegment(const Vector2 &a, const Vector2 &b, float thickne
   sprite->Draw();
 }
 
-void InterceptCue::DrawJagged(const Vector2 &a, const Vector2 &b, int joints, float jitter, unsigned int seed,
+void InterceptCue::DrawJagged(Vector2 a, Vector2 b, int joints, float jitter, unsigned int seed,
                               float thickness, const Vector4 &color) {
   const Vector2 d = {b.x - a.x, b.y - a.y};
   const float length = std::sqrt(d.x * d.x + d.y * d.y);

@@ -20,7 +20,7 @@ public:
     };
 
     BehaviorSpline(const std::vector<Vector3>& waypoints, float duration, bool isWorldSpace = false, int fireInterval = -1,
-                   const Config& config = Config{});
+                   Config config = Config{});
     void Update(Enemy* enemy) override;
 
 private:

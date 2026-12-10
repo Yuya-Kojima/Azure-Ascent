@@ -134,6 +134,6 @@ void SerpentCameraDirector::LoadConfig() {
 
 void SerpentCameraDirector::SaveConfig() {
   nlohmann::json root;
-  VisitConfigValues([&](const std::string &key, float &value) { root[key] = value; });
+  VisitConfigValues([&](const std::string &key, float value) { root[key] = value; });
   SaveJsonFile(kConfigPath, root);
 }

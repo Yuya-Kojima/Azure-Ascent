@@ -12,7 +12,7 @@
 #include <unordered_map>
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
-CreateRenderTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Vector4& clearColor);
+CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Vector4& clearColor);
 
 class Dx12Core {
 private:
@@ -114,7 +114,7 @@ private:
   /// <param name="index">index</param>
   /// <returns></returns>
   static D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandle(
-      Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
+      const Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
       uint32_t descriptorSize, uint32_t index);
 
   /// <summary>
@@ -125,7 +125,7 @@ private:
   /// <param name="index">index</param>
   /// <returns></returns>
   static D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandle(
-      Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
+      const Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
       uint32_t descriptorSize, uint32_t index);
 
 public:

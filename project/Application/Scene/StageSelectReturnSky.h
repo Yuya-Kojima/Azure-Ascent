@@ -43,12 +43,12 @@ public:
   /// いつもの拠点の値を設定したあとに呼ぶ
   /// </summary>
   /// <param name="renderer">平行光源と霧を持つ描画</param>
-  /// <param name="fog">いつもの拠点の霧（距離をここで書き換えて renderer へ渡す）</param>
+  /// <param name="fog">いつもの拠点の霧（写しの距離を書き換えて renderer へ渡す）</param>
   /// <param name="postProcess">露出を変える後処理</param>
   /// <param name="baseExposure">いつもの拠点の露出</param>
   /// <param name="dragonYaw">拠点のドラゴンの向き（Y 軸まわりの角度）</param>
   /// <param name="weight">0: いつもの拠点 〜 1: 戻ったとき</param>
-  void ApplyLighting(Object3dRenderer *renderer, FogData fog,
+  void ApplyLighting(Object3dRenderer *renderer, const FogData &fog,
                      PostProcess *postProcess, float baseExposure,
                      float dragonYaw, float weight) const;
 

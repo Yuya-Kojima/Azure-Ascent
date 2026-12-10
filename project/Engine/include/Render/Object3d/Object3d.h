@@ -369,7 +369,7 @@ public:
   /// マスク画像のUVスクロール量を設定する
   /// </summary>
   /// <param name="transform">UVの移動量（X, Y）</param>
-  void SetMaskTransform(const Vector2& transform) {
+  void SetMaskTransform(Vector2 transform) {
     if (materialData) {
       materialData->maskTransform = transform;
     }

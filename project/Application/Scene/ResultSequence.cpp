@@ -355,7 +355,7 @@ void ResultSequence::UpdateSprites() {
   divider_->Update(kUvTransform);
 
   // ランクの文字: 数え上げが終わった瞬間に大きく出て、落ち着く
-  auto placeRank = [](Sprite &sprite, const Vector2 &center, float size,
+  auto placeRank = [](Sprite &sprite, Vector2 center, float size,
                       float time, float stampSec, float stampScale) {
     const float appear = Progress(time, 0.0f, config.fadeSec);
     const float stamp =

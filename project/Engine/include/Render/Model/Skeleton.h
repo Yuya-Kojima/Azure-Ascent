@@ -27,4 +27,4 @@ void Update(Skeleton& skeleton);
 void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float animationTime);
 
 Skeleton CreateSkeleton(const Model::Node& rootNode);
-int32_t CreateJoint(const Model::Node& node, const std::optional<int32_t>& parent, std::vector<Joint>& joints);
+int32_t CreateJoint(const Model::Node& node, std::optional<int32_t> parent, std::vector<Joint>& joints);

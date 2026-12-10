@@ -83,7 +83,7 @@ private:
   // 左上 (left, top) から幅 width・高さ height のバーを、中身の割合 ratio で置く
   void PlaceBar(Bar &bar, float left, float top, float width, float height,
                 float ratio, const float fillColor[3], float alpha);
-  void DrawBar(Bar &bar);
+  void DrawBar(const Bar &bar);
 
   float alpha_ = 1.0f;
 

@@ -56,7 +56,7 @@ public:
   /// </summary>
   static std::unique_ptr<Sprite> Create(SpriteRenderer *spriteRenderer,
                                         const std::string &textureFilePath,
-                                        const Vector2 &anchor);
+                                        Vector2 anchor);
 
   /// <summary>
   /// 初期化
@@ -67,7 +67,7 @@ public:
   /// <summary>
   /// 更新処理
   /// </summary>
-  void Update(Transform uvTransform);
+  void Update(const Transform &uvTransform);
 
   /// <summary>
   /// 描画処理
@@ -191,7 +191,7 @@ public:
   /// positionのセッター
   /// </summary>
   /// <param name="position"></param>
-  void SetPosition(const Vector2 &position) {
+  void SetPosition(Vector2 position) {
     transform_.translate.x = position.x;
     transform_.translate.y = position.y;
   }
@@ -216,7 +216,7 @@ public:
   /// <summary>
   /// scale のセッター（倍率）
   /// </summary>
-  void SetScale(const Vector2 &scale) {
+  void SetScale(Vector2 scale) {
     transform_.scale = {scale.x, scale.y, 1.0f};
   }
 
@@ -254,7 +254,7 @@ public:
 
   Vector2 GetSize() const { return size_; }
 
-  void SetSize(const Vector2 &size) { size_ = size; }
+  void SetSize(Vector2 size) { size_ = size; }
 
   /// <summary>
   /// アンカーポイントのゲッター

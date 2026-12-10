@@ -124,7 +124,7 @@ const std::array<AssetKind, 2> kPaletteKinds = {{
     {{".json"}, ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "[P] ", true},         // Prefab（灰色）
 }};
 // 拡張子が入る種類を kinds から探す。見つからなければ nullptr
-const AssetKind *FindAssetKind(std::span<const AssetKind> kinds, const std::string &ext) {
+const AssetKind *FindAssetKind(const std::span<const AssetKind> &kinds, const std::string &ext) {
   for (const AssetKind &kind : kinds) {
     if (std::find(kind.extensions.begin(), kind.extensions.end(), ext) !=
         kind.extensions.end()) {

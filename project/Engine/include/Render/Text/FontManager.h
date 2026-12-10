@@ -38,8 +38,8 @@ public:
 private:
   FontManager() = default;
   ~FontManager() = default;
-  FontManager(FontManager &) = delete;
-  FontManager &operator=(FontManager &) = delete;
+  FontManager(const FontManager &) = delete;
+  FontManager &operator=(const FontManager &) = delete;
 
   std::unordered_map<std::string, FontData> fontDatas_;
 };

@@ -84,7 +84,7 @@ public:
   /// <param name="eyePosition">カメラの位置（陰の判定で、ここから敵への線を引く）</param>
   void Update(const std::vector<BaseActor *> &targets,
               const Matrix4x4 &viewProjectionMatrix,
-              const Vector2 &reticlePos,
+              Vector2 reticlePos,
               bool isLockOnMode, float lockOnRadius,
               const Vector3 &eyePosition);
 

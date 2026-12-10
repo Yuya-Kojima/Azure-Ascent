@@ -34,7 +34,7 @@ struct ZakoBehaviorConfig {
 private:
   // config の値を、キーの頭に prefix を付けて visit に渡す
   template <class Visitor, class Config>
-  static void VisitWithPrefix(Visitor &visit, const std::string &prefix, Config &config) {
+  static void VisitWithPrefix(const Visitor &visit, const std::string &prefix, Config &config) {
     config.Visit([&visit, &prefix](const std::string &key, auto &value) { visit(prefix + key, value); });
   }
 };

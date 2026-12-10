@@ -1,6 +1,6 @@
 #include "Render/Model/Skeleton.h"
 
-int32_t CreateJoint(const Model::Node& node, const std::optional<int32_t>& parent, std::vector<Joint>& joints) {
+int32_t CreateJoint(const Model::Node& node, std::optional<int32_t> parent, std::vector<Joint>& joints) {
     Joint joint;
     joint.name = node.name;
     joint.localMatrix = node.localMatrix;

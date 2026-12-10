@@ -8,7 +8,7 @@
 
 std::unique_ptr<Sprite> Sprite::Create(SpriteRenderer *spriteRenderer,
                                        const std::string &textureFilePath,
-                                       const Vector2 &anchor) {
+                                       Vector2 anchor) {
   auto sprite = std::make_unique<Sprite>();
   sprite->Initialize(spriteRenderer, textureFilePath);
   sprite->SetAnchorPoint(anchor);
@@ -50,7 +50,7 @@ void Sprite::Initialize(SpriteRenderer *spriteRenderer,
   AdjustTextureSize();
 }
 
-void Sprite::Update(Transform uvTransform) {
+void Sprite::Update(const Transform &uvTransform) {
 
   assert(dx12Core_ && "Sprite::Update: not initialized");
   assert(vertexData && "Sprite::Update: vertexData is null");

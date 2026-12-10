@@ -186,7 +186,7 @@ void StageSelectLightning::GenerateStrikeBolt() {
   weakBoltIndex_ = UINT32_MAX;
 }
 
-Vector3 StageSelectLightning::ToWorld(const Vector2 &offset, float y) const {
+Vector3 StageSelectLightning::ToWorld(Vector2 offset, float y) const {
   Vector3 p = dragonPos_ + right_ * offset.x + forward_ * offset.y;
   p.y = y;
   return p;

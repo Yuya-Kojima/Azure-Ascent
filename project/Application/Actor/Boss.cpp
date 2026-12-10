@@ -994,7 +994,7 @@ void Boss::Draw2D() {
       const Vector3 &reticleColor = config.reticleColor;
 
       // index 番の棒を、画面の自機の位置から angle の向きに offset 離して、angle だけ回して描く
-      auto drawBar = [&](int index, float angle, float offset, const Vector2 &size, float alpha) {
+      auto drawBar = [&](int index, float angle, float offset, Vector2 size, float alpha) {
         Sprite &bar = *reticleSprites_[index];
         bar.SetPosition({screenPos.x + std::sin(angle) * offset, screenPos.y - std::cos(angle) * offset});
         bar.SetSize(size);
@@ -1236,7 +1236,7 @@ bool Boss::TryGetDirectionToPlayer(Vector3 &outDir) const {
   return true;
 }
 
-void Boss::ChooseNextAttack(std::span<const BossAttackPattern> candidates) {
+void Boss::ChooseNextAttack(const std::span<const BossAttackPattern> &candidates) {
   std::vector<BossAttackPattern> availablePatterns(candidates.begin(), candidates.end());
   if (dashCooldown_ > 0) {
     dashCooldown_--;

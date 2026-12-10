@@ -275,7 +275,7 @@ void GameOverSequence::LoadConfig() {
 void GameOverSequence::SaveConfig() {
   nlohmann::json root;
   VisitConfigValues(
-      [&](const std::string &key, float &value) { root[key] = value; });
+      [&](const std::string &key, float value) { root[key] = value; });
   root[kBeatCountKey] = beatCount_;
   SaveJsonFile(kConfigPath, root);
 }

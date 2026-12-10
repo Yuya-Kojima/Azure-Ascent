@@ -8,7 +8,7 @@
 #include <algorithm>
 
 BehaviorSpline::BehaviorSpline(const std::vector<Vector3>& waypoints, float duration, bool isWorldSpace, int fireInterval,
-                               const Config& config)
+                               Config config)
     : config_(config), waypoints_(waypoints), duration_(duration), isWorldSpace_(isWorldSpace), fireInterval_(fireInterval), fireTimer_(0) {
 }
 

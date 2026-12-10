@@ -47,7 +47,7 @@ public:
   void SetText(const std::string &text) { text_ = text; }
   std::string GetText() const { return text_; }
 
-  void SetPosition(const Vector2 &position) {
+  void SetPosition(Vector2 position) {
     transform_.translate.x = position.x;
     transform_.translate.y = position.y;
   }
@@ -55,12 +55,12 @@ public:
     return {transform_.translate.x, transform_.translate.y};
   }
 
-  void SetScale(const Vector2 &scale) {
+  void SetScale(Vector2 scale) {
     transform_.scale = {scale.x, scale.y, 1.0f};
   }
   Vector2 GetScale() const { return {transform_.scale.x, transform_.scale.y}; }
 
-  void SetAnchorPoint(const Vector2 &anchor) { anchorPoint_ = anchor; }
+  void SetAnchorPoint(Vector2 anchor) { anchorPoint_ = anchor; }
   Vector2 GetAnchorPoint() const { return anchorPoint_; }
 
   Vector2 GetSize() const { return size_; }

@@ -22,7 +22,7 @@ using namespace Microsoft::WRL;
 // const uint32_t Dx12Core::kMaxSRVCount = 512;
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
-CreateDepthStencilTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> &device,
+CreateDepthStencilTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device,
                                   int32_t width, int32_t height) {
 
   // 生成するResourceの設定
@@ -64,7 +64,7 @@ CreateDepthStencilTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> &device,
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
-CreateRenderTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Vector4& clearColor) {
+CreateRenderTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device> &device, uint32_t width, uint32_t height, DXGI_FORMAT format, const Vector4& clearColor) {
 
   // 生成するResourceの設定
   D3D12_RESOURCE_DESC resourceDesc{};
@@ -123,7 +123,7 @@ Dx12Core::CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE heapType,
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE Dx12Core::GetCPUDescriptorHandle(
-    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
+    const Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
     uint32_t descriptorSize, uint32_t index) {
 
   D3D12_CPU_DESCRIPTOR_HANDLE handleCPU =
@@ -133,7 +133,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE Dx12Core::GetCPUDescriptorHandle(
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE Dx12Core::GetGPUDescriptorHandle(
-    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
+    const Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> &descriptorHeap,
     uint32_t descriptorSize, uint32_t index) {
 
   D3D12_GPU_DESCRIPTOR_HANDLE handleGPU =

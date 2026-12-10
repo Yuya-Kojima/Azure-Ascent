@@ -4,9 +4,9 @@
 #include <algorithm>
 #include <cmath>
 
-ParticleEmitter::ParticleEmitter(IParticleEmitter* targetEmitter, Vector3 center,
-                                 Vector3 halfSize, int count, float frequency,
-                                 Vector3 baseVel, Vector3 velRandom,
+ParticleEmitter::ParticleEmitter(IParticleEmitter* targetEmitter, const Vector3 &center,
+                                 const Vector3 &halfSize, int count, float frequency,
+                                 const Vector3 &baseVel, const Vector3 &velRandom,
                                  float lifeMin, float lifeMax) {
 
   targetEmitter_ = targetEmitter;

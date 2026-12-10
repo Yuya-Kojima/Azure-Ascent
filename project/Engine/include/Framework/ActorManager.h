@@ -49,7 +49,7 @@ public:
     /// <summary>
     /// 条件に一致するActorを削除フラグ(Destroy)を立てる
     /// </summary>
-    void ClearActorsIf(std::function<bool(BaseActor*)> condition);
+    void ClearActorsIf(const std::function<bool(BaseActor*)> &condition);
 
     /// <summary>
     /// 指定したタグを持つ最初のActorを取得する

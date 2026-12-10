@@ -8,7 +8,7 @@
 #include <cmath>
 
 BehaviorStrafe::BehaviorStrafe() : stateTimer_(0.0f), shotTimer_(0) {}
-BehaviorStrafe::BehaviorStrafe(const Config &config) : config_(config), stateTimer_(0.0f), shotTimer_(0) {}
+BehaviorStrafe::BehaviorStrafe(Config config) : config_(config), stateTimer_(0.0f), shotTimer_(0) {}
 
 void BehaviorStrafe::Update(Enemy* enemy) {
   if (!enemy) return;

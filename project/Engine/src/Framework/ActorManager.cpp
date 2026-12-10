@@ -56,7 +56,7 @@ void ActorManager::Clear() {
     pools_.clear();
 }
 
-void ActorManager::ClearActorsIf(std::function<bool(BaseActor*)> condition) {
+void ActorManager::ClearActorsIf(const std::function<bool(BaseActor*)> &condition) {
     for (auto& actor : actors_) {
         if (condition(actor.get())) {
             actor->Destroy();

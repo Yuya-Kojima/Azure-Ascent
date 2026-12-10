@@ -7,6 +7,7 @@
 #include "Math/Vector4.h"
 #include <functional>
 #include <memory>
+#include <utility>
 
 #include "Render/Object3d/Object3d.h"
 class SphereCollider;
@@ -136,7 +137,7 @@ public:
 
   // 死亡時のコールバック設定（boolは自爆かどうか）
   void SetOnDestroyedCallback(std::function<void(bool)> cb) {
-    onDestroyedCallback_ = cb;
+    onDestroyedCallback_ = std::move(cb);
   }
 
   std::function<void(bool)> GetOnDestroyedCallback() const {

@@ -19,7 +19,7 @@ const float kMinVolume = 1e-9f;
 Vector3 ToVector3(const Vector4 &v) { return {v.x, v.y, v.z}; }
 
 // 断面の点を角度順に並べ、扇形に三角形分割してキャップを貼る
-void BuildCap(std::vector<Vector3> points, const Plane &plane,
+void BuildCap(const std::vector<Vector3> &points, const Plane &plane,
               Model::ModelData &out) {
   // 1.
   // 重複を消す（隣り合う三角形は辺を共有しているので、同じ交点が2回出てくる）

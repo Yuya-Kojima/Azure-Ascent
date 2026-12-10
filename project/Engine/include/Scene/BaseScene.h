@@ -21,8 +21,8 @@ public:
 	virtual void Draw2D() = 0;
 	virtual void Draw3D() = 0;
 	virtual void DrawEditorUI() {}
-	virtual void OnFileDropped(const std::string& filePath, const Vector2& ndcPos) {}
-	virtual void OnDragHovering(const std::string& filePath, const Vector2& ndcPos) {}
+	virtual void OnFileDropped(const std::string& filePath, Vector2 ndcPos) {}
+	virtual void OnDragHovering(const std::string& filePath, Vector2 ndcPos) {}
 	virtual void OnDragHoverEnd() {}
 
 private:

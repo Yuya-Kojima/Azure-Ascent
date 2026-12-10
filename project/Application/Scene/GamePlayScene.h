@@ -288,9 +288,9 @@ public: // メンバ関数
   /// </summary>
   void DrawEditorUI() override;
   void OnFileDropped(const std::string &filePath,
-                     const Vector2 &ndcPos) override;
+                     Vector2 ndcPos) override;
   void OnDragHovering(const std::string &filePath,
-                      const Vector2 &ndcPos) override;
+                      Vector2 ndcPos) override;
   void OnDragHoverEnd() override;
 
   // Waypoint

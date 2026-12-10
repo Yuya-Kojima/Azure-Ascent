@@ -452,8 +452,8 @@ void UIManager::OpenEditor(const std::string &filePath) {
   isEditorOpen_ = true;
 }
 
-void UIManager::DrawEditorGizmo(const ImVec2 &screenPos,
-                                const ImVec2 &imageSize) {
+void UIManager::DrawEditorGizmo(ImVec2 screenPos,
+                                ImVec2 imageSize) {
 #ifdef USE_IMGUI
   if (!isEditorOpen_ || !selectedNode_)
     return;

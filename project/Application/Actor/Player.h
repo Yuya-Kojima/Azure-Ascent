@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 class LockOn;
@@ -134,7 +135,7 @@ public:
   float GetFaceAngle() const;
   // 被弾して体力が減ったときに呼ぶ関数を渡す
   void SetOnDamagedCallback(std::function<void()> callback) {
-    onDamagedCallback_ = callback;
+    onDamagedCallback_ = std::move(callback);
   }
 
   // ロックオン可能な対象リストを外部から受け取る
@@ -266,9 +267,9 @@ private:
   // レティクルの画面の位置を -1〜1（右・上が正）にしたもの。レティクルがなければ中央
   Vector2 GetReticleNdc() const;
   // レティクルの位置 ndc から、構図の中で自機が向かう位置（右・上）を決める（中央付近は動かない）
-  Vector2 CalcTargetFramingOffset(const Vector2 &ndc) const;
+  Vector2 CalcTargetFramingOffset(Vector2 ndc) const;
   // カメラから見てレティクル ndc の延長線上、カメラの前へ distance 進んだ所の点
-  Vector3 CalcReticleAimPoint(const Vector2 &ndc, float distance) const;
+  Vector3 CalcReticleAimPoint(Vector2 ndc, float distance) const;
 
   // 3D視線トンネル照準
   std::unique_ptr<ReticleTunnel> reticleTunnel_;

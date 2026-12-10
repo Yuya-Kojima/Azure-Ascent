@@ -17,7 +17,7 @@ public:
   };
 
   BehaviorStrafe();
-  explicit BehaviorStrafe(const Config &config);
+  explicit BehaviorStrafe(Config config);
   ~BehaviorStrafe() override = default;
 
   void Update(Enemy* enemy) override;

@@ -18,7 +18,7 @@ public:
   };
 
   BehaviorMeteor();
-  explicit BehaviorMeteor(const Config &config);
+  explicit BehaviorMeteor(Config config);
   ~BehaviorMeteor() override = default;
 
   void Update(Enemy* enemy) override;

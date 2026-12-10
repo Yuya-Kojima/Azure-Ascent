@@ -121,5 +121,5 @@ private:
   std::array<std::unique_ptr<Sprite>, kMaxLineSprites> lineSprites_;
 
   // スプライトの更新ヘルパー
-  void UpdateLineSprite(size_t index, const Vector2& p1, const Vector2& p2, float thickness, const Vector4& color);
+  void UpdateLineSprite(size_t index, Vector2 p1, Vector2 p2, float thickness, const Vector4& color);
 };

@@ -23,7 +23,7 @@ SkipHold::SkipHold() = default;
 SkipHold::~SkipHold() = default;
 
 void SkipHold::Initialize(SpriteRenderer *spriteRenderer) {
-  auto create = [spriteRenderer](const char *path, const Vector2 &anchor) {
+  auto create = [spriteRenderer](const char *path, Vector2 anchor) {
     auto sprite = std::make_unique<Sprite>();
     sprite->Initialize(spriteRenderer, path);
     sprite->SetAnchorPoint(anchor);
