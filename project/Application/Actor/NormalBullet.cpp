@@ -44,11 +44,9 @@ void NormalBullet::Initialize(Object3dRenderer* renderer, const Vector3& startPo
   // 進行方向（初速）へ弾頭を向ける（縦向きY軸モデルを倒してベクトルへ向ける）
   float lenSq = velocity_.x * velocity_.x + velocity_.y * velocity_.y + velocity_.z * velocity_.z;
   if (lenSq > 0.0001f) {
-    float yaw = std::atan2(velocity_.x, velocity_.z);
-    float xzLen = std::sqrt(velocity_.x * velocity_.x + velocity_.z * velocity_.z);
-    float pitch = std::atan2(-velocity_.y, xzLen);
+    Vector3 rot = DirectionToRotation(velocity_);
     // 初期状態が上向き(+Y)のカプセルの頭を進行方向(+Z方向基準)へ90度倒す
-    Vector3 rot = {pitch + (std::numbers::pi_v<float> * 0.5f), yaw, 0.0f};
+    rot.x += std::numbers::pi_v<float> * 0.5f;
     object3d_->SetRotation(rot);
     transform_.rotate = rot;
   }

@@ -9,6 +9,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -120,6 +121,10 @@ private:
   Vector4 GetDyingColor() const;
   // 残っている装甲と突進の的を消す
   void DestroyParts();
+  // 残っている突進の的を消す
+  void DestroyWeakPoints();
+  // 残っている装甲を元の位置へ戻す
+  void ResetBitPositions();
 
   // 動き（Boss.cpp で定義する。ボスの入れ子のクラスなので、ボスの private な関数を呼べる）
   class ActionState;           // 基底
@@ -147,16 +152,20 @@ private:
   void PlaceAtSpawn();
   // 第 1 形態の滞空。移り終えたら true
   bool UpdatePhase1Hover();
-  // 第 1 形態の予兆。溜め終えたら true
-  bool UpdatePhase1Telegraph();
+  // 攻撃の予兆（移った先で震えながら溜める）。telegraphSeconds 溜め終えたら true
+  bool UpdateAttackTelegraph(float shakeAmplitude, float telegraphSeconds);
+  // 自機の方へ Y 軸まわりに向く
+  void FacePlayer();
+  // 自機への向き（長さ 1）を outDir に入れる。自機がいないか重なっていれば false
+  bool TryGetDirectionToPlayer(Vector3 &outDir) const;
+  // 次の攻撃を candidates からランダムに選ぶ（突進は待ちが明けていれば候補に足し、選んだら待ちを入れ直す）
+  void ChooseNextAttack(std::span<const BossAttackPattern> candidates);
   // 第 1 形態の攻撃（扇状の弾かミサイルを撃つ）
   void FirePhase1Barrage();
   // 第 1 形態のクールダウン。待ち終えて次の攻撃を選んだら true（突進でなければ、滞空の道筋も決める）
   bool UpdatePhase1Cooldown();
   // 第 2 形態の滞空。移り終えたら true
   bool UpdatePhase2Hover();
-  // 第 2 形態の予兆。溜め終えたら true
-  bool UpdatePhase2Telegraph();
   // 第 2 形態の攻撃（ミサイルを円形に出す）
   void FirePhase2Missiles();
   // 第 2 形態のクールダウン。待ち終えて次の攻撃とその位置を決めたら true

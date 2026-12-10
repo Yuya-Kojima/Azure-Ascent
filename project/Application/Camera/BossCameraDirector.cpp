@@ -1,5 +1,6 @@
 #include "Camera/BossCameraDirector.h"
 #include "Camera/RailCamera.h"
+#include "Math/MathUtil.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -61,8 +62,7 @@ void BossCameraDirector::Update(const Boss *boss, RailCamera &railCamera) {
 
   if (flow_ == Flow::ZoomIn) {
     // 最初の kZoomInSeconds_ 秒で画角を狭め、同じ緩急で注視を強めて、そのまま保つ
-    const float zoomT = (std::min)(flowTimer_ / kZoomInSeconds_, 1.0f);
-    const float easeZoom = zoomT * zoomT * (3.0f - 2.0f * zoomT);
+    const float easeZoom = EaseSmoothStep(flowTimer_ / kZoomInSeconds_);
     railCamera.SetFov(std::lerp(RailCamera::kDefaultFov_, kZoomFov_, easeZoom));
     railCamera.SetFocus(bossPos, easeZoom);
     // 形態変化が進むほど揺れを強める
@@ -75,7 +75,7 @@ void BossCameraDirector::Update(const Boss *boss, RailCamera &railCamera) {
   if (flowTimer_ > kHoldSeconds_) {
     pullBackT = (std::min)((flowTimer_ - kHoldSeconds_) / kPullBackSeconds_, 1.0f);
   }
-  const float easePullBack = 1.0f - std::pow(1.0f - pullBackT, 3.0f);
+  const float easePullBack = EaseOutCubic(pullBackT);
   railCamera.SetFov(std::lerp(kZoomFov_, RailCamera::kDefaultFov_, easePullBack));
   railCamera.SetFocus(bossPos, 1.0f - easePullBack);
   if (flowTimer_ >= kHoldSeconds_ + kPullBackSeconds_) {

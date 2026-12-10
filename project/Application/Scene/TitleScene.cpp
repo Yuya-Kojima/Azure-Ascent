@@ -6,6 +6,7 @@
 #include "Framework/GameManager.h"
 #include "Framework/MenuInput.h"
 #include "Framework/UIManager.h"
+#include "Math/MathUtil.h"
 #include "Model/ModelManager.h"
 #include "Object3d/Object3d.h"
 #include "Render/SkyBox/SkyBox.h"
@@ -20,14 +21,6 @@
 #ifdef USE_IMGUI
 #include "Debug/ImGuiManager.h"
 #endif
-
-namespace {
-// 0〜1 に収めてから、両端がなめらかな S 字で補間する
-float Smooth01(float x) {
-  x = (std::clamp)(x, 0.0f, 1.0f);
-  return x * x * (3.0f - 2.0f * x);
-}
-} // namespace
 
 //===========================
 // カメラカット
@@ -325,14 +318,14 @@ void TitleScene::Initialize(EngineBase *engine) {
   for (size_t i = 0; i < kMaxWindStreaks_; ++i) {
     WindStreak streak{};
     // ドラゴンとカメラの視界内（幅±4.5m、高さ±1.5m、奥行き-4m〜22m）に集中配置
-    float rx = (static_cast<float>(rand()) / RAND_MAX) * 9.0f - 4.5f;
-    float ry = (static_cast<float>(rand()) / RAND_MAX) * 3.2f - 1.2f;
-    float rz = (static_cast<float>(rand()) / RAND_MAX) * 26.0f - 4.0f;
+    float rx = RandomFloat(-4.5f, 4.5f);
+    float ry = RandomFloat(-1.2f, 2.0f);
+    float rz = RandomFloat(-4.0f, 22.0f);
     streak.pos = {rx, ry, rz};
-    streak.baseLength = 7.0f + (static_cast<float>(rand()) / RAND_MAX) * 6.0f;  // 7m〜13mの流線
-    streak.speed = 26.0f + (static_cast<float>(rand()) / RAND_MAX) * 14.0f;     // 秒速26〜40mの疾走感
-    streak.alpha = 0.60f + (static_cast<float>(rand()) / RAND_MAX) * 0.35f;
-    streak.width = 0.025f + (static_cast<float>(rand()) / RAND_MAX) * 0.015f;   // 2.5〜4.0cmのクッキリ見える風筋
+    streak.baseLength = RandomFloat(7.0f, 13.0f);  // 7m〜13mの流線
+    streak.speed = RandomFloat(26.0f, 40.0f);     // 秒速26〜40mの疾走感
+    streak.alpha = RandomFloat(0.60f, 0.95f);
+    streak.width = RandomFloat(0.025f, 0.040f);   // 2.5〜4.0cmのクッキリ見える風筋
     windStreaks_.push_back(streak);
   }
 
@@ -546,8 +539,7 @@ void TitleScene::UpdateLaunchSequence(Vector3 &outTargetCamPos, Vector3 &outTarg
   }
 
   // 前傾姿勢への補間（SmoothStep）
-  float poseT = (std::clamp)(progress / 0.40f, 0.0f, 1.0f);
-  float smoothPose = poseT * poseT * (3.0f - 2.0f * poseT);
+  float smoothPose = EaseSmoothStep(progress / 0.40f);
 
   // 雲海スクロール加速
   float scrollAccel = accelCurve * 120.0f + extraTime * 150.0f;
@@ -638,8 +630,8 @@ void TitleScene::UpdateIdleMotion(Vector3 &outTargetCamPos, Vector3 &outTargetCa
   // ドラゴン: 起動の瞬間から1本の連続した軌道を飛ぶ（「位置につく」瞬間を作らない）
   //===========================
   // 頭上通過 → ゆっくり蛇行が育つ → 8の字、を同じ式で滑らかにつなぐ
-  const float weaveEnv = Smooth01((t - kWeaveStartTime_) / kWeaveRampTime_);
-  const float noiseEnv = Smooth01(t / 1.5f);
+  const float weaveEnv = EaseSmoothStep((t - kWeaveStartTime_) / kWeaveRampTime_);
+  const float noiseEnv = EaseSmoothStep(t / 1.5f);
   const float tau = (std::max)(0.0f, t - kWeaveStartTime_);
   const float kTwoPi = 6.2831853f;
 
@@ -734,7 +726,7 @@ void TitleScene::UpdateFollowCamera(const CruiseContext &context, Vector3 &outTa
   float f = 1.0f - ((1.0f - opProgress) * sSmoother + opProgress * sOut);
 
   // 自機が頭上を通過してからカメラのZ追従を始める（それまではカメラは動かない）
-  const float followW = Smooth01((t - kCamFollowStartTime_) / kCamFollowBlendTime_);
+  const float followW = EaseSmoothStep((t - kCamFollowStartTime_) / kCamFollowBlendTime_);
 
   // カット1のドリフト（時間の連続関数なので、オープニング終了時に継ぎ目が出ない）
   Vector3 drift = {std::sin(t * 0.5f) * 0.40f * weaveEnv,
@@ -751,7 +743,7 @@ void TitleScene::UpdateFollowCamera(const CruiseContext &context, Vector3 &outTa
   Vector3 closeLook = anchor + Vector3{(dragonTransform_.translate.x - baseDragonPos_.x) * 0.25f, 0.25f, 1.2f};
   Vector3 upLook = anchor + Vector3{0.0f, 5.0f, 0.5f};
   // 通過後に自機が画面下へ出ないよう、見上げの注視点を自機へ寄せていく
-  const float trackW = kLookTrackMax_ * Smooth01((t - kLookTrackStartTime_) / kLookTrackBlendTime_);
+  const float trackW = kLookTrackMax_ * EaseSmoothStep((t - kLookTrackStartTime_) / kLookTrackBlendTime_);
   upLook = Lerp(upLook, dragonTransform_.translate + Vector3{0.0f, 0.2f, 0.0f}, trackW);
   Vector3 desiredLook = Lerp(closeLook, upLook, f);
 
@@ -763,7 +755,7 @@ void TitleScene::UpdateFollowCamera(const CruiseContext &context, Vector3 &outTa
     camSmoothLookVel_ = {0.0f, 0.0f, 0.0f};
     camSmoothValid_ = true;
   } else {
-    const float settle = Smooth01((t - kOpeningDuration_) / kCamSmoothRampTime_);
+    const float settle = EaseSmoothStep((t - kOpeningDuration_) / kCamSmoothRampTime_);
     const float posSmooth = Lerp(kCamPosSmoothOpening_, kCamPosSmoothCruise_, settle);
     const float lookSmooth = Lerp(kCamLookSmoothOpening_, kCamLookSmoothCruise_, settle);
     camSmoothPos_ = SmoothDamp(camSmoothPos_, desiredPos, camSmoothPosVel_, posSmooth, dt);
@@ -1175,9 +1167,9 @@ void TitleScene::UpdateWindStreaks(const ICamera *activeCamera) {
     // カメラ・ドラゴンの後方に抜けたら前方空間へ再配置
     float backBound = (std::min)(dragonPos.z, camPos.z) - 6.0f;
     if (streak.pos.z + curLen < backBound) {
-      float rx = (static_cast<float>(rand()) / RAND_MAX) * 9.0f - 4.5f;
-      float ry = (static_cast<float>(rand()) / RAND_MAX) * 3.2f - 1.2f;
-      float rz = (std::max)(dragonPos.z, camPos.z) + 16.0f + (static_cast<float>(rand()) / RAND_MAX) * 12.0f;
+      float rx = RandomFloat(-4.5f, 4.5f);
+      float ry = RandomFloat(-1.2f, 2.0f);
+      float rz = (std::max)(dragonPos.z, camPos.z) + 16.0f + RandomFloat(0.0f, 12.0f);
       streak.pos = {rx, ry, rz};
     }
 
@@ -1240,7 +1232,7 @@ void TitleScene::UpdateSky(const ICamera *activeCamera) {
   int i0 = static_cast<int>(phase) % 3;
   int i1 = (i0 + 1) % 3;
   float f = phase - std::floor(phase);
-  f = f * f * (3.0f - 2.0f * f); // SmoothStep
+  f = EaseSmoothStep(f);
   const SkyKeyframe &a = kKeys[i0];
   const SkyKeyframe &b = kKeys[i1];
 

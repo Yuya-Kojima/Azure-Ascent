@@ -1,8 +1,8 @@
 #include "EnemyDebris.h"
+#include "Math/MathUtil.h"
 #include "Render/Object3d/Object3d.h"
 #include "Render/Renderer/Object3dRenderer.h"
 #include <algorithm>
-#include <cstdlib>
 #include <cmath>
 
 EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
@@ -29,7 +29,7 @@ EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
     piece.model->SetModel("__builtin_box"); // 汎用ボックスメッシュ
 
     // 敵のカラーをベースに、破片ごとにわずかな明度差をつけて立体感を出す
-    float brightness = 0.85f + (static_cast<float>(std::rand()) / RAND_MAX) * 0.4f; // 0.85 〜 1.25
+    float brightness = RandomFloat(0.85f, 1.25f); // 0.85 〜 1.25
     Vector4 pieceColor = {
         (std::min)(color.x * brightness, 1.0f),
         (std::min)(color.y * brightness, 1.0f),
@@ -39,7 +39,7 @@ EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
     piece.model->SetColor(pieceColor);
 
     // 少しバラつかせた破片サイズ
-    float scaleJitter = 0.7f + (static_cast<float>(std::rand()) / RAND_MAX) * 0.6f;
+    float scaleJitter = RandomFloat(0.7f, 1.3f);
     piece.baseScale = {
         pieceBaseScale.x * scaleJitter,
         pieceBaseScale.y * scaleJitter,
@@ -48,22 +48,22 @@ EnemyDebris::EnemyDebris(Object3dRenderer *renderer, const Vector3 &centerPos,
     piece.position = centerPos;
 
     // 放射状のランダム初速（爆発的に四方に弾け飛ぶ）
-    float vx = (static_cast<float>(std::rand()) / RAND_MAX * 2.0f - 1.0f);
-    float vy = (static_cast<float>(std::rand()) / RAND_MAX * 1.5f - 0.2f); // やや上向き
-    float vz = (static_cast<float>(std::rand()) / RAND_MAX * 2.0f - 1.0f);
-    float speed = 12.0f + (static_cast<float>(std::rand()) / RAND_MAX) * 16.0f; // 12 〜 28 m/s
+    float vx = RandomFloat(-1.0f, 1.0f);
+    float vy = RandomFloat(-0.2f, 1.3f); // やや上向き
+    float vz = RandomFloat(-1.0f, 1.0f);
+    float speed = RandomFloat(12.0f, 28.0f); // 12 〜 28 m/s
     piece.velocity = {vx * speed, vy * speed, vz * speed};
 
     // ランダムな回転角と回転速度（激しくタンブリング）
     piece.rotation = {
-        static_cast<float>(std::rand()) / RAND_MAX * 3.1415f * 2.0f,
-        static_cast<float>(std::rand()) / RAND_MAX * 3.1415f * 2.0f,
-        static_cast<float>(std::rand()) / RAND_MAX * 3.1415f * 2.0f
+        RandomFloat(0.0f, 3.1415f * 2.0f),
+        RandomFloat(0.0f, 3.1415f * 2.0f),
+        RandomFloat(0.0f, 3.1415f * 2.0f)
     };
     piece.angularVelocity = {
-        (static_cast<float>(std::rand()) / RAND_MAX * 2.0f - 1.0f) * 12.0f,
-        (static_cast<float>(std::rand()) / RAND_MAX * 2.0f - 1.0f) * 12.0f,
-        (static_cast<float>(std::rand()) / RAND_MAX * 2.0f - 1.0f) * 12.0f
+        RandomFloat(-12.0f, 12.0f),
+        RandomFloat(-12.0f, 12.0f),
+        RandomFloat(-12.0f, 12.0f)
     };
 
     // 生成直後の初フレームでワールド原点(0,0,0)に描画されないよう、即座に敵の位置で初期行列を確定

@@ -3,6 +3,25 @@
 #include <cmath>
 #include <numbers>
 #include "Math/Geometry.h"
+#include <random>
+
+namespace {
+// 乱数の関数がそろって使う乱数エンジン（起動ごとに種を変える）
+std::mt19937 &GetRandomEngine() {
+  static std::mt19937 engine{std::random_device{}()};
+  return engine;
+}
+} // namespace
+
+float RandomFloat(float min, float max) {
+  std::uniform_real_distribution<float> distribution(min, max);
+  return distribution(GetRandomEngine());
+}
+
+int RandomInt(int min, int max) {
+  std::uniform_int_distribution<int> distribution(min, max);
+  return distribution(GetRandomEngine());
+}
 
 Quaternion Slerp(const Quaternion &q0, const Quaternion &q1, float t) {
   float dot = q0.x * q1.x + q0.y * q1.y + q0.z * q1.z + q0.w * q1.w;

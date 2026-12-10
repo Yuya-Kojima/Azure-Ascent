@@ -5,6 +5,7 @@
 #include "Vector3.h"
 #include "Vector4.h"
 #include "Quaternion.h"
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -56,12 +57,16 @@ inline float LerpAngle(float a, float b, float t) {
   return a + diff * t;
 }
 
-// from から to を向く回転角（x: ピッチ, y: ヨー, z: 0）
+// 向き d を向く回転角（x: ピッチ, y: ヨー, z: 0）
 // この回転で正面 (0,0,1) は (cos x * sin y, -sin x, cos x * cos y) を向く
-inline Vector3 LookRotation(const Vector3 &from, const Vector3 &to) {
-  Vector3 d = {to.x - from.x, to.y - from.y, to.z - from.z};
+inline Vector3 DirectionToRotation(const Vector3 &d) {
   float horizontal = std::sqrt(d.x * d.x + d.z * d.z);
   return {std::atan2(-d.y, horizontal), std::atan2(d.x, d.z), 0.0f};
+}
+
+// from から to を向く回転角（x: ピッチ, y: ヨー, z: 0）
+inline Vector3 LookRotation(const Vector3 &from, const Vector3 &to) {
+  return DirectionToRotation(to - from);
 }
 
 // 4つの制御点と進行度t(0~1)からCatmull-Rom曲線上の座標を計算する
@@ -317,6 +322,23 @@ inline float EaseOutQuint(float t) {
   float u = 1.0f - t;
   return 1.0f - u * u * u * u * u;
 }
+
+// -------- smoothstep --------
+// t を 0〜1 に収めてから、両端の傾きが 0 になる S 字で 0 → 1 をつなぐ
+inline float EaseSmoothStep(float t) {
+  t = (std::clamp)(t, 0.0f, 1.0f);
+  return t * t * (3.0f - 2.0f * t);
+}
+
+//=========================
+// Random
+//=========================
+
+// min〜max の一様な乱数
+float RandomFloat(float min, float max);
+
+// min〜max（max も含む）の一様な整数の乱数
+int RandomInt(int min, int max);
 
 /// <summary>
 /// 不規則な揺れ（-1〜1）。時刻 time の、1秒あたり frequency 回の波に、その 1.73 倍の速さの波を重ねる

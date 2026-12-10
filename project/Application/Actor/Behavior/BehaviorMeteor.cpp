@@ -2,6 +2,7 @@
 #include "Actor/Enemy.h"
 #include "Actor/Player.h"
 #include "Camera/RailCamera.h"
+#include "Math/MathUtil.h"
 #include <cmath>
 
 BehaviorMeteor::BehaviorMeteor() : stateTimer_(0.0f) {}
@@ -57,14 +58,9 @@ void BehaviorMeteor::Update(Enemy* enemy) {
       stateTimer_ = 0.0f;
       
       // 突撃速度の計算
-      float dist = std::sqrt(dirToPlayer.x * dirToPlayer.x + dirToPlayer.y * dirToPlayer.y + dirToPlayer.z * dirToPlayer.z);
-      if (dist > 0.001f) {
+      if (Length(dirToPlayer) > 0.001f) {
         float chargeSpeed = enemy->GetSpeed() * 5.0f; // かなり速い
-        chargeVelocity_ = {
-            (dirToPlayer.x / dist) * chargeSpeed,
-            (dirToPlayer.y / dist) * chargeSpeed,
-            (dirToPlayer.z / dist) * chargeSpeed
-        };
+        chargeVelocity_ = Normalize(dirToPlayer) * chargeSpeed;
       }
     }
   } else if (state_ == State::Charge) {

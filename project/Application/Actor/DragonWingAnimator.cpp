@@ -221,12 +221,6 @@ bool IsSameRotation(const Quaternion &a, const Quaternion &b) {
   return std::abs(dot) >= kSameRotationDot;
 }
 
-// 0 → 1 をなめらかにつなぐ（両端で傾きが 0）
-float SmoothStep(float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  return t * t * (3.0f - 2.0f * t);
-}
-
 // アニメーションの先頭（時刻 0）の回転を、関節の名前で拾う。なければ fallback
 Quaternion PoseRotation(const Animation *pose, const std::string &jointName,
                         const Quaternion &fallback) {
@@ -526,7 +520,7 @@ void DragonWingAnimator::DrawNextBeat() {
 }
 
 float DragonWingAnimator::BeatJitter(BeatJitterKind kind) const {
-  return Lerp(beatFrom_[kind], beatTo_[kind], SmoothStep(phase_));
+  return Lerp(beatFrom_[kind], beatTo_[kind], EaseSmoothStep(phase_));
 }
 
 float DragonWingAnimator::Stroke(float lag) const {

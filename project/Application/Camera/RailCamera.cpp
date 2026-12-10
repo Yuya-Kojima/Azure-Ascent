@@ -19,12 +19,6 @@ Vector3 RotateAroundAxis(const Vector3 &v, const Vector3 &axis, float angle) {
 
 constexpr float kFrameTime = 1.0f / 60.0f; // 1 フレームの秒数
 
-// 0〜1 の x を、両端の傾きが 0 になるようにならす
-float SmoothStep01(float x) {
-  x = std::clamp(x, 0.0f, 1.0f);
-  return x * x * (3.0f - 2.0f * x);
-}
-
 } // namespace
 
 RailCamera::RailCamera() {
@@ -149,9 +143,9 @@ void RailCamera::Update() {
   Vector3 shake = {0.0f, 0.0f, 0.0f};
   if (shakeTimer_ > 0.0f) {
     const float power = shakeIntensity_ * (shakeTimer_ / shakeDuration_);
-    shake.x = (static_cast<float>(rand()) / RAND_MAX * 2.0f - 1.0f) * power;
-    shake.y = (static_cast<float>(rand()) / RAND_MAX * 2.0f - 1.0f) * power;
-    shake.z = (static_cast<float>(rand()) / RAND_MAX * 2.0f - 1.0f) * power;
+    shake.x = RandomFloat(-power, power);
+    shake.y = RandomFloat(-power, power);
+    shake.z = RandomFloat(-power, power);
 
     shakeTimer_ -= kFrameTime;
     if (shakeTimer_ <= 0.0f) {
@@ -287,7 +281,7 @@ RailCamera::LookKey RailCamera::SampleLook(float t) const {
       continue;
     }
     const float span = b.t - a.t;
-    const float k = (span > 1e-6f) ? SmoothStep01((t - a.t) / span) : 1.0f;
+    const float k = (span > 1e-6f) ? EaseSmoothStep((t - a.t) / span) : 1.0f;
     result.yaw = Lerp(a.yaw, b.yaw, k);
     result.roll = Lerp(a.roll, b.roll, k);
     result.out = Lerp(a.out, b.out, k);
@@ -321,7 +315,7 @@ float RailCamera::GetEventSpeedScale() const {
   if (eventSpeedSeconds_ <= 0.0f) {
     return eventSpeedTo_;
   }
-  return Lerp(eventSpeedFrom_, eventSpeedTo_, SmoothStep01(eventSpeedTimer_ / eventSpeedSeconds_));
+  return Lerp(eventSpeedFrom_, eventSpeedTo_, EaseSmoothStep(eventSpeedTimer_ / eventSpeedSeconds_));
 }
 
 void RailCamera::PunchZoom(const Vector3 &anchor, float fovScale, float inSeconds,
@@ -371,10 +365,10 @@ float RailCamera::ZoomPunchFovScale() const {
   // 押し込む間は 1 → 倍率、保つ間は倍率のまま、戻る間は 倍率 → 1（押し込む・戻るは smoothstep）
   float k = 1.0f;
   if (zoomPunchTimer_ < zoomPunchIn_) {
-    k = SmoothStep01(zoomPunchTimer_ / zoomPunchIn_);
+    k = EaseSmoothStep(zoomPunchTimer_ / zoomPunchIn_);
   } else if (zoomPunchTimer_ > zoomPunchIn_ + zoomPunchHold_) {
     k = zoomPunchOut_ > 0.0f
-            ? 1.0f - SmoothStep01((zoomPunchTimer_ - zoomPunchIn_ - zoomPunchHold_) / zoomPunchOut_)
+            ? 1.0f - EaseSmoothStep((zoomPunchTimer_ - zoomPunchIn_ - zoomPunchHold_) / zoomPunchOut_)
             : 0.0f;
   }
   return Lerp(1.0f, zoomPunchFovScale_, k);
@@ -404,7 +398,7 @@ RailCamera::LookKey RailCamera::CurrentLook() const {
   LookKey now = SampleLook(t_);
   if (lookReleaseTimer_ < lookReleaseSeconds_) {
     // 解いてからの間は、解いたときの値から今の t の値へなめらかに戻す
-    const float k = SmoothStep01(lookReleaseTimer_ / lookReleaseSeconds_);
+    const float k = EaseSmoothStep(lookReleaseTimer_ / lookReleaseSeconds_);
     now.yaw = Lerp(lookReleaseFrom_.yaw, now.yaw, k);
     now.roll = Lerp(lookReleaseFrom_.roll, now.roll, k);
     now.out = Lerp(lookReleaseFrom_.out, now.out, k);

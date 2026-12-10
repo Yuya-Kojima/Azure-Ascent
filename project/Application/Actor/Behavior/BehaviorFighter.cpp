@@ -172,7 +172,7 @@ protected:
 
     // Cubic Ease-Out（減速イージング）によるスムーズな滑り込み
     const float t = (std::min)(1.0f, GetTimer() / config.enterDuration);
-    const float easeOutRatio = 1.0f - std::pow(1.0f - t, 3.0f);
+    const float easeOutRatio = EaseOutCubic(t);
     const Vector3 currentOffset = *startOffset_ + (targetOffset - *startOffset_) * easeOutRatio;
     enemy.GetTransform().translate = base.ToWorld(currentOffset);
 

@@ -170,10 +170,8 @@ void HomingBullet::FaceDirection(const Vector3 &direction) {
   if (lenSq <= 0.0001f) {
     return;
   }
-  float yaw = std::atan2(direction.x, direction.z);
-  float xzLen = std::sqrt(direction.x * direction.x + direction.z * direction.z);
-  float pitch = std::atan2(-direction.y, xzLen);
-  Vector3 rot = {pitch + (std::numbers::pi_v<float> * 0.5f), yaw, 0.0f};
+  Vector3 rot = DirectionToRotation(direction);
+  rot.x += std::numbers::pi_v<float> * 0.5f;
   object3d_->SetRotation(rot);
   transform_.rotate = rot;
 }

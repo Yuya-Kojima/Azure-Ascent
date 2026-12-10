@@ -15,12 +15,7 @@ void BehaviorStraight::Update(Enemy* enemy) {
     if (localDir.x == 0.0f && localDir.y == 0.0f && localDir.z == 0.0f) {
         localDir = { 0.0f, 0.0f, 1.0f };
     }
-    float len = std::sqrt(localDir.x * localDir.x + localDir.y * localDir.y + localDir.z * localDir.z);
-    if (len > 0.0001f) {
-        localDir.x /= len;
-        localDir.y /= len;
-        localDir.z /= len;
-    }
+    localDir = Normalize(localDir);
 
     if (enemy->GetCamera()) {
         Vector3 camFwd = enemy->GetBaseForward();

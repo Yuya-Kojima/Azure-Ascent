@@ -89,10 +89,7 @@ void EnemyBullet::Initialize(Object3dRenderer *renderer,
   // 初速ベクトルから初期回転を計算（+Z軸が進行方向）
   float lenSq = velocity_.x * velocity_.x + velocity_.y * velocity_.y + velocity_.z * velocity_.z;
   if (lenSq > 0.0001f) {
-    float yaw = std::atan2(velocity_.x, velocity_.z);
-    float xzLen = std::sqrt(velocity_.x * velocity_.x + velocity_.z * velocity_.z);
-    float pitch = std::atan2(-velocity_.y, xzLen);
-    Vector3 rot = {pitch, yaw, 0.0f};
+    Vector3 rot = DirectionToRotation(velocity_);
     object3d_->SetRotation(rot);
     transform_.rotate = rot;
   }
@@ -163,14 +160,8 @@ void EnemyBullet::Update() {
       Vector3 toPlayer = {playerPos.x - currentPos.x,
                           playerPos.y - currentPos.y,
                           playerPos.z - currentPos.z};
-      float dist = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y +
-                             toPlayer.z * toPlayer.z);
-
-      if (dist > 0.001f) {
-        toPlayer.x /= dist;
-        toPlayer.y /= dist;
-        toPlayer.z /= dist;
-      }
+      const float dist = Length(toPlayer);
+      toPlayer = Normalize(toPlayer);
 
       if (aliveFrames_ < swarmWaitFrames_) {
         int framesLeft = swarmWaitFrames_ - aliveFrames_;
@@ -217,14 +208,7 @@ void EnemyBullet::Update() {
         }
       } else {
         // 現在の進行方向と、プレイヤーへの方向の内積を計算
-        Vector3 vNorm = velocity_;
-        float vLen = std::sqrt(vNorm.x * vNorm.x + vNorm.y * vNorm.y +
-                               vNorm.z * vNorm.z);
-        if (vLen > 0.001f) {
-          vNorm.x /= vLen;
-          vNorm.y /= vLen;
-          vNorm.z /= vLen;
-        }
+        Vector3 vNorm = Normalize(velocity_);
         float dot =
             vNorm.x * toPlayer.x + vNorm.y * toPlayer.y + vNorm.z * toPlayer.z;
 
@@ -279,11 +263,7 @@ void EnemyBullet::Update() {
   // 弾の向き（forwardDir）へ親オブジェクトを向ける（Pitch, Yawのみ）
   float lenSq = forwardDir.x * forwardDir.x + forwardDir.y * forwardDir.y + forwardDir.z * forwardDir.z;
   if (lenSq > 0.0001f) {
-    float yaw = std::atan2(forwardDir.x, forwardDir.z);
-    float xzLen = std::sqrt(forwardDir.x * forwardDir.x + forwardDir.z * forwardDir.z);
-    float pitch = std::atan2(-forwardDir.y, xzLen);
-
-    Vector3 rot = {pitch, yaw, 0.0f};
+    Vector3 rot = DirectionToRotation(forwardDir);
     object3d_->SetRotation(rot);
     transform_.rotate = rot;
   }

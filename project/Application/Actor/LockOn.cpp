@@ -232,7 +232,7 @@ void LockOn::Draw() {
         } else {
           // 後半 (70%〜100%の時間)：潰れた 0.5倍 から 1.0倍 に反発して戻る
           float t2 = (t - 0.7f) / 0.3f;
-          float easeOut = 1.0f - std::pow(1.0f - t2, 2.0f);
+          float easeOut = EaseOutQuad(t2);
           currentSize = Lerp(kBaseSize * 0.5f, kBaseSize * 1.0f, easeOut);
           alpha = 1.0f;
         }
